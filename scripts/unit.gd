@@ -79,6 +79,7 @@ func _attach_humanoid_body() -> void:
         return
     character_body = instance as Node3D
     character_body.name = "HumanoidVisual"
+    _remove_empty_mesh_nodes(character_body)
     var bounds := _get_model_bounds(character_body)
     if bounds.size.y <= 0.001:
         character_body.queue_free()
@@ -99,6 +100,15 @@ func _attach_humanoid_body() -> void:
                 walk_animation = clip
                 break
 
+
+func _remove_empty_mesh_nodes(root: Node3D) -> void:
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh == null:
+            var parent := mesh_instance.get_parent()
+            if parent != null:
+                parent.remove_child(mesh_instance)
+            mesh_instance.free()
 
 func _get_model_bounds(root: Node3D) -> AABB:
     var result := AABB()
