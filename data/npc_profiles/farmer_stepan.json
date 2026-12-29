@@ -6,16 +6,92 @@
   "household_role": "grandfather_and_retired_farmer",
   "age_years": 68,
   "profession": "elder_farmer",
-  "biography": {"origin": "The same village", "background": "Ivan's father. He taught Ivan seasonal farming, practical repairs and how to prepare for harsh winters. He now does lighter work and advises the household.", "history": ["Worked the family plot for decades", "Taught Ivan to farm", "Remembers several difficult winters", "Lives with Ivan's household"]},
-  "personality": {"diligence": 0.63, "sociability": 0.52, "courage": 0.58, "generosity": 0.76, "protectiveness": 0.81, "patience": 0.86, "tradition": 0.82},
-  "skills": {"farming": 0.84, "crafting": 0.55, "animal_care": 0.62, "teaching": 0.73},
-  "needs": {"hunger": 0.24, "fatigue": 0.38, "safety": 0.90, "social": 0.40},
-  "goals": ["advise_family", "teach_grandchildren", "maintain_small_tasks", "preserve_family_knowledge"],
-  "relationships": {
-    "civilian.farmer.ivan_001": {"relation": "son", "bond": 0.88, "trust": 0.86, "co_resident": true},
-    "civilian.farmer_wife.anna_001": {"relation": "daughter_in_law", "bond": 0.77, "trust": 0.79, "co_resident": true},
-    "civilian.farmer_daughter.elena_001": {"relation": "granddaughter", "bond": 0.89, "trust": 0.92, "co_resident": true},
-    "civilian.farmer_son.mikhail_001": {"relation": "grandson", "bond": 0.94, "trust": 0.96, "co_resident": true}
+  "biography": {
+    "origin": "The same village",
+    "background": "Ivan's father. He taught Ivan seasonal farming, practical repairs and how to prepare for harsh winters. He now does lighter work and advises the household.",
+    "history": [
+      "Worked the family plot for decades",
+      "Taught Ivan to farm",
+      "Remembers several difficult winters",
+      "Lives with Ivan's household"
+    ]
   },
-  "memories": []
+  "personality": {
+    "diligence": 0.63,
+    "sociability": 0.52,
+    "courage": 0.58,
+    "generosity": 0.76,
+    "protectiveness": 0.81,
+    "patience": 0.86,
+    "tradition": 0.82
+  },
+  "skills": {
+    "farming": 0.84,
+    "crafting": 0.55,
+    "animal_care": 0.62,
+    "teaching": 0.73
+  },
+  "needs": {
+    "hunger": 0.24,
+    "fatigue": 0.38,
+    "safety": 0.9,
+    "social": 0.4
+  },
+  "goals": [
+    "advise_family",
+    "teach_grandchildren",
+    "maintain_small_tasks",
+    "preserve_family_knowledge"
+  ],
+  "relationships": {
+    "civilian.farmer.ivan_001": {
+      "relation": "son",
+      "bond": 0.88,
+      "trust": 0.86,
+      "co_resident": true
+    },
+    "civilian.farmer_wife.anna_001": {
+      "relation": "daughter_in_law",
+      "bond": 0.77,
+      "trust": 0.79,
+      "co_resident": true
+    },
+    "civilian.farmer_daughter.elena_001": {
+      "relation": "granddaughter",
+      "bond": 0.89,
+      "trust": 0.92,
+      "co_resident": true
+    },
+    "civilian.farmer_son.mikhail_001": {
+      "relation": "grandson",
+      "bond": 0.94,
+      "trust": 0.96,
+      "co_resident": true
+    }
+  },
+  "memories": [],
+  "life_details": {
+    "childhood": "Степан много лет работал на земле и привык оценивать риск по прошлому опыту. Он пережил несколько сложных сезонов и считает подготовку важнее спешки.",
+    "habits": [
+      "осматривает инструменты",
+      "рассказывает истории через практические примеры",
+      "предпочитает сначала наблюдать, потом советовать, хотя не всегда удерживается"
+    ],
+    "private_worry": "Боится стать ненужным семье после того, как перестал выполнять тяжёлую работу."
+  },
+  "conversation_style": {
+    "tone": "неторопливый, мудрый, иногда назидательный, но доброжелательный",
+    "speech_habits": [
+      "сравнивает ситуацию с прошлым опытом",
+      "делает паузу перед важным советом",
+      "любит объяснять через короткие истории"
+    ],
+    "conflict_style": "сначала настаивает на проверенном способе; после уважительного разговора способен признать, что сыну нужно самому принимать решения"
+  },
+  "family_goals": [
+    "передать знания детям и внукам",
+    "оставаться полезным без контроля над домом",
+    "сохранить тёплые отношения с Иваном",
+    "учить внуков безопасным практическим навыкам"
+  ]
 }
