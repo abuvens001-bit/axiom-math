@@ -9,7 +9,13 @@ const WORLD_MODELS := [
 var imported_models: Array[Node3D] = []
 
 func _ready() -> void:
+    call_deferred("_spawn_all_world_models")
+
+func _spawn_all_world_models() -> void:
     var world := get_parent()
+    if world == null or not world.is_inside_tree():
+        push_error("World model display parent is not ready.")
+        return
     for info in WORLD_MODELS:
         _spawn_world_model(world, info)
 
