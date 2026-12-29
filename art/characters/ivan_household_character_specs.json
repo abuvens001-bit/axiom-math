@@ -1,0 +1,114 @@
+{
+  "schema_version": "nexora.character_art_spec.v1",
+  "target_engine": "Godot 4.3",
+  "target_quality": "High-quality stylized-realistic third-person life-simulation characters; no primitive-blockout appearance.",
+  "production_note": "This is an art and mesh acceptance specification, not a generated mesh. Each character must be a separate rigged GLB/FBX asset. Keep shared skeleton and scale for animation reuse.",
+  "shared_body_requirements": {
+    "silhouette": "Natural human anatomy with age-appropriate proportions; coherent torso, shoulders, pelvis, limbs, hands, feet, neck and head.",
+    "topology": "Clean deformation topology, edge loops around shoulders, elbows, knees, hips, mouth and eyes; no disconnected primitive-looking parts.",
+    "rig": "Consistent humanoid skeleton with root, pelvis, spine chain, neck, head, clavicles, upper/lower arms, hands, upper/lower legs, feet, fingers; facial bones or blendshapes preferred.",
+    "materials": "PBR base color, roughness, normal maps; cloth, leather, skin and hair use distinct material response.",
+    "texture_resolution": "4K target for hero NPCs, 2K fallback for lower-cost LOD.",
+    "geometry": "Hero LOD target 60k–100k triangles, LOD1 25k–40k, LOD2 8k–15k; preserve silhouette and face readability.",
+    "deliverables": [
+      "GLB with embedded textures",
+      "FBX with skeleton when available",
+      "source mesh",
+      "2K/4K texture maps",
+      "front/side/back turnaround",
+      "neutral A-pose",
+      "animation-ready skeleton",
+      "license and generation provenance"
+    ],
+    "validation": [
+      "full-body silhouette",
+      "front/side/back proportions",
+      "no missing or fused fingers",
+      "no holes or inverted normals",
+      "UV overlap only where intentional",
+      "PBR maps connected",
+      "skeleton deformation test",
+      "Godot import test"
+    ]
+  },
+  "style_guide": "Grounded medieval village life simulation, believable fabric layers, restrained natural palette, weathered materials, readable faces, moderate stylization, not cartoon, not photorealistic uncanny valley.",
+  "characters": [
+    {
+      "npc_id": "civilian.farmer.ivan_001",
+      "name": "Ivan",
+      "age": 36,
+      "body": "Adult male, sturdy working build, broad but natural shoulders, strong forearms, practical posture; not exaggerated bodybuilder anatomy.",
+      "face": "Weathered but healthy face, short brown hair, short practical beard, attentive eyes, subtle signs of outdoor work.",
+      "clothes": "Undyed linen shirt, muted brown wool vest, simple belt, durable dark trousers, worn leather boots; optional work apron as separate prop.",
+      "palette": [
+        "linen beige",
+        "earth brown",
+        "muted olive",
+        "worn leather"
+      ]
+    },
+    {
+      "npc_id": "civilian.farmer_wife.anna_001",
+      "name": "Anna",
+      "age": 33,
+      "body": "Adult woman with natural proportions and a capable working posture; anatomy realistic and non-sexualized.",
+      "face": "Warm expressive face, chestnut hair tied back for chores, calm observant eyes.",
+      "clothes": "Long-sleeved linen blouse, practical ankle-length wool skirt, apron, headscarf or tied hair, sturdy shoes.",
+      "palette": [
+        "warm cream",
+        "dusty blue",
+        "muted burgundy",
+        "earth brown"
+      ]
+    },
+    {
+      "npc_id": "civilian.farmer_daughter.elena_001",
+      "name": "Elena",
+      "age": 12,
+      "body": "Clearly preteen proportions, shorter limbs relative to adult, age-appropriate modest silhouette; no adult styling.",
+      "face": "Youthful face, curious eyes, brown braid or tied hair.",
+      "clothes": "Simple tunic or dress with wool overdress, practical apron, cloth belt, simple shoes.",
+      "palette": [
+        "soft sage",
+        "cream",
+        "dusty rose",
+        "brown"
+      ]
+    },
+    {
+      "npc_id": "civilian.farmer_son.mikhail_001",
+      "name": "Mikhail",
+      "age": 8,
+      "body": "Clearly young child proportions, shorter stature, rounder childlike silhouette, safe modest design; no adult styling.",
+      "face": "Childlike face, tousled brown hair, lively expression.",
+      "clothes": "Simple loose tunic, short wool vest, belt, leggings and soft leather shoes.",
+      "palette": [
+        "muted blue",
+        "warm beige",
+        "rust brown",
+        "olive"
+      ]
+    },
+    {
+      "npc_id": "civilian.farmer_father.stepan_001",
+      "name": "Stepan",
+      "age": 68,
+      "body": "Elderly male anatomy with slightly stooped posture, leaner frame, age-appropriate face and hands; avoid caricature.",
+      "face": "Grey hair, full neatly kept grey beard, pronounced but natural age lines, patient eyes.",
+      "clothes": "Layered linen shirt, aged wool coat, simple belt, sturdy trousers, worn boots; walking stick as optional prop, not fused to body.",
+      "palette": [
+        "charcoal grey",
+        "weathered brown",
+        "stone beige",
+        "muted green"
+      ]
+    }
+  ],
+  "consistency_rules": [
+    "All five share the same world art direction and compatible skeleton scale.",
+    "Each character has a distinct face, silhouette, outfit and material palette.",
+    "No family member should be a recolored duplicate of another.",
+    "Clothing is modular where possible: body base, shirt/tunic, outer layer, belt, footwear, hair and accessories.",
+    "Children must retain childlike anatomy and age-appropriate clothing."
+  ]
+}
