@@ -12,6 +12,7 @@ var touch_input := Vector2.ZERO
 var _pressed_directions: Dictionary = {}
 var _camera_active := false
 var _camera_pivot: Node3D
+var _visual: MeshInstance3D
 var third_person_camera: Camera3D
 var first_person_camera: Camera3D
 
@@ -25,7 +26,8 @@ func _ready() -> void:
     collision.position = Vector3(0.0, 0.9, 0.0)
     add_child(collision)
 
-    var visual := MeshInstance3D.new()
+    _visual = MeshInstance3D.new()
+    var visual := _visual
     var capsule_mesh := CapsuleMesh.new()
     capsule_mesh.radius = 0.36
     capsule_mesh.height = 1.8
@@ -122,6 +124,8 @@ func set_camera_perspective(perspective: String) -> void:
     if perspective != "first_person" and perspective != "third_person":
         return
     camera_perspective = perspective
+    if _visual != null:
+        _visual.visible = perspective == "third_person"
     if _camera_active:
         set_camera_active(true)
 

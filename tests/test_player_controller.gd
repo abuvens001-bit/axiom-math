@@ -32,9 +32,11 @@ func _run() -> void:
     _check(player.third_person_camera.current, "third-person camera can be activated")
     player.set_camera_perspective("first_person")
     _check(player.first_person_camera.current and not player.third_person_camera.current, "camera switches to first-person")
+    _check(not player.get_node("PlaceholderCharacterVisual").visible, "first-person view hides the character mesh")
     _check(player.global_position.is_equal_approx(start_position), "camera switch preserves player world position")
     player.set_camera_perspective("third_person")
     _check(player.third_person_camera.current and not player.first_person_camera.current, "camera switches back to third-person")
+    _check(player.get_node("PlaceholderCharacterVisual").visible, "third-person view restores the character mesh")
     _check(player.get_parent() == world and world.get_node_or_null("PlayerCharacter") == player, "camera switching does not reload or reparent the character")
 
     player.set_touch_direction(Vector2(0, -1), true)
