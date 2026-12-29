@@ -308,7 +308,7 @@ func _build_terrain_control_map() -> ImageTexture:
 func _scatter_terrain_instances() -> void:
     var grass_mesh := _make_grass_mesh()
     var rock_mesh := _make_rock_mesh()
-    grass_multimesh_instance = _make_multimesh(grass_mesh, 1250, 0xA11CE)
+    grass_multimesh_instance = _make_multimesh(grass_mesh, 1250, 0xA11CE, true)
     grass_multimesh_instance.name = "GPU_Instanced_Grass"
     grass_multimesh_instance.visibility_range_end = 44.0
     grass_multimesh_instance.visibility_range_end_margin = 8.0
@@ -321,7 +321,7 @@ func _scatter_terrain_instances() -> void:
     rock_multimesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
     add_child(rock_multimesh_instance)
 
-func _make_multimesh(mesh: Mesh, amount: int, seed_value: int) -> MultiMeshInstance3D:
+func _make_multimesh(mesh: Mesh, amount: int, seed_value: int, is_grass: bool = false) -> MultiMeshInstance3D:
     var mm := MultiMesh.new()
     mm.transform_format = MultiMesh.TRANSFORM_3D
     mm.mesh = mesh
@@ -336,7 +336,7 @@ func _make_multimesh(mesh: Mesh, amount: int, seed_value: int) -> MultiMeshInsta
         var sx := (_height_at(x + 0.25, z) - _height_at(x - 0.25, z)) / 0.5
         var sz := (_height_at(x, z + 0.25) - _height_at(x, z - 0.25)) / 0.5
         var slope := Vector2(sx, sz).length()
-        if mesh == grass_mesh_reference() and slope > 0.72:
+        if is_grass and slope > 0.72:
             y -= 1000.0
         var scale := random.randf_range(0.65, 1.45)
         var basis := Basis(Vector3.UP, random.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * random.randf_range(0.8, 1.3), scale))
@@ -345,8 +345,6 @@ func _make_multimesh(mesh: Mesh, amount: int, seed_value: int) -> MultiMeshInsta
     instance.multimesh = mm
     return instance
 
-func grass_mesh_reference() -> Mesh:
-    return _make_grass_mesh()
 
 func _make_grass_mesh() -> ArrayMesh:
     var vertices := PackedVector3Array()
