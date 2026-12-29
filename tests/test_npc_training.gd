@@ -52,8 +52,10 @@ func _run_gameplay_validation() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
     var report := FileAccess.open("res://build/npc_training_report.json", FileAccess.WRITE)
     if report != null:
-        report.store_string(JSON.stringify({"checks": checks, "failures": failures, "gameplay_episodes": EPISODES, "learned_q": learned_q}, "\\t"))
+        report.store_string(JSON.stringify({"checks": checks, "failures": failures, "gameplay_episodes": EPISODES, "learned_q": learned_q}, "\t"))
         report.close()
     _check(report != null, "gameplay learning report is written")
+    var parsed_report = JSON.parse_string(FileAccess.get_file_as_string("res://build/npc_training_report.json"))
+    _check(parsed_report is Dictionary and int(parsed_report.get("gameplay_episodes", 0)) == EPISODES, "training report is valid JSON and records the episode count")
     print("GAMEPLAY LEARNING VALIDATION: %d checks, %d failures, %d gameplay episodes" % [checks, failures, EPISODES])
     quit(1 if failures > 0 else 0)
