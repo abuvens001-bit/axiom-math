@@ -13,6 +13,8 @@ var npc_role := "common_knight"
 var npc_id := "npc"
 var commander: Node3D
 var home_position := Vector3.ZERO
+var family_home_position := Vector3.ZERO
+var family_role := "villager"
 var think_clock := 0.0
 var patrol_index := 0
 var patrol_offsets := [Vector3(5, 0, 0), Vector3(5, 0, 5), Vector3(0, 0, 5), Vector3.ZERO]
@@ -54,9 +56,10 @@ func _ready() -> void:
     selection_ring.visible = false
     add_child(selection_ring)
 
-func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc") -> void:
+func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc", kinship_role: String = "villager") -> void:
     npc_role = role
     npc_id = unique_id
+    family_role = kinship_role
     commander = leader
     brain = BRAIN_SCRIPT.new(npc_role, npc_id)
     brain.set_identity(npc_id)
@@ -105,13 +108,13 @@ func _think() -> void:
             ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
             family_action
         )
-        if float(brain.gameplay_q.get("family_routine|" + learned_action, 0.0)) > 0.05:
+        if str(context.get("event", "daily_routine")) == "daily_routine" and float(brain.gameplay_q.get("family_routine|" + learned_action, 0.0)) > 0.05:
             family_action = learned_action
         var family_targets := {
             "return_home": home_position,
             "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
             "seek_shelter": home_position + Vector3(-2.0, 0.0, -2.0),
-            "regroup_family": home_position,
+            "regroup_family": family_home_position if family_home_position != Vector3.ZERO else home_position,
             "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
         }
         var target: Vector3 = family_targets.get(family_action, home_position)
