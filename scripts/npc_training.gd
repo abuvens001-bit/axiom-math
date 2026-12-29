@@ -10,7 +10,7 @@ static func load_or_train(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) ->
     var save_path := "user://npc_training_policy.json"
     if FileAccess.file_exists(save_path):
         var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-        if parsed is Dictionary and int(parsed.get("episodes_per_role", 0)) >= episodes_per_role:
+        if parsed is Dictionary and int(parsed.get("episodes_per_scenario", 0)) >= episodes_per_role:
             var saved_roles: Dictionary = parsed.get("roles", {})
             if saved_roles.has("common_knight") and saved_roles.has("elite_commander") and saved_roles.has("village_family"):
                 print("NPC TRAINING: loaded saved policy from ", save_path)
