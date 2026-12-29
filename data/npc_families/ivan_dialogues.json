@@ -1,0 +1,481 @@
+{
+  "schema_version": "nexora.dialogue_pack.v1",
+  "family_id": "family.ivan_household_001",
+  "language": "ru",
+  "selection_note": "Rule-based starter dialogue. The family system selects a line by speaker role, listener role, trigger, context tags and relationship thresholds. These are authored lines, not open-ended LLM conversation.",
+  "lines": [
+    {
+      "id": "morning_ivan_anna",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "wife_and_mother",
+      "trigger": "morning",
+      "priority": 10,
+      "text": "Доброе утро. Я сначала проверю поле, а потом вернусь к завтраку. Если что-то нужно починить, скажи.",
+      "emotion": "warm_tired",
+      "tags": [
+        "morning",
+        "planning"
+      ],
+      "effect": {
+        "bond": 0.002,
+        "trust": 0.003
+      }
+    },
+    {
+      "id": "morning_anna_ivan",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "father_and_farmer",
+      "trigger": "morning",
+      "priority": 10,
+      "text": "Завтрак готов. Не уходи голодным — работа подождёт несколько минут.",
+      "emotion": "caring",
+      "tags": [
+        "morning",
+        "care"
+      ],
+      "effect": {
+        "bond": 0.003,
+        "trust": 0.002
+      }
+    },
+    {
+      "id": "morning_stepan_ivan",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "father_and_farmer",
+      "trigger": "morning",
+      "priority": 8,
+      "text": "Посмотри сегодня на землю у дальнего края участка. После прошлой погоды там может понадобиться поправить борозды.",
+      "emotion": "advising",
+      "tags": [
+        "morning",
+        "farming"
+      ],
+      "effect": {
+        "trust": 0.002
+      }
+    },
+    {
+      "id": "morning_elena_anna",
+      "speaker_role": "daughter",
+      "listener_role": "wife_and_mother",
+      "trigger": "morning",
+      "priority": 8,
+      "text": "Мама, после завтрака можно я помогу с семенами? Я хочу научиться различать их.",
+      "emotion": "curious",
+      "tags": [
+        "morning",
+        "learning"
+      ],
+      "effect": {
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "morning_mikhail_stepan",
+      "speaker_role": "son",
+      "listener_role": "grandfather_and_retired_farmer",
+      "trigger": "morning",
+      "priority": 8,
+      "text": "Дедушка, сегодня покажешь мне, как ты проверяешь инструменты?",
+      "emotion": "excited",
+      "tags": [
+        "morning",
+        "learning"
+      ],
+      "effect": {
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "meal_anna_family",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "father_and_farmer",
+      "trigger": "meal",
+      "priority": 10,
+      "text": "Давайте поедим вместе. За столом успеем обсудить дела, а не только работу.",
+      "emotion": "welcoming",
+      "tags": [
+        "meal",
+        "family"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "meal_ivan_family",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "wife_and_mother",
+      "trigger": "meal",
+      "priority": 6,
+      "text": "Сегодня на участке всё спокойно. После еды хочу обсудить, что нужно сделать до следующей смены погоды.",
+      "emotion": "calm",
+      "tags": [
+        "meal",
+        "planning"
+      ],
+      "effect": {
+        "trust": 0.002
+      }
+    },
+    {
+      "id": "work_ivan_stepan",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "grandfather_and_retired_farmer",
+      "trigger": "work_break",
+      "priority": 10,
+      "text": "Отец, я помню твой способ. Но хочу попробовать немного иначе на небольшом участке и сравнить результат.",
+      "emotion": "respectful_firm",
+      "tags": [
+        "work",
+        "disagreement"
+      ],
+      "effect": {
+        "trust": 0.002
+      }
+    },
+    {
+      "id": "work_stepan_ivan",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "father_and_farmer",
+      "trigger": "work_break",
+      "priority": 10,
+      "text": "Попробовать можно. Только не рискуй всем урожаем ради проверки. Оставь часть участка под старый способ.",
+      "emotion": "cautious",
+      "tags": [
+        "work",
+        "advice"
+      ],
+      "effect": {
+        "trust": 0.003
+      }
+    },
+    {
+      "id": "garden_anna_elena",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "daughter",
+      "trigger": "learning",
+      "priority": 10,
+      "text": "Смотри на форму и цвет семян. Не спеши: сначала научись отличать хорошие от повреждённых.",
+      "emotion": "patient",
+      "tags": [
+        "learning",
+        "garden"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "garden_elena_anna",
+      "speaker_role": "daughter",
+      "listener_role": "wife_and_mother",
+      "trigger": "learning",
+      "priority": 10,
+      "text": "Кажется, я поняла. Дай мне попробовать самой, а ты потом проверишь.",
+      "emotion": "confident",
+      "tags": [
+        "learning",
+        "independence"
+      ],
+      "effect": {
+        "trust": 0.003
+      }
+    },
+    {
+      "id": "lesson_stepan_elena",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "daughter",
+      "trigger": "teaching",
+      "priority": 10,
+      "text": "Хороший вопрос. Я покажу тебе два способа, а ты сама посмотришь, чем они отличаются.",
+      "emotion": "encouraging",
+      "tags": [
+        "teaching",
+        "curiosity"
+      ],
+      "effect": {
+        "bond": 0.004,
+        "trust": 0.004
+      }
+    },
+    {
+      "id": "lesson_stepan_mikhail",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "son",
+      "trigger": "teaching",
+      "priority": 10,
+      "text": "Давай начнём с простого: подай мне безопасную деревянную дощечку. Инструменты пока оставим здесь.",
+      "emotion": "gentle",
+      "tags": [
+        "teaching",
+        "safety"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "play_elena_mikhail",
+      "speaker_role": "daughter",
+      "listener_role": "son",
+      "trigger": "play",
+      "priority": 10,
+      "text": "Хорошо, я построю дорожку, а ты собери маленькие камешки. Только не разбирай то, что уже готово.",
+      "emotion": "playful",
+      "tags": [
+        "play",
+        "siblings"
+      ],
+      "effect": {
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "play_mikhail_elena",
+      "speaker_role": "son",
+      "listener_role": "daughter",
+      "trigger": "play",
+      "priority": 8,
+      "text": "Я хотел помочь! Давай я принесу ещё камешков, и мы сделаем мост длиннее.",
+      "emotion": "eager",
+      "tags": [
+        "play",
+        "siblings"
+      ],
+      "effect": {
+        "bond": 0.002
+      }
+    },
+    {
+      "id": "sibling_conflict_elena",
+      "speaker_role": "daughter",
+      "listener_role": "son",
+      "trigger": "conflict",
+      "priority": 10,
+      "text": "Миша, спроси сначала, прежде чем брать мои вещи. Я не против поделиться, но хочу, чтобы ты спрашивал.",
+      "emotion": "annoyed_but_calm",
+      "tags": [
+        "conflict",
+        "boundaries"
+      ],
+      "effect": {
+        "trust": 0.002
+      }
+    },
+    {
+      "id": "sibling_conflict_mikhail",
+      "speaker_role": "son",
+      "listener_role": "daughter",
+      "trigger": "conflict",
+      "priority": 10,
+      "text": "Прости. Я торопился и забыл спросить. В следующий раз сначала спрошу.",
+      "emotion": "sorry",
+      "tags": [
+        "conflict",
+        "apology"
+      ],
+      "effect": {
+        "bond": 0.003,
+        "trust": 0.004
+      }
+    },
+    {
+      "id": "family_worry_anna_ivan",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "father_and_farmer",
+      "trigger": "worry",
+      "priority": 10,
+      "text": "Ты весь день думаешь о хозяйстве. Расскажи, что тебя тревожит. Мы можем решить это вместе.",
+      "emotion": "concerned",
+      "tags": [
+        "care",
+        "support"
+      ],
+      "effect": {
+        "bond": 0.004,
+        "trust": 0.004
+      }
+    },
+    {
+      "id": "family_worry_ivan_anna",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "wife_and_mother",
+      "trigger": "worry",
+      "priority": 10,
+      "text": "Я переживаю, хватит ли запасов. Не хотел перекладывать это на тебя, но нам лучше всё посчитать вместе.",
+      "emotion": "honest",
+      "tags": [
+        "honesty",
+        "planning"
+      ],
+      "effect": {
+        "trust": 0.005,
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "argument_stepan_anna",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "wife_and_mother",
+      "trigger": "disagreement",
+      "priority": 10,
+      "text": "Я хотел помочь советом. Понимаю, что иногда вмешиваюсь слишком сильно. Решение по дому остаётся за вами.",
+      "emotion": "reflective",
+      "tags": [
+        "conflict",
+        "respect"
+      ],
+      "effect": {
+        "trust": 0.004
+      }
+    },
+    {
+      "id": "argument_anna_stepan",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "grandfather_and_retired_farmer",
+      "trigger": "disagreement",
+      "priority": 10,
+      "text": "Я ценю ваш опыт, Степан. Просто мне важно самой отвечать за порядок в доме. Давайте заранее договариваться.",
+      "emotion": "firm_respectful",
+      "tags": [
+        "conflict",
+        "boundaries"
+      ],
+      "effect": {
+        "trust": 0.004
+      }
+    },
+    {
+      "id": "storm_family",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "wife_and_mother",
+      "trigger": "danger",
+      "priority": 20,
+      "text": "Погода резко меняется. Сначала проверим, все ли дома и в безопасности. К работе вернёмся позже.",
+      "emotion": "urgent_protective",
+      "tags": [
+        "danger",
+        "family_safety"
+      ],
+      "effect": {
+        "trust": 0.005,
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "evening_ivan_elena",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "daughter",
+      "trigger": "evening",
+      "priority": 8,
+      "text": "Как прошёл день? Покажи, чему научилась. Мне интересно, что ты заметила сама.",
+      "emotion": "warm",
+      "tags": [
+        "evening",
+        "parenting"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "evening_anna_mikhail",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "son",
+      "trigger": "evening",
+      "priority": 8,
+      "text": "Пора заканчивать игры и готовиться ко сну. Расскажи, что сегодня было самым интересным.",
+      "emotion": "gentle",
+      "tags": [
+        "evening",
+        "care"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "evening_stepan_children",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "daughter",
+      "trigger": "storytime",
+      "priority": 8,
+      "text": "Когда твой отец был примерно твоего возраста, он тоже хотел всё делать сам. Иногда ему приходилось учиться терпению.",
+      "emotion": "fond",
+      "tags": [
+        "story",
+        "family_history"
+      ],
+      "effect": {
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "bedtime_mikhail_anna",
+      "speaker_role": "son",
+      "listener_role": "wife_and_mother",
+      "trigger": "bedtime",
+      "priority": 8,
+      "text": "Мама, завтра можно снова помочь дедушке? Я постараюсь не отвлекаться.",
+      "emotion": "sleepy",
+      "tags": [
+        "bedtime",
+        "learning"
+      ],
+      "effect": {
+        "bond": 0.003
+      }
+    },
+    {
+      "id": "bedtime_anna_mikhail",
+      "speaker_role": "wife_and_mother",
+      "listener_role": "son",
+      "trigger": "bedtime",
+      "priority": 8,
+      "text": "Конечно, если дедушка будет свободен. А сейчас отдыхай — завтра будет новый день.",
+      "emotion": "tender",
+      "tags": [
+        "bedtime",
+        "care"
+      ],
+      "effect": {
+        "bond": 0.004
+      }
+    },
+    {
+      "id": "repair_ivan_stepan",
+      "speaker_role": "father_and_farmer",
+      "listener_role": "grandfather_and_retired_farmer",
+      "trigger": "reconcile",
+      "priority": 10,
+      "text": "Я не хотел спорить ради спора. Я уважаю то, чему ты меня научил. Просто теперь мне нужно принимать и свои решения.",
+      "emotion": "sincere",
+      "tags": [
+        "reconcile",
+        "respect"
+      ],
+      "effect": {
+        "bond": 0.006,
+        "trust": 0.006
+      }
+    },
+    {
+      "id": "repair_stepan_ivan",
+      "speaker_role": "grandfather_and_retired_farmer",
+      "listener_role": "father_and_farmer",
+      "trigger": "reconcile",
+      "priority": 10,
+      "text": "Я знаю. Мне непросто привыкнуть, что ты уже сам хозяин. Я горжусь тем, что ты строишь свой дом.",
+      "emotion": "proud",
+      "tags": [
+        "reconcile",
+        "respect"
+      ],
+      "effect": {
+        "bond": 0.008,
+        "trust": 0.006
+      }
+    }
+  ]
+}
