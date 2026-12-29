@@ -198,12 +198,13 @@ func _add_terrain_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: V
     var col_b := _terrain_color(b)
     var col_c := _terrain_color(c)
     var col_d := _terrain_color(d)
+    # Keep triangle winding upward so the terrain is visible from above.
     st.set_color(col_a); st.add_vertex(a)
-    st.set_color(col_b); st.add_vertex(b)
-    st.set_color(col_c); st.add_vertex(c)
-    st.set_color(col_a); st.add_vertex(a)
-    st.set_color(col_c); st.add_vertex(c)
     st.set_color(col_d); st.add_vertex(d)
+    st.set_color(col_c); st.add_vertex(c)
+    st.set_color(col_a); st.add_vertex(a)
+    st.set_color(col_c); st.add_vertex(c)
+    st.set_color(col_b); st.add_vertex(b)
 
 func _terrain_color(p: Vector3) -> Color:
     var t := _terrain_at(p)
