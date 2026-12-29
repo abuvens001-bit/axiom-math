@@ -6,16 +6,90 @@
   "household_role": "father_and_farmer",
   "age_years": 36,
   "profession": "farming",
-  "biography": {"origin": "A small village on the edge of the kingdom", "background": "Raised in a farming household by his father Stepan. He inherited a small plot and learned seasonal work from his family.", "history": ["Inherited a small plot", "Knows the local miller", "Remembers a harsh winter", "Started his own household with Anna"]},
-  "personality": {"diligence": 0.82, "sociability": 0.48, "courage": 0.38, "generosity": 0.62, "protectiveness": 0.88, "patience": 0.61},
-  "skills": {"farming": 0.72, "trading": 0.24, "crafting": 0.18},
-  "needs": {"hunger": 0.25, "fatigue": 0.18, "safety": 0.92, "social": 0.42},
-  "goals": ["work", "maintain_food", "protect_family", "teach_children"],
-  "relationships": {
-    "civilian.farmer_wife.anna_001": {"relation": "wife", "bond": 0.94, "trust": 0.91, "co_resident": true},
-    "civilian.farmer_daughter.elena_001": {"relation": "daughter", "bond": 0.98, "trust": 0.99, "co_resident": true},
-    "civilian.farmer_son.mikhail_001": {"relation": "son", "bond": 0.98, "trust": 0.99, "co_resident": true},
-    "civilian.farmer_father.stepan_001": {"relation": "father", "bond": 0.88, "trust": 0.86, "co_resident": true}
+  "biography": {
+    "origin": "A small village on the edge of the kingdom",
+    "background": "Raised in a farming household by his father Stepan. He inherited a small plot and learned seasonal work from his family.",
+    "history": [
+      "Inherited a small plot",
+      "Knows the local miller",
+      "Remembers a harsh winter",
+      "Started his own household with Anna"
+    ]
   },
-  "memories": []
+  "personality": {
+    "diligence": 0.82,
+    "sociability": 0.48,
+    "courage": 0.38,
+    "generosity": 0.62,
+    "protectiveness": 0.88,
+    "patience": 0.61
+  },
+  "skills": {
+    "farming": 0.72,
+    "trading": 0.24,
+    "crafting": 0.18
+  },
+  "needs": {
+    "hunger": 0.25,
+    "fatigue": 0.18,
+    "safety": 0.92,
+    "social": 0.42
+  },
+  "goals": [
+    "work",
+    "maintain_food",
+    "protect_family",
+    "teach_children"
+  ],
+  "relationships": {
+    "civilian.farmer_wife.anna_001": {
+      "relation": "wife",
+      "bond": 0.94,
+      "trust": 0.91,
+      "co_resident": true
+    },
+    "civilian.farmer_daughter.elena_001": {
+      "relation": "daughter",
+      "bond": 0.98,
+      "trust": 0.99,
+      "co_resident": true
+    },
+    "civilian.farmer_son.mikhail_001": {
+      "relation": "son",
+      "bond": 0.98,
+      "trust": 0.99,
+      "co_resident": true
+    },
+    "civilian.farmer_father.stepan_001": {
+      "relation": "father",
+      "bond": 0.88,
+      "trust": 0.86,
+      "co_resident": true
+    }
+  },
+  "memories": [],
+  "life_details": {
+    "childhood": "Иван рос рядом с отцовским участком и рано привык к сезонной работе. Он не любит бросать начатое и болезненно воспринимает нехватку запасов.",
+    "habits": [
+      "проверяет инструменты перед работой",
+      "сначала осматривает поле, потом завтракает, если торопится",
+      "вечером проверяет, все ли дома"
+    ],
+    "private_worry": "Боится, что не сможет обеспечить семью в тяжёлый сезон."
+  },
+  "conversation_style": {
+    "tone": "сдержанный, прямой, заботливый делом",
+    "speech_habits": [
+      "короткие практичные фразы",
+      "редко говорит о собственном страхе",
+      "в споре старается привести пример"
+    ],
+    "trust_opening": "говорит о тревоге только с Анной или Степаном после спокойного разговора"
+  },
+  "family_goals": [
+    "обеспечить стабильные запасы",
+    "сохранить самостоятельность хозяйства",
+    "научить детей полезным навыкам",
+    "уважать опыт отца, не отказываясь от собственных решений"
+  ]
 }
