@@ -1,0 +1,20 @@
+{
+  "generator": "TripoSR",
+  "device": "cpu",
+  "assets": [
+    {
+      "name": "cpu-smoke-test",
+      "path": "assets/generated/cpu-smoke-test/cpu-smoke-test.glb",
+      "bytes": 99284,
+      "geometry_objects": 1,
+      "format": "glb"
+    },
+    {
+      "name": "generated-model",
+      "path": "assets/generated/generated-model/generated-model.glb",
+      "bytes": 99284,
+      "geometry_objects": 1,
+      "format": "glb"
+    }
+  ]
+}
