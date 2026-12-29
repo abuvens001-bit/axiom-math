@@ -18,11 +18,16 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Install virtual display and software OpenGL
+        run: |
+          apt-get update
+          apt-get install -y xvfb libgl1-mesa-dri
+
       - name: Parse and import Godot project (fail on logged errors)
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --disable-render-loop --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-import.log; then
             echo "Godot reported parser/import errors."
             exit 1
@@ -32,7 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --disable-render-loop --path . -s res://tests/test_buildings.gd 2>&1 | tee /tmp/godot-tests.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . -s res://tests/test_buildings.gd 2>&1 | tee /tmp/godot-tests.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|BUILDING TESTS:.*[1-9][0-9]* failures' /tmp/godot-tests.log; then
             echo "Godot tests reported errors or failures."
             exit 1
@@ -42,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --disable-render-loop --path . -s res://tests/test_systems.gd 2>&1 | tee /tmp/godot-systems.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . -s res://tests/test_systems.gd 2>&1 | tee /tmp/godot-systems.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|SYSTEM TESTS:.*[1-9][0-9]* failures' /tmp/godot-systems.log; then
             echo "System tests reported errors or failures."
             exit 1
@@ -52,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          godot --headless --disable-render-loop --path . --quit-after 5 2>&1 | tee /tmp/godot-scene.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . --quit-after 5 2>&1 | tee /tmp/godot-scene.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-scene.log; then
             echo "Main scene reported runtime errors."
             exit 1
