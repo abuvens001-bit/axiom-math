@@ -8,6 +8,7 @@ Status: design baseline / Stage 1. This document defines the interface contract 
 - Layout: Adaptive — responds to viewport size, aspect ratio, input device and active gameplay mode.
 - Density: Adaptive — persistent essentials stay visible; secondary information is contextual or opened on demand.
 - Game identity: a connected RPG + RTS + kingdom simulator. The player is both a person/knight in the world and the ruler of a growing civilization.
+- Character camera/control choice: BOTH first-person and third-person are supported, with an in-game camera switch. Third-person is the default exploration/combat presentation; first-person is an equally supported immersive perspective. The camera choice is independent of the Knight/Empire gameplay mode.
 - Mobile is the primary interaction target. Desktop keyboard/mouse remains supported.
 - No merge to main, release, deployment or public build without explicit owner approval.
 
@@ -59,6 +60,17 @@ The UI has two explicit modes. The mode identifier is presentation state only; g
 
 ### Knight mode — personal RPG
 
+#### Camera and character-control perspectives (BOTH)
+- Third-person and first-person are supported perspectives for the same player character, not separate characters or game modes.
+- Provide a clearly reachable camera toggle in Knight mode and a matching setting in Controls/Camera settings.
+- Switching perspective preserves player world position, orientation where feasible, health, stamina, equipment, inventory, active quest, target/interaction context and current movement/combat state. Do not reload the scene or reset the character.
+- Third-person is the default recommended view for navigation, spatial awareness, mounted travel and broad combat readability.
+- First-person provides immersive exploration and close interaction. It must use the same authoritative movement, combat, inventory and interaction systems rather than a separate simplified controller.
+- Camera collision/obstruction handling, sensitivity, inversion, field of view and camera-relative movement need explicit settings. Avoid camera clipping through terrain/buildings and avoid abrupt camera jumps.
+- Combat actions and interaction reach must be consistent across perspectives; perspective must not grant hidden range or damage advantages.
+- Touch layout keeps movement/look zones and action buttons in the same ergonomic regions when switching camera. Desktop supports a configurable key/button and mouse input.
+- The UI must show the active perspective unobtrusively and must not confuse camera switching with the Knight/Empire mode switch.
+
 Persistent HUD:
 - Player status: health, stamina and relevant temporary effects.
 - Compact compass/objective marker.
@@ -67,7 +79,7 @@ Persistent HUD:
 - Minimal quest/event notification.
 
 Contextual controls:
-- Move/look controls appropriate to the chosen camera/controller.
+- Move/look controls appropriate to the chosen perspective: third-person camera orbit or first-person look, with consistent character movement semantics.
 - Primary attack, secondary action/block and interact.
 - Dodge/jump only when those abilities exist in the controller.
 - Mount/dismount only when mounted travel exists.
@@ -165,7 +177,7 @@ Suggested future scene/script boundaries (names are proposals, not existing file
 ### Stage 3 — Knight-mode HUD shell
 - Build the Knight HUD only after a real player-character controller and player-state model are introduced.
 - Wire health/stamina/equipment/interactions to real data; do not use placeholder fake values.
-- Camera perspective remains a separate gameplay decision and must not be silently fixed by the UI work.
+- Implement both first-person and third-person perspectives for the same character, plus a camera toggle and settings. This is separate from the Knight/Empire mode switch.
 - Acceptance: real movement/interact/combat state drives the HUD; touch and desktop input do not conflict.
 
 ### Stage 4 — Shared contextual panels
@@ -186,7 +198,8 @@ Suggested future scene/script boundaries (names are proposals, not existing file
 | Layout | narrow phone, wide phone, tablet/desktop; portrait and landscape |
 | Scaling | UI scale and text scale preserve readable labels and tappable controls |
 | Input isolation | UI click does not select/move/attack in the 3D world |
-| Mode switching | switching mode preserves world, selection, camera and authoritative game state |
+| Mode switching | switching Knight/Empire mode preserves world, selection, camera and authoritative game state |
+| Camera switching | first-/third-person toggle preserves player state, equipment, active task and interaction/combat continuity |
 | State binding | resource/status labels update after build, income, save and load |
 | Context actions | only implemented and currently valid actions are enabled |
 | Navigation | open, close, back, nested panel and return-to-world behavior |
@@ -197,5 +210,5 @@ Suggested future scene/script boundaries (names are proposals, not existing file
 - The current scene is a strategy prototype with a top-down camera and simple units.
 - The existing HUD is a small resource label plus prototype buttons.
 - The existing units are not a player-controlled knight.
-- No player-character controller, character health/stamina, inventory, dialogue system or knight combat loop is currently present.
-- Therefore Stage 2 can deliver a functional adaptive Empire HUD; Knight HUD must remain a designed interface contract until its gameplay state exists.
+- No player-character controller, character health/stamina, inventory, dialogue system or knight combat loop is currently present. Neither first-person nor third-person playable character control is implemented yet.
+- Therefore Stage 2 can deliver a functional adaptive Empire HUD; Knight HUD and both camera perspectives remain design contracts until the player-character systems exist.
