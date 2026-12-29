@@ -274,6 +274,25 @@ func _make_ui() -> void:
     build_button.pressed.connect(_build_random)
     layer.add_child(build_button)
 
+    var save_button := Button.new()
+    save_button.text = "Save"
+    save_button.position = Vector2(250, 82)
+    save_button.custom_minimum_size = Vector2(90, 46)
+    save_button.pressed.connect(_save_game)
+    layer.add_child(save_button)
+    var load_button := Button.new()
+    load_button.text = "Load"
+    load_button.position = Vector2(348, 82)
+    load_button.custom_minimum_size = Vector2(90, 46)
+    load_button.pressed.connect(_load_game)
+    layer.add_child(load_button)
+    var boss_button := Button.new()
+    boss_button.text = "Boss Region"
+    boss_button.position = Vector2(446, 82)
+    boss_button.custom_minimum_size = Vector2(130, 46)
+    boss_button.pressed.connect(_spawn_boss)
+    layer.add_child(boss_button)
+
     var hint_panel := PanelContainer.new()
     hint_panel.anchor_left = 0.0
     hint_panel.anchor_top = 1.0
@@ -430,3 +449,66 @@ func _find_random_build_spot() -> Variant:
 func _update_hud() -> void:
     if hud_label:
         hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
+
+func _economy_tick() -> void:
+    var income: Dictionary = ECONOMY_SERVICE.calculate_income(buildings)
+    gold += income["gold"]
+    wood += income["wood"]
+    food += income["food"]
+    stone += income["stone"]
+    _update_hud()
+
+func _save_game() -> void:
+    var result: Error = SAVE_SERVICE.save_game("user://nexora_save.cfg", self)
+    hint_label.text = "Save complete." if result == OK else "Save failed: %s" % error_string(result)
+
+func _load_game() -> void:
+    var data: Dictionary = SAVE_SERVICE.load_game("user://nexora_save.cfg")
+    if data.is_empty():
+        hint_label.text = "No valid save found."
+        return
+    gold = int(data.get("gold", gold))
+    wood = int(data.get("wood", wood))
+    food = int(data.get("food", food))
+    stone = int(data.get("stone", stone))
+    for building in buildings:
+        if is_instance_valid(building):
+            building.queue_free()
+    buildings.clear()
+    for item in data.get("buildings", []):
+        var restored = BUILDING_SCRIPT.new()
+        restored.building_name = str(item.get("name", "Restored Building"))
+        restored.terrain_type = str(item.get("terrain", "Plains"))
+        restored.rarity = str(item.get("rarity", "Common"))
+        restored.special_trait = str(item.get("trait", "Standard"))
+        restored.roof_variant = int(item.get("roof", 0))
+        restored.variant_seed = int(item.get("seed", 1))
+        restored.position = Vector3(item.get("x", 0.0), item.get("y", 0.0), item.get("z", 0.0))
+        restored.rotation.y = float(item.get("rotation", 0.0))
+        restored.scale = Vector3(item.get("scale_x", 1.0), item.get("scale_y", 1.0), item.get("scale_z", 1.0))
+        add_child(restored)
+        buildings.append(restored)
+    _update_hud()
+    hint_label.text = "Loaded %d buildings." % buildings.size()
+
+func _spawn_boss() -> void:
+    if is_instance_valid(active_boss):
+        hint_label.text = "A boss encounter is already active."
+        return
+    var biome: Dictionary = BOSS_BIOMES[rng.randi_range(0, BOSS_BIOMES.size() - 1)]
+    var boss = BOSS_SCRIPT.new()
+    boss.boss_name = biome["boss"]
+    boss.biome_name = biome["name"]
+    boss.health = 250
+    boss.defeated.connect(_on_boss_defeated)
+    boss.position = Vector3(0.0, _height_at(0.0, -25.0), -25.0)
+    add_child(boss)
+    active_boss = boss
+    hint_label.text = "Boss region opened. Tap the guardian to attack."
+
+func _on_boss_defeated(boss_name: String) -> void:
+    gold += 250
+    stone += 100
+    active_boss = null
+    hint_label.text = "%s defeated! +250 gold, +100 stone." % boss_name
+    _update_hud()
