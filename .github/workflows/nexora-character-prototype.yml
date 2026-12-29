@@ -7,6 +7,9 @@ on:
       - "tools/nexora_3d/validate_characters.py"
       - "tools/nexora_3d/validate_character_manifest.py"
       - "tools/nexora_3d/characters/character_manifest.json"
+      - "tools/nexora_3d/improvement_registry.json"
+      - "tools/nexora_3d/validate_improvement_registry.py"
+      - "docs/nexora-3d-generator-roadmap.md"
       - ".github/workflows/nexora-character-prototype.yml"
   workflow_dispatch:
 permissions:
@@ -36,6 +39,9 @@ jobs:
       - name: Validate stable character manifest
         if: success()
         run: python tools/nexora_3d/validate_character_manifest.py
+      - name: Validate incremental generator improvement registry
+        if: success()
+        run: python tools/nexora_3d/validate_improvement_registry.py
       - name: Commit character prototypes
         if: success()
         run: |
