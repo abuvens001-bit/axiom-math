@@ -1,0 +1,24 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("_capture")
+
+func _capture() -> void:
+    var scene = load("res://main.tscn").instantiate()
+    get_root().add_child(scene)
+    for frame in range(90):
+        await process_frame
+    var image := get_root().get_texture().get_image()
+    if image.is_empty():
+        push_error("World preview capture returned an empty image")
+        quit(1)
+        return
+    var output_dir := ProjectSettings.globalize_path("res://build")
+    DirAccess.make_dir_recursive_absolute(output_dir)
+    var result := image.save_png(output_dir.path_join("nexora-world-preview.png"))
+    if result != OK:
+        push_error("Could not save world preview image: %s" % result)
+        quit(1)
+        return
+    print("WORLD PREVIEW CAPTURED: %s" % output_dir.path_join("nexora-world-preview.png"))
+    quit(0)
