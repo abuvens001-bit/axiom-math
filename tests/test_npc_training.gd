@@ -19,12 +19,13 @@ func _check(condition: bool, message: String) -> void:
 
 func _run_training_validation() -> void:
     var result: Dictionary = TRAINER.train_all(20000)
-    _check(int(result.get("total_episodes", 0)) == 60000, "trainer completes 20,000 episodes for each of three NPC roles")
+    _check(int(result.get("total_episodes", 0)) == 300000, "trainer completes 20,000 episodes for each scenario across three NPC roles")
 
     var roles: Dictionary = result.get("roles", {})
     for role in ["common_knight", "elite_commander", "village_family"]:
         var training: Dictionary = roles.get(role, {})
-        _check(int(training.get("episodes", 0)) == 20000, role + " receives at least 20,000 training episodes")
+        _check(int(training.get("episodes", 0)) == 100000, role + " receives 20,000 episodes in each of five scenarios")
+        _check(int(training.get("episodes_per_scenario", 0)) == 20000, role + " receives at least 20,000 repetitions per scenario")
         _check(float(training.get("evaluation_accuracy", 0.0)) >= 0.99, role + " learned policy passes scenario evaluation")
         _check(training.get("policy", {}) is Dictionary and not training.get("policy", {}).is_empty(), role + " produces a usable policy")
 
