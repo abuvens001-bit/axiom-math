@@ -78,6 +78,10 @@ func _run() -> void:
     boss.defeated.connect(_on_boss_defeated)
     boss.take_damage(10)
     _check(boss_was_defeated, "boss emits defeated signal at zero health")
+    obstacle.free()
+    nearby_unit.free()
+    wall.free()
+    boss.free()
     var fake := FakeGame.new()
     var save_result: Error = SAVE.save_game("user://nexora_test_save.cfg", fake)
     var loaded: Dictionary = SAVE.load_game("user://nexora_test_save.cfg")
@@ -113,5 +117,6 @@ func _run() -> void:
         var reward_before: int = scene.gold
         spawned_boss.take_damage(250)
         _check(scene.active_boss == null and scene.gold == reward_before + 250, "defeating guardian clears encounter and awards reward")
+    scene.free()
     print("SYSTEM TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
