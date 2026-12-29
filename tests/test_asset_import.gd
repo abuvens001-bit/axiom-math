@@ -21,7 +21,12 @@ func _run() -> void:
             push_error("GLB did not import as PackedScene: " + path)
             failures += 1
             continue
-        var instance := resource.instantiate()
+        var packed_scene := resource as PackedScene
+        if packed_scene == null:
+            push_error("Imported GLB resource is not a PackedScene: " + path)
+            failures += 1
+            continue
+        var instance: Node = packed_scene.instantiate()
         if instance == null:
             push_error("Could not instantiate imported GLB: " + path)
             failures += 1
@@ -54,7 +59,7 @@ func _inspect_node(node: Node, stats: Dictionary) -> void:
         stats["meshes"] += 1
         for surface in range(node.mesh.get_surface_count()):
             stats["surfaces"] += 1
-            var arrays := node.mesh.surface_get_arrays(surface)
+            var arrays: Array = node.mesh.surface_get_arrays(surface)
             if arrays.size() > Mesh.ARRAY_VERTEX:
                 var vertices = arrays[Mesh.ARRAY_VERTEX]
                 if vertices is PackedVector3Array:
