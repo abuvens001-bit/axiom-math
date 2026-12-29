@@ -1,6 +1,7 @@
 extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
+const NPC_TRAINING = preload("res://scripts/npc_training.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
@@ -137,6 +138,7 @@ var hud_label: Label
 var hint_label: Label
 var rng := RandomNumberGenerator.new()
 var build_count := 0
+var npc_training_result: Dictionary = {}
 
 func _ready() -> void:
     rng.randomize()
@@ -144,6 +146,8 @@ func _ready() -> void:
     _make_camera()
     _make_lighting()
     _make_ui()
+    npc_training_result = NPC_TRAINING.load_or_train(20000)
+    print("NEXORA NPC TRAINING COMPLETE: ", npc_training_result.get("total_episodes", 0), " episodes")
     _spawn_starting_units()
     _update_hud()
 
@@ -276,13 +280,13 @@ func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
     commander.position = Vector3(-1.5, _height_at(-1.5, 2.0), 2.0)
     add_child(commander)
-    commander.configure_npc("elite_commander")
+    commander.configure_npc("elite_commander", null, npc_training_result)
     units.append(commander)
 
     var knight = UNIT_SCRIPT.new()
     knight.position = Vector3(1.5, _height_at(1.5, 2.0), 2.0)
     add_child(knight)
-    knight.configure_npc("common_knight", commander)
+    knight.configure_npc("common_knight", commander, npc_training_result)
     units.append(knight)
 
 func _input(event: InputEvent) -> void:
