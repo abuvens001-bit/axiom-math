@@ -1,22 +1,22 @@
 extends RefCounted
 class_name NpcTraining
 
-const DEFAULT_EPISODES_PER_ROLE := 20000
+const DEFAULT_EPISODES_PER_SCENARIO := 20000
 const LEARNING_RATE := 0.20
 const START_EPSILON := 0.35
 const MIN_EPSILON := 0.04
 
-static func load_or_train(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) -> Dictionary:
+static func load_or_train(episodes_per_scenario: int = DEFAULT_EPISODES_PER_SCENARIO) -> Dictionary:
     var save_path := "user://npc_training_policy.json"
     if FileAccess.file_exists(save_path):
         var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-        if parsed is Dictionary and int(parsed.get("episodes_per_scenario", 0)) >= episodes_per_role:
+        if parsed is Dictionary and int(parsed.get("episodes_per_scenario", 0)) >= episodes_per_scenario:
             var saved_roles: Dictionary = parsed.get("roles", {})
             if saved_roles.has("common_knight") and saved_roles.has("elite_commander") and saved_roles.has("village_family"):
                 print("NPC TRAINING: loaded saved policy from ", save_path)
                 return parsed
 
-    var result := train_all(episodes_per_role)
+    var result := train_all(episodes_per_scenario)
     var file := FileAccess.open(save_path, FileAccess.WRITE)
     if file != null:
         file.store_string(JSON.stringify(result, "\t"))
@@ -25,10 +25,10 @@ static func load_or_train(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) ->
         push_warning("NPC TRAINING: could not save policy; trained policy remains active for this session.")
     return result
 
-static func train_all(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) -> Dictionary:
-    var count := maxi(1, episodes_per_role)
+static func train_all(episodes_per_scenario: int = DEFAULT_EPISODES_PER_SCENARIO) -> Dictionary:
+    var count := maxi(1, episodes_per_scenario)
     var result := {
-        "training_version": 1,
+        "training_version": 2,
         "episodes_per_scenario": count,
         "total_episodes": count * 15,
         "roles": {}
@@ -118,7 +118,7 @@ static func _train_role(role: String, episodes: int, seed_value: int) -> Diction
         "policy": policy,
         "q_values": q_values,
         "scenario_visits": visits,
-        "training_choice_accuracy": float(successful_choices) / float(maxi(1, episodes)),
+        "training_choice_accuracy": float(successful_choices) / float(maxi(1, episodes * scenarios.size())),
         "evaluation_accuracy": float(evaluation_correct) / float(maxi(1, evaluation_total))
     }
 
