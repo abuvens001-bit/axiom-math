@@ -6,20 +6,59 @@ on:
   pull_request:
 
 jobs:
-  validate:
+  rust-motion:
     runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/glb_motion
+      - name: Test Rust GLB motion generator
+        run: cargo test --manifest-path tools/glb_motion/Cargo.toml
+      - name: Generate animated GLB variants with Rust
+        run: cargo run --release --manifest-path tools/glb_motion/Cargo.toml -- assets/3d/models assets/3d/animated
+      - name: Download CC0 rigged base character
+        run: |
+          mkdir -p assets/3d/base
+          curl --fail --location --retry 3 --retry-all-errors \
+            https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb \
+            --output assets/3d/base/man_base_character_rigged.glb
+          test -s assets/3d/base/man_base_character_rigged.glb
+          file assets/3d/base/man_base_character_rigged.glb
+      - name: Upload generated and base character GLB assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-character-motion-assets
+          path: |
+            assets/3d/animated/*.glb
+            assets/3d/base/*.glb
+          if-no-files-found: error
+          retention-days: 30
+
+  godot-validation:
+    runs-on: ubuntu-latest
+    needs: rust-motion
     container:
       image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Download generated and base character GLBs
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-character-motion-assets
+          path: assets/3d
       - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
-      - name: Validate GLB imports and preview scene
+      - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
-      - name: Launch asset preview scene headlessly
-        run: godot --headless --path . res://asset_preview.tscn --quit-after 3
+      - name: Launch animated asset preview scene headlessly
+        run: godot --headless --path . res://asset_preview.tscn --quit-after 8
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5

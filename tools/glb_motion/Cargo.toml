@@ -1,0 +1,8 @@
+[package]
+name = "nexora-glb-motion"
+version = "0.1.0"
+edition = "2021"
+description = "Rust GLB animation-track generator for NEXORA EMPIRES"
+
+[dependencies]
+serde_json = "1"

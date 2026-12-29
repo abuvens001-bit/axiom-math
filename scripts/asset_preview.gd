@@ -1,12 +1,13 @@
 extends Node3D
 
 const ASSETS := [
-    {"path": "res://assets/3d/models/armor_silver.glb", "label": "Silver plate armor"},
-    {"path": "res://assets/3d/models/model_img.glb", "label": "IMG model"},
-    {"path": "res://assets/3d/models/sample.glb", "label": "Sample model"}
+    {"path": "res://assets/3d/animated/armor_silver.glb", "label": "Silver plate armor", "animation": "ShowcaseTurn"},
+    {"path": "res://assets/3d/animated/model_img.glb", "label": "IMG model", "animation": "ShowcaseTurn"},
+    {"path": "res://assets/3d/animated/sample.glb", "label": "Sample model", "animation": "ShowcaseTurn"},
+    {"path": "res://assets/3d/base/man_base_character_rigged.glb", "label": "Rigged human base", "animation": "Walk"}
 ]
 const TARGET_HEIGHT := 3.0
-const SPACING := 5.0
+const SPACING := 4.5
 
 func _ready() -> void:
     _create_lighting()
@@ -35,12 +36,32 @@ func _add_asset(info: Dictionary, index: int) -> void:
 
     var factor := TARGET_HEIGHT / maxf(bounds.size.y, 0.001)
     model.scale = Vector3.ONE * factor
-    var x_position := (float(index) - 1.0) * SPACING
+    var x_position := (float(index) - 1.5) * SPACING
     model.position = Vector3(x_position, -bounds.position.y * factor, 0.0)
 
+    _play_animation(model, info["path"], info["animation"])
     _add_collision_proxy(x_position, bounds.size * factor)
     _add_label(info["label"], x_position)
-    print("ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | scale=", factor)
+    print("ANIMATED_ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | scale=", factor)
+
+func _play_animation(model: Node3D, asset_path: String, preferred: String) -> void:
+    var players := model.find_children("*", "AnimationPlayer", true, false)
+    if players.is_empty():
+        push_error("No AnimationPlayer imported from GLB: " + asset_path)
+        return
+    var player := players[0] as AnimationPlayer
+    var selected := ""
+    for clip in player.get_animation_list():
+        if clip.to_lower().contains(preferred.to_lower()):
+            selected = clip
+            break
+    if selected.is_empty():
+        push_error("Animation '" + preferred + "' not found in " + asset_path + "; available=" + str(player.get_animation_list()))
+        return
+    var animation := player.get_animation(selected)
+    animation.loop_mode = Animation.LOOP_LINEAR
+    player.play(selected)
+    print("GLB_ANIMATION_PLAYING: ", selected, " | ", asset_path)
 
 func _get_combined_bounds(root: Node3D) -> AABB:
     var result := AABB()
@@ -82,7 +103,7 @@ func _add_label(label_text: String, x_position: float) -> void:
 func _create_floor() -> void:
     var floor := MeshInstance3D.new()
     var mesh := PlaneMesh.new()
-    mesh.size = Vector2(22.0, 12.0)
+    mesh.size = Vector2(28.0, 12.0)
     floor.mesh = mesh
     floor.position = Vector3(0.0, -0.04, 0.0)
     var material := StandardMaterial3D.new()
@@ -94,7 +115,7 @@ func _create_floor() -> void:
     var floor_body := StaticBody3D.new()
     var floor_collision := CollisionShape3D.new()
     var floor_shape := BoxShape3D.new()
-    floor_shape.size = Vector3(22.0, 0.1, 12.0)
+    floor_shape.size = Vector3(28.0, 0.1, 12.0)
     floor_collision.shape = floor_shape
     floor_body.position.y = -0.1
     floor_body.add_child(floor_collision)
@@ -102,8 +123,8 @@ func _create_floor() -> void:
 
 func _create_camera() -> void:
     var camera := Camera3D.new()
-    camera.position = Vector3(0.0, 4.2, 13.5)
-    camera.fov = 48.0
+    camera.position = Vector3(0.0, 4.5, 20.0)
+    camera.fov = 52.0
     add_child(camera)
     camera.look_at(Vector3(0.0, 1.5, 0.0), Vector3.UP)
     camera.current = true
