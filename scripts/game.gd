@@ -139,8 +139,13 @@ var rng := RandomNumberGenerator.new()
 var build_count := 0
 var chat_log: Label
 var chat_input: LineEdit
+var village_event := "daily_routine"
+var village_event_clock := 0.0
+var village_event_index := 0
+const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", "family_separated", "supplies_low"]
 
 func _ready() -> void:
+    add_to_group("village_world")
     rng.randomize()
     _make_world()
     _make_camera()
@@ -148,6 +153,23 @@ func _ready() -> void:
     _make_ui()
     _spawn_starting_units()
     _update_hud()
+
+func _process(delta: float) -> void:
+    village_event_clock += delta
+    if village_event_clock >= 12.0:
+        village_event_clock = 0.0
+        village_event_index = (village_event_index + 1) % VILLAGE_EVENTS.size()
+        village_event = VILLAGE_EVENTS[village_event_index]
+        if hud_label != null:
+            hud_label.text = "Village event: " + village_event.replace("_", " ")
+
+func get_village_context() -> Dictionary:
+    return {
+        "neighbor_needs_help": village_event == "neighbor_needs_help",
+        "weather_bad": village_event == "weather_bad",
+        "family_separated": village_event == "family_separated",
+        "supplies_low": village_event == "supplies_low"
+    }
 
 func _height_at(x: float, z: float) -> float:
     return sin(x * 0.16) * 0.75 + cos(z * 0.13) * 0.65 + sin((x + z) * 0.09) * 0.45
