@@ -1,47 +1,22 @@
-# NEXORA NPC Intelligence v0.1
-
-The first brain is an offline Godot 4 component, not a trained neural network. It selects intents; the game remains responsible for navigation, animation, inventory, economy, combat and world state.
+# NEXORA NPC Intelligence v0.2
+The first brain is an offline Godot 4 component, not a trained neural network. It selects intents; the game executes returned actions.
 
 ## Import
-- Script: scripts/npc_intelligence/nexora_npc_brain.gd
-- Profile: data/npc_profiles/farmer_ivan.json
+- Brain: scripts/npc_intelligence/nexora_npc_brain.gd
+- Farmer profile: data/npc_profiles/farmer_ivan.json
+- Household roster: data/npc_families/ivan_household.json
 - Test: tests/test_npc_brain.gd
 
-Attach or instantiate NexoraNPCBrain in an NPC controller. Read the JSON profile, call load_profile(profile), then call decide(world_state). Execute the returned action in the controller. Save with to_json() and restore with load_json().
+Instantiate one NexoraNPCBrain per NPC and load that NPC's JSON profile. The family roster groups five individual profiles under one household ID. Every member has an independent identity, biography, personality, needs, goals and reciprocal relationship map. Family links and ages are loaded and persisted by the brain.
 
-Example:
+## Ivan's household
+Exactly five members: Ivan (36, farmer), Anna (33, wife and mother), Elena (12, daughter), Mikhail (8, son), and Stepan (68, Ivan's father and the children's grandfather). All share one family ID and home ID. Each profile contains links to the other four members with relationship type, bond, trust and co-residence. The children's goals focus on learning, play and safe age-appropriate help. Stepan is an experienced farmer and potential teacher.
 
-```gdscript
-var brain := NexoraNPCBrain.new()
-add_child(brain)
-var profile = JSON.parse_string(FileAccess.get_file_as_string("res://data/npc_profiles/farmer_ivan.json"))
-assert(brain.load_profile(profile))
-var intent = brain.decide({
-    "danger": 0.0,
-    "food_available": true,
-    "work_available": true,
-    "home_available": true,
-    "social_opportunity": false,
-    "elapsed_hours": 1.0
-})
-print(intent.action)
-```
-
-World input: danger (0..1), food_available, work_available, home_available, social_opportunity, elapsed_hours. Returned actions: idle, work, eat, rest, socialize, seek_shelter.
-
-Profiles and saves use the versioned JSON schema nexora.npc.v1. NPC identity and memories are separate from visual assets, so replacing a 3D model does not reset the character. The brain is independent of a specific model or rig.
-
-## Current limits
-This is a deterministic baseline. It has basic needs, traits, skills, goals, relationship storage and capped event memories. Memories and relationships are persisted but do not yet deeply influence decisions. No ONNX model is included; a learned policy will be considered only after scenario tests show where learning is useful.
+## Decision interface
+Call load_profile(profile), then decide(world_state). Execute the returned action in the controller. Save with to_json() and restore with load_json(). Current actions: idle, work, eat, rest, socialize and seek_shelter.
 
 ## Shared knowledge and worldview
+Every brain starts with baseline facts about survival, time, weather, communication, trade, community rules and danger. Each NPC has individual discoveries, beliefs and worldview. Facts learned by one NPC are not automatically copied to others. World-specific canon must be supplied later by authored game data.
 
-- Script: scripts/npc_intelligence/nexora_world_knowledge.gd
-- Every brain starts with the same baseline facts about survival, time, weather, communication, trade, community rules and danger.
-- Each NPC has its own discovered_facts, beliefs and worldview values (trust, caution, compassion, tradition, curiosity, justice and loyalty).
-- Use knows_fact(id), get_fact(id), learn_fact(id, fact, source), form_belief(topic, conclusion, confidence, evidence) and get_worldview().
-- Facts learned by one NPC are not automatically copied to another NPC. The game can explicitly share information through dialogue, notices, teaching or other world events.
-- Secret facts are not accepted from a global broadcast source. The game must decide who can observe, hear or access each fact.
-- World-specific canon (kingdom names, geography, calendar, religions, laws, currency and historical events) must be supplied by the game as authored world data. The generic baseline deliberately does not invent NEXORA lore.
-
-The shared baseline is common knowledge, not a guarantee that every NPC can explain every topic. Individual beliefs can disagree with facts and with one another; confidence and evidence are stored separately.
+## Current limitations
+This is a deterministic baseline, not a trained neural network. Family relationships are stored but do not yet influence decisions. Family routines, childcare, shared inventory, arguments, affection, dialogue, teaching, emergencies and dynamic relationship changes remain future systems. Godot runtime tests must pass before this feature is considered fully verified.
