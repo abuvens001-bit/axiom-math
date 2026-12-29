@@ -75,5 +75,18 @@ jobs:
           retention-days: 30
       - name: Launch animated asset preview scene headlessly
         run: godot --headless --path . res://asset_preview.tscn --quit-after 8
+      - name: Install software rendering and virtual display
+        run: |
+          apt-get update
+          apt-get install -y xvfb libgl1-mesa-dri
+      - name: Capture current NEXORA world screenshot
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
+      - name: Upload current NEXORA world screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-current-world-preview
+          path: build/nexora-world-preview.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
