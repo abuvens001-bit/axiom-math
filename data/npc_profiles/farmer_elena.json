@@ -1,0 +1,21 @@
+{
+  "schema_version": "nexora.npc.v1",
+  "npc_id": "civilian.farmer_daughter.elena_001",
+  "display_name": "Elena",
+  "family_id": "family.ivan_household_001",
+  "household_role": "daughter",
+  "age_years": 12,
+  "profession": "child",
+  "biography": {"origin": "The family's village", "background": "The older child in Ivan and Anna's household. She is curious and likes learning practical skills from adults.", "history": ["Has helped sort seeds and gather herbs with her mother", "Wants to learn more about farming"]},
+  "personality": {"diligence": 0.55, "sociability": 0.72, "courage": 0.43, "generosity": 0.71, "curiosity": 0.88, "patience": 0.52},
+  "skills": {"gardening": 0.28, "herb_gathering": 0.24, "household_tasks": 0.22},
+  "needs": {"hunger": 0.20, "fatigue": 0.16, "safety": 0.96, "social": 0.55},
+  "goals": ["learn", "play", "help_with_small_tasks", "stay_with_family"],
+  "relationships": {
+    "civilian.farmer.ivan_001": {"relation": "father", "bond": 0.98, "trust": 0.99, "co_resident": true},
+    "civilian.farmer_wife.anna_001": {"relation": "mother", "bond": 0.99, "trust": 0.98, "co_resident": true},
+    "civilian.farmer_son.mikhail_001": {"relation": "younger_brother", "bond": 0.88, "trust": 0.91, "co_resident": true},
+    "civilian.farmer_father.stepan_001": {"relation": "grandfather", "bond": 0.89, "trust": 0.92, "co_resident": true}
+  },
+  "memories": []
+}
