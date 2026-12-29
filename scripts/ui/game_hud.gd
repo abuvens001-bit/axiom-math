@@ -69,7 +69,7 @@ func _create_hint_panel(root: Control) -> void:
     _hint_panel.anchor_top = 1.0
     _hint_panel.anchor_right = 0.92
     _hint_panel.anchor_bottom = 1.0
-    _hint_panel.offset_top = -116.0
+    _hint_panel.offset_top = -140.0
     _hint_panel.offset_bottom = -82.0
     _hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
     _hint_panel.add_theme_stylebox_override("panel", _panel_style())
