@@ -1,9 +1,9 @@
 extends Node3D
 
 const WORLD_MODELS := [
-    {"path": "res://assets/3d/models/armor_silver.glb", "label": "Silver Armour Display", "position": Vector2(9.0, 8.0), "height": 1.85},
-    {"path": "res://assets/3d/models/model_img.glb", "label": "Imported Model II", "position": Vector2(15.0, 8.0), "height": 2.2},
-    {"path": "res://assets/3d/models/sample.glb", "label": "Imported Model III", "position": Vector2(21.0, 8.0), "height": 1.6}
+    {"path": "res://assets/3d/models/armor_silver.glb", "label": "Silver Armour Display", "position": Vector2(-8.0, 0.0), "height": 1.85},
+    {"path": "res://assets/3d/models/model_img.glb", "label": "Imported Model II", "position": Vector2(-13.0, 0.0), "height": 2.2},
+    {"path": "res://assets/3d/models/sample.glb", "label": "Imported Model III", "position": Vector2(-18.0, 0.0), "height": 1.6}
 ]
 
 var imported_models: Array[Node3D] = []
