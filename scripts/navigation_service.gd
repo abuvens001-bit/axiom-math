@@ -31,7 +31,7 @@ static func find_path(start: Vector3, target: Vector3, buildings: Array, cell_si
         var best_score := 1.0e20
         for i in range(open.size()):
             var cell: Vector2i = open[i]
-            var score: float = float(cost[cell]) + Vector2(cell - goal_cell).length() * 1.4
+            var score: float = float(cost[cell]) + Vector2(cell - goal_cell).length()
             if score < best_score:
                 best_score = score
                 best_index = i

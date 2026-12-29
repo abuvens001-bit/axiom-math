@@ -506,7 +506,7 @@ func _load_game() -> void:
             add_child(restored_unit)
             units.append(restored_unit)
         for i in range(saved_units.size()):
-            if not saved_units[i] is Dictionary:
+            if typeof(saved_units[i]) != TYPE_DICTIONARY:
                 continue
             units[i].position = Vector3(
                 float(saved_units[i].get("x", units[i].position.x)),
