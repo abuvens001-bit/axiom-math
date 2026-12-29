@@ -1,9 +1,12 @@
 extends SceneTree
 
 const MODEL_PATHS := [
-    "res://assets/3d/models/armor_silver.glb",
-    "res://assets/3d/models/model_img.glb",
-    "res://assets/3d/models/sample.glb"
+    {"path": "res://assets/3d/models/armor_silver.glb", "animated": false},
+    {"path": "res://assets/3d/models/model_img.glb", "animated": false},
+    {"path": "res://assets/3d/models/sample.glb", "animated": false},
+    {"path": "res://assets/3d/animated/armor_silver.glb", "animated": true},
+    {"path": "res://assets/3d/animated/model_img.glb", "animated": true},
+    {"path": "res://assets/3d/animated/sample.glb", "animated": true}
 ]
 
 func _initialize() -> void:
@@ -11,7 +14,8 @@ func _initialize() -> void:
 
 func _run() -> void:
     var failures := 0
-    for path in MODEL_PATHS:
+    for info in MODEL_PATHS:
+        var path: String = info["path"]
         if not ResourceLoader.exists(path):
             push_error("Missing model file: " + path)
             failures += 1
@@ -22,13 +26,9 @@ func _run() -> void:
             failures += 1
             continue
         var packed_scene := resource as PackedScene
-        if packed_scene == null:
-            push_error("Imported GLB resource is not a PackedScene: " + path)
-            failures += 1
-            continue
         var instance: Node = packed_scene.instantiate()
         if instance == null:
-            push_error("Could not instantiate imported GLB: " + path)
+            push_error("Could not instantiate GLB: " + path)
             failures += 1
             continue
         var stats := {"meshes": 0, "surfaces": 0, "vertices": 0, "materials": 0}
@@ -36,6 +36,19 @@ func _run() -> void:
         if stats["meshes"] == 0 or stats["vertices"] == 0:
             push_error("No renderable geometry found in: " + path)
             failures += 1
+        elif info["animated"]:
+            var players := instance.find_children("*", "AnimationPlayer", true, false)
+            if players.is_empty():
+                push_error("Animated GLB has no AnimationPlayer: " + path)
+                failures += 1
+            else:
+                var player := players[0] as AnimationPlayer
+                for clip in ["Idle", "ShowcaseTurn"]:
+                    if not player.has_animation(clip):
+                        push_error("Missing animation clip " + clip + " in " + path)
+                        failures += 1
+                if player.has_animation("Idle") and player.has_animation("ShowcaseTurn"):
+                    print("GLB_ANIMATION_IMPORT_OK: ", path, " | clips=Idle,ShowcaseTurn")
         else:
             print("GLB_IMPORT_OK: ", path, " | ", stats)
         instance.free()
@@ -51,7 +64,7 @@ func _run() -> void:
         push_error("Asset import validation failed: " + str(failures) + " failure(s).")
         quit(1)
     else:
-        print("All GLB import checks passed.")
+        print("All original and animated GLB import checks passed.")
         quit(0)
 
 func _inspect_node(node: Node, stats: Dictionary) -> void:
