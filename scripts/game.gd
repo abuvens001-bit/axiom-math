@@ -2,7 +2,7 @@ extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
-const TERRAIN_SHADER = preload("res://shaders/terrain_pbr.gdshader")
+const TERRAIN_SHADER = preload("res://shaders/terrain_triplanar.gdshader")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
@@ -240,6 +240,8 @@ func _make_world() -> void:
     terrain_visual.mesh = terrain_mesh
     var terrain_mat := ShaderMaterial.new()
     terrain_mat.shader = TERRAIN_SHADER
+    terrain_control_texture = _build_terrain_control_map()
+    terrain_mat.set_shader_parameter("terrain_control_map", terrain_control_texture)
     terrain_visual.material_override = terrain_mat
     terrain_body.add_child(terrain_visual)
     var collision := CollisionShape3D.new()
@@ -284,7 +286,7 @@ func _build_terrain_control_map() -> ImageTexture:
             var h := _height_at(x, z)
             var dx := (_height_at(x + 0.35, z) - _height_at(x - 0.35, z)) / 0.7
             var dz := (_height_at(x, z + 0.35) - _height_at(x, z - 0.35)) / 0.7
-            var slope := clamp(Vector2(dx, dz).length() * 0.7, 0.0, 1.0)
+            var slope: float = clampf(Vector2(dx, dz).length() * 0.7, 0.0, 1.0)
             var forest := x < -9.0 and z < 8.0
             var highland := (x > 9.0 and z > -5.0) or h > 0.55
             var marsh := z > 11.0
@@ -298,7 +300,7 @@ func _build_terrain_control_map() -> ImageTexture:
                 grass = 0.22; soil = 0.18
             elif marsh or river:
                 grass = 0.48; soil = 0.18; wet = 0.30
-            var rock := clamp(slope * 1.25 + (0.25 if highland else 0.0), 0.0, 0.92)
+            var rock: float = clampf(slope * 1.25 + (0.25 if highland else 0.0), 0.0, 0.92)
             grass *= 1.0 - rock
             soil *= 1.0 - rock
             wet *= 1.0 - rock
