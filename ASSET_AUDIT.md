@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-29  
 Source branch: `main`  
-Integration branch: `feature/nexora-glb-asset-pipeline`
+Integration branch: `feature/nexora-glb-asset-pipeline` plus Rust motion branch `feature/nexora-rust-glb-motion`
 
 ## Original files and measured GLB structure
 
@@ -17,11 +17,12 @@ All three files have a GLB 2.0 header, a JSON chunk and a binary chunk whose dec
 ## What is and is not verified
 
 - Verified by binary inspection: GLB container, scene/node/mesh counts, accessor counts, vertex attributes, material and embedded-image declarations.
-- Godot 4.3 CI import succeeded, but emitted a warning about a face with a non-finite normal during LOD generation; this needs visual/mesh cleanup review.
-- First CI pass exposed a pre-existing GDScript parser error in `game.gd` (local variable named `trait`) and two type-inference errors in the new import test. These are being corrected on the feature branch; the project is not considered validated until a fresh CI run passes.
-- Pending Godot CI: actual engine import, resource instantiation, scene parse and runtime preview.
+- The GLB import, asset preview launch and existing building tests passed in the completed Godot 4.3 CI run on the first feature branch. Import emitted a warning about a face with a non-finite normal during LOD generation; this still needs visual/mesh cleanup review.
+- A follow-up Rust motion pipeline is being added on `feature/nexora-rust-glb-motion`. Its Rust-generated GLBs and animation import/runtime checks are pending a fresh CI run.
 - Pending visual review: silhouette, texture appearance, orientation, scale in the rendered viewport and whether the IMG/sample assets depict the intended game objects.
-- Not present in any of the three files: skin, joints, animation clips. They must not be treated as rigged/animated characters.
+- Not present in any of the three original files: skin, joints or animation clips. They are not rigged characters.
+- The Rust tool generates separate copies under `assets/3d/animated/` with `Idle` (small pivot bob/turn) and `ShowcaseTurn` (full rigid turn) glTF clips. Original uploads remain unchanged.
+- These are whole-object pivot animations only. They do not bend limbs, simulate walking, or provide skeletal animation / skin weights. Proper character locomotion requires a humanoid base mesh and a rig.
 - No source GLB contains a physics collider. The preview scene adds simple box collision proxies for scale and placement checks only; these are not final gameplay colliders.
 
 ## Performance notes
@@ -31,3 +32,7 @@ The first two assets are approximately 10 MB each and contain about 190k–200k 
 ## Preview
 
 Open `asset_preview.tscn` in Godot 4.3 to inspect all three imported models side by side. Each model is normalized to a 3-unit height for comparison. This normalization is preview-only and does not overwrite the original assets.
+
+## Rust-generated motion variants
+
+`tools/glb_motion/` is a Rust command-line processor that appends standard glTF animation accessors/channels and a centered pivot to copies of the three models. CI runs Rust unit tests, generates the animated GLBs, imports both original and animated assets into Godot 4.3, checks for the `Idle` and `ShowcaseTurn` clips, and launches the preview. The preview loops `ShowcaseTurn` so rigid movement is visible. The result is a technical showcase animation, not an articulated NPC.
