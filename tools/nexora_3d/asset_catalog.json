@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "project": "NEXORA EMPIRES",
+  "purpose": "Production registry for scalable, engine-ready 3D assets. Prototype assets are not production-approved until visual, technical, and in-engine gates pass.",
+  "shared_standards": {
+    "unit": "meter",
+    "up_axis": "Z",
+    "forward_axis": "-Y",
+    "preferred_format": "glb",
+    "naming": "snake_case",
+    "origin": "ground_center for world objects; pelvis/root for characters",
+    "material": "PBR metallic-roughness",
+    "lod": [
+      "LOD0",
+      "LOD1",
+      "LOD2"
+    ],
+    "required_checks": [
+      "file_opens",
+      "finite_geometry",
+      "nonzero_bounds",
+      "correct_scale",
+      "material_slots",
+      "visual_preview",
+      "engine_import"
+    ]
+  },
+  "families": [
+    {
+      "id": "buildings",
+      "priority": 1,
+      "scope": [
+        "houses",
+        "keeps",
+        "castles",
+        "towers",
+        "walls",
+        "gates",
+        "bridges",
+        "farms",
+        "workshops",
+        "barracks",
+        "stables",
+        "temples"
+      ],
+      "generator": "modular_architecture",
+      "required": [
+        "modular_parts",
+        "interior_or_blockout",
+        "doors_windows_roof",
+        "collision",
+        "lods",
+        "material_variants"
+      ],
+      "status": "prototype"
+    },
+    {
+      "id": "units",
+      "priority": 2,
+      "scope": [
+        "villagers",
+        "workers",
+        "spearmen",
+        "swordsmen",
+        "archers",
+        "cavalry",
+        "siege_crews",
+        "commanders"
+      ],
+      "generator": "rigged_character_pipeline",
+      "required": [
+        "humanoid_mesh",
+        "skeleton",
+        "skin_weights",
+        "bind_pose",
+        "idle_walk_run_attack_death_animation_slots",
+        "collision_capsule",
+        "lods"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "bosses",
+      "priority": 3,
+      "scope": [
+        "giants",
+        "beasts",
+        "warlords",
+        "ancient_guardians",
+        "dragons"
+      ],
+      "generator": "creature_pipeline",
+      "required": [
+        "silhouette_variants",
+        "skeleton",
+        "skin_weights",
+        "attack_animation_slots",
+        "hit_regions",
+        "collision",
+        "lods"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "creatures",
+      "priority": 4,
+      "scope": [
+        "wildlife",
+        "mounts",
+        "hostile_creatures",
+        "ambient_animals"
+      ],
+      "generator": "creature_pipeline",
+      "required": [
+        "mesh",
+        "rig_when_deformable",
+        "animation_slots",
+        "collision",
+        "lods"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "vegetation",
+      "priority": 5,
+      "scope": [
+        "trees",
+        "bushes",
+        "grass",
+        "crops",
+        "flowers",
+        "fallen_logs"
+      ],
+      "generator": "procedural_vegetation",
+      "required": [
+        "silhouette_variants",
+        "seasonal_materials",
+        "wind_pivot_or_vertex_motion",
+        "lods",
+        "simple_collision"
+      ],
+      "status": "prototype"
+    },
+    {
+      "id": "terrain",
+      "priority": 6,
+      "scope": [
+        "ground_tiles",
+        "cliffs",
+        "rocks",
+        "mountains",
+        "caves",
+        "shorelines"
+      ],
+      "generator": "terrain_and_rock_pipeline",
+      "required": [
+        "tileable_or_chunked",
+        "collision",
+        "splat_materials",
+        "lods"
+      ],
+      "status": "prototype"
+    },
+    {
+      "id": "locations",
+      "priority": 7,
+      "scope": [
+        "biomes",
+        "villages",
+        "forests",
+        "mountains",
+        "deserts",
+        "snowlands",
+        "swamps",
+        "dungeons",
+        "battlefields"
+      ],
+      "generator": "biome_assembler",
+      "required": [
+        "terrain_profile",
+        "vegetation_rules",
+        "building_sets",
+        "lighting_profile",
+        "spawn_zones",
+        "navigation_data",
+        "landmarks"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "props",
+      "priority": 8,
+      "scope": [
+        "furniture",
+        "weapons",
+        "armor",
+        "tools",
+        "containers",
+        "market_stalls",
+        "lamps",
+        "decorations"
+      ],
+      "generator": "modular_prop_pipeline",
+      "required": [
+        "pivot",
+        "scale_class",
+        "materials",
+        "collision",
+        "lods"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "effects",
+      "priority": 9,
+      "scope": [
+        "fire",
+        "smoke",
+        "magic",
+        "weather",
+        "impacts",
+        "dust",
+        "water"
+      ],
+      "generator": "vfx_pipeline",
+      "required": [
+        "effect_budget",
+        "duration_or_loop",
+        "mobile_fallback"
+      ],
+      "status": "not_started"
+    },
+    {
+      "id": "animation",
+      "priority": 10,
+      "scope": [
+        "locomotion",
+        "combat",
+        "interaction",
+        "work",
+        "emotes",
+        "boss_attacks"
+      ],
+      "generator": "animation_library",
+      "required": [
+        "skeleton_compatibility",
+        "retarget_profile",
+        "root_motion_policy",
+        "loop_validation"
+      ],
+      "status": "not_started"
+    }
+  ],
+  "production_rule": "Generate families through reusable systems and parameterized variants. Never mark an asset complete from file export alone. Require visual preview and engine import validation."
+}
