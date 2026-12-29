@@ -350,7 +350,7 @@ func _build_random() -> void:
 
     var entry: Dictionary = suitable[rng.randi_range(0, suitable.size() - 1)]
     var rarity: Dictionary = _pick_rarity()
-    var trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
+    var building_trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
     var roof_index := rng.randi_range(0, ROOF_NAMES.size() - 1)
 
     var building = BUILDING_SCRIPT.new()
@@ -358,7 +358,7 @@ func _build_random() -> void:
     building.terrain_type = terrain
     building.rarity = rarity["name"]
     building.rarity_color = rarity["color"]
-    building.special_trait = trait
+    building.special_trait = building_trait
     building.roof_variant = roof_index
     building.variant_seed = rng.randi()
     building.position = Vector3(pos.x, _height_at(pos.x, pos.z), pos.z)
@@ -380,7 +380,7 @@ func _build_random() -> void:
         bonus = " • +25 stone"
 
     hint_label.text = "%s %s • %s • %s terrain • %s roof%s" % [
-        rarity["name"], entry["name"], trait, terrain, ROOF_NAMES[roof_index], bonus
+        rarity["name"], entry["name"], building_trait, terrain, ROOF_NAMES[roof_index], bonus
     ]
     _update_hud()
 
