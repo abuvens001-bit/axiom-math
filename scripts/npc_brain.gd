@@ -1,7 +1,6 @@
 extends RefCounted
 class_name NpcBrain
 
-const MAX_MEMORIES := 20
 const MAX_SKILL_LEVEL := 2.0
 
 const PROFILES := {
@@ -66,7 +65,8 @@ func record_experience(event_name: String, details: Dictionary = {}) -> void:
 
 func remember(key: String, value: Variant) -> void:
     memories.append({"key": key, "value": value})
-    while memories.size() > MAX_MEMORIES:
+    var memory_limit: int = int(PROFILES[role]["memory_capacity"])
+    while memories.size() > memory_limit:
         memories.pop_front()
 
 func set_morale(value: float) -> void:
