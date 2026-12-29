@@ -53,8 +53,10 @@ func _run() -> void:
 
     var buttons := dock.find_children("*", "Button", true, false)
     _check(buttons.size() == 6, "action dock exposes four prototype actions and two hybrid-mode actions")
-    for button in buttons:
-        button.pressed.emit()
+    for node in buttons:
+        var button := node as Button
+        if button != null:
+            button.pressed.emit()
     _check(game.calls.size() == 6 and game.calls.has("mode") and game.calls.has("camera"), "all HUD actions route to their game-controller callbacks")
 
     ui.queue_free()
