@@ -92,17 +92,20 @@ func _run_tests() -> void:
         await process_frame
         var roof_node := building.get_node_or_null("Roof") as MeshInstance3D
         var has_valid_mesh := roof_node != null and roof_node.mesh != null
-        var has_collision := building.get_node_or_null("CollisionShape3D") != null
+        var has_collision := false
         for child in building.get_children():
+            if child is CollisionShape3D:
+                has_collision = true
             if child is MeshInstance3D and child.mesh == null:
                 has_valid_mesh = false
                 print("INVALID MESH: roof %d child %s" % [roof_index, child.name])
         if not has_collision or not has_valid_mesh:
             roof_tests_passed = false
             print("ROOF TEST FAILED: variant %d collision=%s mesh=%s" % [roof_index, str(has_collision), str(has_valid_mesh)])
-        building.queue_free()
-        await process_frame
-    _check(roof_tests_passed, "all 10 roof variants instantiate with a mesh and collision")
+        # Free synchronously; deferred deletion between frames produced dummy-renderer null-mesh noise.
+        building.free()
+    await process_frame
+    _check(roof_tests_passed, "all 10 roof variants instantiate with a valid mesh and collision")
 
     print("BUILDING TESTS: %d checks, %d failures" % [checks, failures])
     game.queue_free()
