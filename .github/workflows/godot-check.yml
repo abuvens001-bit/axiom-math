@@ -13,13 +13,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust GLB motion generator
+        run: cargo test --manifest-path tools/glb_motion/Cargo.toml
+      - name: Generate animated GLB variants with Rust
+        run: cargo run --release --manifest-path tools/glb_motion/Cargo.toml -- assets/3d/models assets/3d/animated
       - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
-      - name: Validate GLB imports and preview scene
+      - name: Validate original and animated GLB assets
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
-      - name: Launch asset preview scene headlessly
-        run: godot --headless --path . res://asset_preview.tscn --quit-after 3
+      - name: Launch animated asset preview scene headlessly
+        run: godot --headless --path . res://asset_preview.tscn --quit-after 5
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
