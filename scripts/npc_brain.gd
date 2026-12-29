@@ -2,49 +2,54 @@ extends RefCounted
 class_name NpcBrain
 
 const MAX_SKILL_LEVEL := 2.0
+const LEARNING_RATE := 0.18
+const DISCOUNT := 0.85
+const MEMORY_DIR := "user://npc_memory"
 
 const PROFILES := {
     "common_knight": {
-        "display_name": "Рядовой рыцарь",
-        "rank": "Common",
-        "discipline": 0.82,
-        "initiative": 0.38,
-        "leadership": 0.12,
-        "memory_capacity": 12,
+        "display_name": "Рядовой рыцарь", "rank": "Common",
+        "discipline": 0.82, "initiative": 0.38, "leadership": 0.12,
+        "memory_capacity": 24,
         "description": "Дисциплинированный защитник. Выполняет приказы и держится командира."
     },
     "elite_commander": {
-        "display_name": "Элитный командир",
-        "rank": "Elite",
-        "discipline": 0.96,
-        "initiative": 0.88,
-        "leadership": 0.95,
-        "memory_capacity": 20,
-        "description": "Опытный лидер. Следит за отрядом, выбирает маршрут патруля и отдаёт защитные приказы."
+        "display_name": "Элитный командир", "rank": "Elite",
+        "discipline": 0.96, "initiative": 0.88, "leadership": 0.95,
+        "memory_capacity": 32,
+        "description": "Опытный лидер. Следит за отрядом, выбирает маршрут и помогает жителям."
     },
     "village_family": {
-        "display_name": "Семья жителей",
-        "rank": "Civilian",
-        "discipline": 0.70,
-        "initiative": 0.62,
-        "leadership": 0.30,
-        "memory_capacity": 16,
-        "description": "Мирная семья жителей. Держится вместе, возвращается домой, собирает припасы и помогает соседям."
+        "display_name": "Житель деревни", "rank": "Civilian",
+        "discipline": 0.70, "initiative": 0.62, "leadership": 0.30,
+        "memory_capacity": 32,
+        "description": "Мирный житель. Заботится о семье, соседях, доме и припасах."
     }
 }
 
 var role: String
+var npc_id := "npc"
 var experience_points := 0
 var skill_level := 1.0
 var morale := 1.0
+var trust := 0.5
+var mood := "calm"
 var memories: Array[Dictionary] = []
 var learned_policy: Dictionary = {}
+var gameplay_q: Dictionary = {}
+var chat_history: Array[Dictionary] = []
+var last_state := ""
 
-func _init(p_role: String = "common_knight") -> void:
+func _init(p_role: String = "common_knight", p_npc_id: String = "npc") -> void:
     role = p_role if PROFILES.has(p_role) else "common_knight"
+    npc_id = p_npc_id
 
 func get_profile() -> Dictionary:
     return PROFILES[role].duplicate(true)
+
+func set_identity(p_npc_id: String) -> void:
+    npc_id = p_npc_id
+    load_memory()
 
 func set_learned_policy(policy: Dictionary) -> void:
     learned_policy = policy.duplicate(true)
@@ -55,41 +60,85 @@ func _trained_action(state: String, fallback: String) -> String:
 func decide(context: Dictionary) -> Dictionary:
     if role == "village_family":
         if bool(context.get("neighbor_needs_help", false)):
-            return {"action": _trained_action("neighbor_needs_help", "help_neighbor"), "reason": "neighbor_needs_help"}
+            return {"action": "help_neighbor", "reason": "neighbor_needs_help"}
         if bool(context.get("weather_bad", false)):
-            return {"action": _trained_action("weather_bad", "seek_shelter"), "reason": "weather_bad"}
+            return {"action": "seek_shelter", "reason": "weather_bad"}
         if bool(context.get("family_separated", false)):
-            return {"action": _trained_action("family_separated", "regroup_family"), "reason": "family_separated"}
+            return {"action": "regroup_family", "reason": "family_separated"}
         if bool(context.get("supplies_low", false)):
-            return {"action": _trained_action("supplies_low", "gather_food"), "reason": "supplies_low"}
-        return {"action": _trained_action("daily_routine", "return_home"), "reason": "daily_routine"}
+            return {"action": "gather_food", "reason": "supplies_low"}
+        return {"action": "return_home", "reason": "daily_routine"}
 
     if role == "elite_commander":
         if float(context.get("squad_morale", morale)) < 0.35:
-            return {"action": _trained_action("morale_low", "rally_squad"), "reason": "morale_low"}
+            return {"action": "rally_squad", "reason": "morale_low"}
         if bool(context.get("supplies_low", false)):
-            return {"action": _trained_action("supplies_low", "return_to_camp"), "reason": "supplies_low"}
+            return {"action": "return_to_camp", "reason": "supplies_low"}
         if bool(context.get("squad_spread", false)):
-            return {"action": _trained_action("squad_spread", "regroup_squad"), "reason": "formation_spread"}
-        return {"action": _trained_action("stable_area", "patrol_home"), "reason": "area_watch"}
+            return {"action": "regroup_squad", "reason": "formation_spread"}
+        return {"action": "patrol_home", "reason": "area_watch"}
 
     if not str(context.get("order", "")).is_empty():
-        return {"action": _trained_action("order_pending", "follow_order"), "reason": "commander_order"}
+        return {"action": "follow_order", "reason": "commander_order"}
     if bool(context.get("commander_visible", false)):
-        var distance := float(context.get("commander_distance", 0.0))
-        if distance > 5.0:
-            return {"action": _trained_action("commander_far", "follow_commander"), "reason": "keep_together"}
-        return {"action": _trained_action("commander_near", "guard_post"), "reason": "commander_near"}
-    return {"action": _trained_action("post_watch", "guard_post"), "reason": "post_secure"}
+        if float(context.get("commander_distance", 0.0)) > 5.0:
+            return {"action": "follow_commander", "reason": "keep_together"}
+        return {"action": "guard_post", "reason": "commander_near"}
+    return {"action": "guard_post", "reason": "post_secure"}
+
+func observe_gameplay(state: String, action: String, reward: float, next_state: String = "") -> void:
+    var key := state + "|" + action
+    var old_value := float(gameplay_q.get(key, 0.0))
+    var next_best := 0.0
+    for candidate in gameplay_q.keys():
+        if str(candidate).begins_with(next_state + "|"):
+            next_best = maxf(next_best, float(gameplay_q[candidate]))
+    gameplay_q[key] = old_value + LEARNING_RATE * (reward + DISCOUNT * next_best - old_value)
+    experience_points += 1
+    skill_level = minf(1.0 + float(experience_points) * 0.002, MAX_SKILL_LEVEL)
+    remember("gameplay", {"state": state, "action": action, "reward": reward, "next_state": next_state})
+    save_memory()
+
+func choose_gameplay_action(state: String, candidates: Array[String], fallback: String) -> String:
+    var best_action := fallback
+    var best_score := -INF
+    for action in candidates:
+        var score := float(gameplay_q.get(state + "|" + action, 0.0))
+        if score > best_score:
+            best_score = score
+            best_action = action
+    return best_action
+
+func respond_to_player(message: String) -> String:
+    var normalized := message.to_lower()
+    var answer := ""
+    if normalized.contains("привет") or normalized.contains("здравств"):
+        answer = "Здравствуй. Рад тебя видеть. Что происходит в деревне?"
+    elif normalized.contains("помощ") or normalized.contains("помоги"):
+        answer = "Я постараюсь помочь. Скажи, что именно нужно сделать."
+    elif normalized.contains("семь") or normalized.contains("дом"):
+        answer = "Для меня важны дом и близкие. Я стараюсь держаться рядом с ними."
+    elif normalized.contains("работ") or normalized.contains("дела"):
+        answer = "Сейчас я занят своими обязанностями. Но могу обсудить, чем помочь."
+    elif normalized.contains("спасибо"):
+        answer = "Не за что. Я запомню, что ты помог мне."
+        trust = minf(1.0, trust + 0.05)
+    elif normalized.contains("почему") or normalized.contains("зачем"):
+        answer = "Я оцениваю ситуацию и выбираю то, что считаю полезным для жителей."
+    else:
+        answer = "Я не совсем понял. Расскажи немного подробнее — я постараюсь разобраться."
+    chat_history.append({"player": message, "npc": answer})
+    if chat_history.size() > 12:
+        chat_history.pop_front()
+    remember("conversation", {"player": message, "reply": answer})
+    save_memory()
+    return answer
 
 func record_experience(event_name: String, details: Dictionary = {}) -> void:
     experience_points += 1
-    skill_level = minf(1.0 + float(experience_points) * 0.02, MAX_SKILL_LEVEL)
-    remember("event", {
-        "name": event_name,
-        "details": details.duplicate(true),
-        "experience": experience_points
-    })
+    skill_level = minf(1.0 + float(experience_points) * 0.002, MAX_SKILL_LEVEL)
+    remember("event", {"name": event_name, "details": details.duplicate(true), "experience": experience_points})
+    save_memory()
 
 func remember(key: String, value: Variant) -> void:
     memories.append({"key": key, "value": value})
@@ -102,3 +151,30 @@ func set_morale(value: float) -> void:
 
 func get_memory_snapshot() -> Array[Dictionary]:
     return memories.duplicate(true)
+
+func save_memory() -> void:
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MEMORY_DIR))
+    var file := FileAccess.open(MEMORY_DIR + "/" + npc_id + ".json", FileAccess.WRITE)
+    if file == null:
+        push_warning("NPC memory could not be saved for " + npc_id)
+        return
+    file.store_string(JSON.stringify({
+        "npc_id": npc_id, "role": role, "experience_points": experience_points,
+        "skill_level": skill_level, "trust": trust, "mood": mood,
+        "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history
+    }, "\t"))
+
+func load_memory() -> void:
+    var path := MEMORY_DIR + "/" + npc_id + ".json"
+    if not FileAccess.file_exists(path):
+        return
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
+    if not parsed is Dictionary or str(parsed.get("role", "")) != role:
+        return
+    experience_points = int(parsed.get("experience_points", 0))
+    skill_level = float(parsed.get("skill_level", 1.0))
+    trust = float(parsed.get("trust", 0.5))
+    mood = str(parsed.get("mood", "calm"))
+    memories.assign(parsed.get("memories", []))
+    gameplay_q = parsed.get("gameplay_q", {})
+    chat_history.assign(parsed.get("chat_history", []))
