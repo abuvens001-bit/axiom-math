@@ -1,0 +1,48 @@
+name: NEXORA rigged character prototype
+on:
+  push:
+    branches: [feat/nexora-3d-engine-prototype]
+    paths:
+      - "tools/nexora_3d/characters/**"
+      - "tools/nexora_3d/validate_characters.py"
+      - ".github/workflows/nexora-character-prototype.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: nexora-character-prototype
+  cancel-in-progress: false
+jobs:
+  generate-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/nexora-3d-engine-prototype
+          fetch-depth: 0
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate rigged character variants
+        run: blender -b --python tools/nexora_3d/characters/generate_characters.py
+      - name: Validate GLB skinning and animation
+        run: |
+          python tools/nexora_3d/validate_characters.py
+      - name: Commit character prototypes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/generated/characters/
+          if ! git diff --cached --quiet; then
+            git commit -m "feat(3d): generate rigged character prototypes"
+            git pull --rebase origin feat/nexora-3d-engine-prototype
+            git push origin HEAD:feat/nexora-3d-engine-prototype
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexora-rigged-character-prototypes
+          path: assets/generated/characters/
+          if-no-files-found: error
+          retention-days: 14
