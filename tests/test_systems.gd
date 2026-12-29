@@ -109,6 +109,14 @@ func _run() -> void:
     scene.wood = 180
     scene.call("_build_random")
     _check(scene.buildings.size() == 1 and scene.wood == 130, "successful build creates one building and charges exactly 50 wood")
+    var saved_unit_count: int = scene.units.size()
+    var save_status: Error = SAVE.save_game("user://nexora_save.cfg", scene)
+    _check(save_status == OK, "full game save succeeds before unit restoration test")
+    if saved_unit_count > 0:
+        var removed_unit: Node3D = scene.units.pop_back()
+        removed_unit.free()
+    scene.call("_load_game")
+    _check(scene.units.size() == saved_unit_count, "loading restores the exact saved unit count")
     var before_gold: int = scene.gold
     scene.call("_economy_tick")
     _check(scene.gold >= before_gold, "economy tick applies production without reducing resources")
