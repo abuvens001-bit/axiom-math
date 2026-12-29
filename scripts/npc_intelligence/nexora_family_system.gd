@@ -22,18 +22,26 @@ func load_family(roster: Dictionary, profiles: Array, dialogue_pack: Dictionary 
 		return false
 	var next_profiles: Dictionary = {}
 	for profile in profiles:
-		if not profile is Dictionary:
+		if not (profile is Dictionary):
 			return false
 		var id := str(profile.get("npc_id", ""))
 		if id.is_empty() or next_profiles.has(id):
 			return false
 		next_profiles[id] = profile.duplicate(true)
+	if next_profiles.size() != 5:
+		return false
+	var seen_members: Dictionary = {}
 	for member in members:
 		var member_id := str(member.get("npc_id", ""))
+		if member_id.is_empty() or seen_members.has(member_id):
+			return false
+		seen_members[member_id] = true
 		if not next_profiles.has(member_id):
 			return false
 		if str(next_profiles[member_id].get("family_id", "")) != str(roster.get("family_id", "")):
 			return false
+	if str(dialogue_pack.get("family_id", roster.get("family_id", ""))) != str(roster.get("family_id", "")):
+		return false
 	family_id = str(roster.get("family_id", ""))
 	_roster = roster.duplicate(true)
 	_profiles = next_profiles
