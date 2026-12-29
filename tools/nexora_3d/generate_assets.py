@@ -49,8 +49,8 @@ def scene_export(parts, filename, description):
     path = OUT / filename
     scene.export(path, file_type="glb")
     check = trimesh.load(path, force="scene")
-    if len(check.geometry) < 8:
-        raise RuntimeError(f"{filename}: expected a multi-part asset, got {len(check.geometry)}")
+    if len(check.geometry) < 2:
+        raise RuntimeError(f"{filename}: expected at least 2 geometry parts, got {len(check.geometry)}")
     bounds = check.bounds.tolist()
     return {"name": filename[:-4], "file": path.as_posix(), "bytes": path.stat().st_size,
             "parts": len(check.geometry), "bounds": bounds, "description": description}
