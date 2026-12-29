@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Procedural, deterministic low-poly game asset prototype for NEXORA EMPIRES."""\n# Export pipeline dependencies: numpy, scipy, trimesh.
+"""Procedural, deterministic low-poly game asset prototype for NEXORA EMPIRES."""
+# Export pipeline dependencies: numpy, scipy, trimesh.
 from pathlib import Path
 import json
 import numpy as np
