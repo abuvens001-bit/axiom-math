@@ -129,7 +129,7 @@ def build_character(kind):
     bpy.context.view_layer.objects.active=arm
     arm.select_set(True); bpy.ops.object.mode_set(mode="POSE")
     def key_action(name,frames):
-        bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=max(f for f,_ in frames)
+        bpy.context.scene.frame_start=1; bpy.context.scene.frame_end=max(frame for _, poses in frames for frame, _ in poses)
         for bone_name, poses in frames:
             pb=arm.pose.bones[bone_name]
             for frame,rot in poses:
