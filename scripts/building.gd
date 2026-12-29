@@ -40,6 +40,9 @@ func _create_body() -> void:
 
 func _create_roof() -> void:
     var roof := MeshInstance3D.new()
+    roof.name = "Roof"
+    # Always provide a valid mesh before selecting a procedural roof shape.
+    roof.mesh = BoxMesh.new()
     var roof_mat := StandardMaterial3D.new()
     roof_mat.albedo_color = _roof_color()
     match roof_variant:
@@ -103,6 +106,10 @@ func _create_roof() -> void:
             m.size = Vector3(3.7, 1.25, 3.7)
             roof.mesh = m
             roof.position.y = 2.6
+    if roof.mesh == null:
+        var fallback_roof := BoxMesh.new()
+        fallback_roof.size = Vector3(3.2, 0.6, 3.2)
+        roof.mesh = fallback_roof
     roof.material_override = roof_mat
     add_child(roof)
 

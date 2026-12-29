@@ -90,13 +90,16 @@ func _run_tests() -> void:
         building.variant_seed = roof_index + 100
         root.add_child(building)
         await process_frame
-        var has_mesh := false
+        var roof_node := building.get_node_or_null("Roof") as MeshInstance3D
+        var has_valid_mesh := roof_node != null and roof_node.mesh != null
+        var has_collision := building.get_node_or_null("CollisionShape3D") != null
         for child in building.get_children():
-            if child is MeshInstance3D:
-                has_mesh = true
-                break
-        if building.get_node_or_null("CollisionShape3D") == null or not has_mesh:
+            if child is MeshInstance3D and child.mesh == null:
+                has_valid_mesh = false
+                print("INVALID MESH: roof %d child %s" % [roof_index, child.name])
+        if not has_collision or not has_valid_mesh:
             roof_tests_passed = false
+            print("ROOF TEST FAILED: variant %d collision=%s mesh=%s" % [roof_index, str(has_collision), str(has_valid_mesh)])
         building.queue_free()
         await process_frame
     _check(roof_tests_passed, "all 10 roof variants instantiate with a mesh and collision")
