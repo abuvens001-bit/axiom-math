@@ -137,8 +137,8 @@ def build_character(kind):
                 pb.keyframe_insert(data_path="rotation_euler",frame=frame,group=bone_name)
         action=arm.animation_data.action
         action.name=name
-        for fc in action.fcurves:
-            for key in fc.keyframe_points: key.interpolation="BEZIER"
+        # Blender 5 uses layered/slotted Actions; avoid legacy Action.fcurves access.
+        # Keep Blender's default keyframe interpolation for broad version compatibility.
     key_action("Idle_Loop",[
       ("spine",[(1,(0,0,0)),(16,(.025,0,0)),(31,(0,0,0))]),
       ("upper_arm.L",[(1,(0,0,0)),(16,(0,0,.04)),(31,(0,0,0))]),
