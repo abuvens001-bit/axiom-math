@@ -1,9 +1,9 @@
 extends Node3D
 
 const ASSETS := [
-    {"path": "res://assets/3d/models/armor_silver.glb", "label": "Silver plate armor"},
-    {"path": "res://assets/3d/models/model_img.glb", "label": "IMG model"},
-    {"path": "res://assets/3d/models/sample.glb", "label": "Sample model"}
+    {"path": "res://assets/3d/animated/armor_silver.glb", "label": "Silver plate armor"},
+    {"path": "res://assets/3d/animated/model_img.glb", "label": "IMG model"},
+    {"path": "res://assets/3d/animated/sample.glb", "label": "Sample model"}
 ]
 const TARGET_HEIGHT := 3.0
 const SPACING := 5.0
@@ -18,7 +18,7 @@ func _ready() -> void:
 func _add_asset(info: Dictionary, index: int) -> void:
     var packed := load(info["path"]) as PackedScene
     if packed == null:
-        push_error("Could not load GLB as PackedScene: " + info["path"])
+        push_error("Could not load animated GLB as PackedScene: " + info["path"])
         return
 
     var model := packed.instantiate() as Node3D
@@ -38,9 +38,29 @@ func _add_asset(info: Dictionary, index: int) -> void:
     var x_position := (float(index) - 1.0) * SPACING
     model.position = Vector3(x_position, -bounds.position.y * factor, 0.0)
 
+    _play_showcase_animation(model, info["path"])
     _add_collision_proxy(x_position, bounds.size * factor)
     _add_label(info["label"], x_position)
-    print("ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | scale=", factor)
+    print("ANIMATED_ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | scale=", factor)
+
+func _play_showcase_animation(model: Node3D, asset_path: String) -> void:
+    var players := model.find_children("*", "AnimationPlayer", true, false)
+    if players.is_empty():
+        push_error("No AnimationPlayer imported from animated GLB: " + asset_path)
+        return
+    var player := players[0] as AnimationPlayer
+    if player.has_animation("ShowcaseTurn"):
+        var turn := player.get_animation("ShowcaseTurn")
+        turn.loop_mode = Animation.LOOP_LINEAR
+        player.play("ShowcaseTurn")
+        print("GLB_ANIMATION_PLAYING: ShowcaseTurn | ", asset_path)
+    elif player.has_animation("Idle"):
+        var idle := player.get_animation("Idle")
+        idle.loop_mode = Animation.LOOP_LINEAR
+        player.play("Idle")
+        print("GLB_ANIMATION_PLAYING: Idle | ", asset_path)
+    else:
+        push_error("Expected Idle or ShowcaseTurn clip missing: " + asset_path)
 
 func _get_combined_bounds(root: Node3D) -> AABB:
     var result := AABB()
