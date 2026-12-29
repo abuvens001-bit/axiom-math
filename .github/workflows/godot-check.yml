@@ -27,5 +27,12 @@ jobs:
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Launch animated asset preview scene headlessly
         run: godot --headless --path . res://asset_preview.tscn --quit-after 5
+      - name: Upload generated animated GLB assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-animated-glb-assets
+          path: assets/3d/animated/*.glb
+          if-no-files-found: error
+          retention-days: 30
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
