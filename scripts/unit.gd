@@ -1,12 +1,16 @@
 extends CharacterBody3D
 
 const BRAIN_SCRIPT = preload("res://scripts/npc_brain.gd")
+const HUMANOID_BODY_PATH := "res://assets/3d/base/man_base_character_rigged.glb"
 
 var destination := Vector3.ZERO
 var has_destination := false
 var selected := false
 var speed := 4.0
 var body_mesh: MeshInstance3D
+var character_body: Node3D
+var character_animation_player: AnimationPlayer
+var walk_animation := ""
 var selection_ring: MeshInstance3D
 var brain
 var npc_role := "common_knight"
@@ -44,6 +48,7 @@ func _ready() -> void:
     mat.albedo_color = Color(0.24, 0.34, 0.72)
     body_mesh.material_override = mat
     add_child(body_mesh)
+    _attach_humanoid_body()
 
     selection_ring = MeshInstance3D.new()
     var ring := TorusMesh.new()
@@ -57,6 +62,44 @@ func _ready() -> void:
     selection_ring.material_override = ring_mat
     selection_ring.visible = false
     add_child(selection_ring)
+
+
+func _attach_humanoid_body() -> void:
+    # The same rigged humanoid body is shared by NPC archetypes; each keeps its own brain and memory.
+    if not ResourceLoader.exists(HUMANOID_BODY_PATH):
+        return
+    var packed := load(HUMANOID_BODY_PATH) as PackedScene
+    if packed == null:
+        push_warning("Rigged humanoid body could not be loaded: " + HUMANOID_BODY_PATH)
+        return
+    var instance := packed.instantiate()
+    if not instance is Node3D:
+        instance.queue_free()
+        push_warning("Rigged humanoid root must be Node3D.")
+        return
+    character_body = instance as Node3D
+    character_body.name = "HumanoidVisual"
+    character_body.position = Vector3(0.0, 0.0, 0.0)
+    character_body.scale = Vector3.ONE
+    add_child(character_body)
+    body_mesh.visible = false
+    var players := character_body.find_children("*", "AnimationPlayer", true, false)
+    if not players.is_empty():
+        character_animation_player = players[0] as AnimationPlayer
+        for clip in character_animation_player.get_animation_list():
+            if clip.to_lower().contains("walk"):
+                walk_animation = clip
+                break
+
+func _update_body_animation(moving: bool) -> void:
+    if character_animation_player == null or walk_animation.is_empty():
+        return
+    if moving:
+        if character_animation_player.current_animation != walk_animation:
+            character_animation_player.play(walk_animation)
+    elif character_animation_player.is_playing():
+        character_animation_player.stop()
+
 
 func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc", kinship_role: String = "villager") -> void:
     npc_role = role
@@ -86,9 +129,11 @@ func _physics_process(delta: float) -> void:
         if offset.length() > 0.15:
             velocity = offset.normalized() * speed
             move_and_slide()
+            _update_body_animation(true)
             rotation.y = atan2(-offset.x, -offset.z)
         else:
             velocity = Vector3.ZERO
+            _update_body_animation(false)
             has_destination = false
             if brain != null:
                 if not pending_learning_action.is_empty():
@@ -99,6 +144,7 @@ func _physics_process(delta: float) -> void:
                     brain.observe_gameplay("moving_to_destination", "reached_destination", 1.0, "destination_reached")
     else:
         velocity = Vector3.ZERO
+        _update_body_animation(false)
 
 func _think() -> void:
     if brain == null:
