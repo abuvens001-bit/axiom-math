@@ -18,6 +18,14 @@ func _run() -> void:
 	var brain = Brain.new()
 	_check(brain.load_profile(parsed), "profile loads into brain", failures)
 	_check(brain.npc_id == "civilian.farmer.ivan_001", "stable NPC identity", failures)
+	_check(brain.knows_fact("survival.food"), "every NPC knows basic survival facts", failures)
+	_check(brain.knows_fact("social.trade"), "every NPC knows basic social facts", failures)
+	_check(not brain.knows_fact("lore.secret_kingdom_plot"), "NPC does not know undiscovered secrets", failures)
+	_check(brain.learn_fact("local.village.bridge", {"category": "location", "text": "The old bridge is damaged.", "scope": "local"}, "observation"), "NPC can learn a local fact", failures)
+	_check(brain.knows_fact("local.village.bridge"), "learned fact becomes available to this NPC", failures)
+	_check(not brain.learn_fact("lore.secret_kingdom_plot", {"text": "A hidden plot.", "scope": "secret"}, "global"), "global source cannot leak secret facts", failures)
+	brain.form_belief("old_bridge", "The bridge may collapse soon.", 0.7, "Observed damaged supports.")
+	_check(brain.get_worldview().has("trust"), "NPC has an individual worldview", failures)
 
 	var normal := brain.decide({"danger": 0.0, "food_available": true, "work_available": true, "home_available": true, "elapsed_hours": 0.0})
 	_check(normal.action == "work", "farmer chooses work in safe ordinary conditions", failures)
@@ -36,6 +44,7 @@ func _run() -> void:
 	_check(restored.load_json(saved), "saved state restores", failures)
 	_check(restored.npc_id == brain.npc_id, "identity survives save/load", failures)
 	_check(restored.memories.size() == 1, "memory survives save/load", failures)
+	_check(restored.knows_fact("local.village.bridge"), "individual knowledge survives save/load", failures)
 	_check(not restored.import_state({"schema_version": "wrong", "npc_id": brain.npc_id}), "rejects incompatible save schema", failures)
 
 	_finish(failures)
