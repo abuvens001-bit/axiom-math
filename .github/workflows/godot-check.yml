@@ -15,3 +15,5 @@ jobs:
         uses: actions/checkout@v4
       - name: Parse and import Godot project
         run: godot --headless --editor --path . --quit
+      - name: Launch main scene headlessly
+        run: godot --headless --path . --quit-after 5
