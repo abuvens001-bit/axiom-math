@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "project": "NEXORA EMPIRES",
+  "purpose": "Stable game-facing character IDs separated from replaceable visual assets.",
+  "compatibility_policy": {
+    "stable_character_id": true,
+    "stable_rig_profile": "nexora_humanoid_v1",
+    "required_bones": [
+      "root",
+      "pelvis",
+      "spine",
+      "head",
+      "upper_arm.L",
+      "lower_arm.L",
+      "upper_arm.R",
+      "lower_arm.R",
+      "upper_leg.L",
+      "lower_leg.L",
+      "upper_leg.R",
+      "lower_leg.R"
+    ],
+    "preserve_on_visual_upgrade": [
+      "character_id",
+      "rig_profile",
+      "bone_names",
+      "bone_hierarchy",
+      "bind_pose_convention",
+      "forward_axis",
+      "unit_scale"
+    ],
+    "replaceable": [
+      "mesh",
+      "materials",
+      "textures",
+      "lods",
+      "visual_details",
+      "animation_quality"
+    ],
+    "rule": "A visual upgrade must keep the stable ID and compatible rig, or declare a new rig profile and explicit retarget migration."
+  },
+  "characters": [
+    {
+      "character_id": "unit.worker",
+      "display_name": "Worker",
+      "asset": "assets/generated/characters/worker.glb",
+      "rig_profile": "nexora_humanoid_v1",
+      "asset_version": 1,
+      "visual_tier": "blockout",
+      "runtime_status": "prototype_ready_for_import_test",
+      "upgrade_policy": "replace_visual_keep_identity"
+    },
+    {
+      "character_id": "unit.guard",
+      "display_name": "Guard",
+      "asset": "assets/generated/characters/guard.glb",
+      "rig_profile": "nexora_humanoid_v1",
+      "asset_version": 1,
+      "visual_tier": "blockout",
+      "runtime_status": "prototype_ready_for_import_test",
+      "upgrade_policy": "replace_visual_keep_identity"
+    },
+    {
+      "character_id": "unit.archer",
+      "display_name": "Archer",
+      "asset": "assets/generated/characters/archer.glb",
+      "rig_profile": "nexora_humanoid_v1",
+      "asset_version": 1,
+      "visual_tier": "blockout",
+      "runtime_status": "prototype_ready_for_import_test",
+      "upgrade_policy": "replace_visual_keep_identity"
+    }
+  ]
+}
