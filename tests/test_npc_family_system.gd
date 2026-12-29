@@ -20,6 +20,13 @@ func _run() -> void:
 		profiles.append(_read_json(path))
 	var family = FamilySystem.new()
 	_check(family.load_family(roster, profiles, dialogue), "loads five-member family and dialogue pack", failures)
+	var duplicate_roster = roster.duplicate(true)
+	duplicate_roster["members"][4]["npc_id"] = duplicate_roster["members"][3]["npc_id"]
+	var invalid_family = FamilySystem.new()
+	_check(not invalid_family.load_family(duplicate_roster, profiles, dialogue), "rejects duplicate household member IDs", failures)
+	var wrong_dialogue = dialogue.duplicate(true)
+	wrong_dialogue["family_id"] = "family.someone_else"
+	_check(not invalid_family.load_family(roster, profiles, wrong_dialogue), "rejects dialogue pack for another family", failures)
 	if family.get_member_ids().size() == 5:
 		_check(true, "exactly five unique family members load", failures)
 	else:
