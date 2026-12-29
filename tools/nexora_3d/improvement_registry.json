@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "project": "NEXORA EMPIRES",
+  "strategy": "incremental_generator_improvement",
+  "learning_loop": [
+    "generate_baseline",
+    "inspect_in_engine_or_turntable",
+    "record_feedback",
+    "change_one_generator_rule",
+    "regenerate_test_set",
+    "compare_before_after",
+    "promote_only_if_better"
+  ],
+  "constraints": {
+    "preserve_existing_asset_ids": true,
+    "preserve_character_rig_contracts": true,
+    "never_overwrite_approved_asset_before_validation": true,
+    "generated_assets_are_not_training_data_until_reviewed": true,
+    "user_feedback_is_authoritative_for_visual_acceptance": true
+  },
+  "quality_tiers": {
+    "blockout": {
+      "purpose": "early gameplay and scale tests",
+      "visual_gate": "recognizable silhouette; no broken geometry"
+    },
+    "standard": {
+      "purpose": "regular game-world use",
+      "visual_gate": "coherent proportions, clean silhouette, consistent materials, no obvious intersections"
+    },
+    "high": {
+      "purpose": "close camera and important units",
+      "visual_gate": "refined geometry, UV/PBR materials, clean deformation, LODs"
+    },
+    "hero": {
+      "purpose": "named characters, bosses and landmarks",
+      "visual_gate": "bespoke detail, polished materials, reviewed animation and presentation"
+    }
+  },
+  "pipelines": [
+    {
+      "id": "humanoid_units",
+      "family": "units",
+      "current_stage": "blockout",
+      "next_upgrade": "improve_base_mesh_and_silhouette",
+      "shared_components": [
+        "humanoid_base",
+        "nexora_humanoid_v1_rig",
+        "modular_armor",
+        "modular_weapons",
+        "material_library"
+      ],
+      "regression_set": [
+        "worker",
+        "guard",
+        "archer"
+      ]
+    },
+    {
+      "id": "vegetation",
+      "family": "vegetation",
+      "current_stage": "prototype",
+      "next_upgrade": "branching_trunk_canopy_and_leaf_clusters",
+      "shared_components": [
+        "trunk_profiles",
+        "branch_rules",
+        "canopy_profiles",
+        "leaf_materials",
+        "season_variants"
+      ],
+      "regression_set": [
+        "oak_tree",
+        "pine_tree",
+        "bush"
+      ]
+    },
+    {
+      "id": "architecture",
+      "family": "buildings",
+      "current_stage": "prototype",
+      "next_upgrade": "modular_wall_roof_opening_and_trim_system",
+      "shared_components": [
+        "wall_modules",
+        "roof_modules",
+        "doors_windows",
+        "trim_library",
+        "material_variants"
+      ],
+      "regression_set": [
+        "small_house",
+        "watch_tower",
+        "workshop"
+      ]
+    },
+    {
+      "id": "props",
+      "family": "props",
+      "current_stage": "planned",
+      "next_upgrade": "reusable_prop_primitives_and_detail_profiles",
+      "shared_components": [
+        "scale_classes",
+        "pivot_profiles",
+        "material_library",
+        "collision_profiles"
+      ],
+      "regression_set": [
+        "chair",
+        "crate",
+        "barrel",
+        "sword"
+      ]
+    }
+  ],
+  "feedback_record_schema": {
+    "required": [
+      "asset_id",
+      "generator_version",
+      "reference_or_brief",
+      "scores",
+      "observations",
+      "accepted"
+    ],
+    "score_scale": "1-5",
+    "score_dimensions": [
+      "silhouette",
+      "proportions",
+      "geometry_quality",
+      "materials",
+      "topology_or_deformation",
+      "engine_readiness"
+    ],
+    "rule": "Record both positive and negative feedback. Never claim a generator improved without a before/after comparison on the same regression set."
+  },
+  "feedback_records": [],
+  "promotion_gates": [
+    "automated_file_validation",
+    "stable_identity_and_rig_compatibility",
+    "before_after_visual_review",
+    "engine_import_test",
+    "mobile_performance_check_when_applicable"
+  ]
+}
