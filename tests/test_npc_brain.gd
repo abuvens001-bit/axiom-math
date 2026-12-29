@@ -49,7 +49,10 @@ func _run_tests() -> void:
 
     for i in range(25):
         knight.remember("test", i)
-    _check(knight.get_memory_snapshot().size() == 20, "NPC memory stays within its configured safety limit")
+    _check(knight.get_memory_snapshot().size() == 12, "ordinary knight memory respects its 12-entry capacity")
+    for i in range(25):
+        commander.remember("test", i)
+    _check(commander.get_memory_snapshot().size() == 20, "elite commander memory respects its 20-entry capacity")
 
     knight.record_experience("successful_patrol", {"zone": "home"})
     _check(knight.experience_points == 1, "NPC records experience")
