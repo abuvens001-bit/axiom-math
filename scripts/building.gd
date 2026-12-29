@@ -20,6 +20,7 @@ func _ready() -> void:
 
 func _create_collision() -> void:
     var collider := CollisionShape3D.new()
+    collider.name = "CollisionShape3D"
     var shape := BoxShape3D.new()
     shape.size = Vector3(2.8, 3.2, 2.8)
     collider.shape = shape
@@ -28,6 +29,7 @@ func _create_collision() -> void:
 
 func _create_body() -> void:
     var body := MeshInstance3D.new()
+    body.name = "BuildingBody"
     var mesh := BoxMesh.new()
     mesh.size = Vector3(rng.randf_range(2.0, 3.2), rng.randf_range(1.7, 2.8), rng.randf_range(2.0, 3.2))
     body.mesh = mesh
@@ -40,6 +42,7 @@ func _create_body() -> void:
 
 func _create_roof() -> void:
     var roof := MeshInstance3D.new()
+    roof.name = "BuildingRoof"
     var roof_mat := StandardMaterial3D.new()
     roof_mat.albedo_color = _roof_color()
     match roof_variant:
