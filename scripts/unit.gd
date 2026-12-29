@@ -108,14 +108,15 @@ func _think() -> void:
         var village_world := get_tree().get_first_node_in_group("village_world")
         if village_world != null:
             context = village_world.get_village_context()
+        var family_state := str(context.get("event", "daily_routine"))
         var family_decision: Dictionary = brain.decide(context)
         var family_action := str(family_decision["action"])
         var learned_action: String = brain.choose_gameplay_action(
-            "family_routine",
+            family_state,
             ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
             family_action
         )
-        if str(context.get("event", "daily_routine")) == "daily_routine" and float(brain.gameplay_q.get("family_routine|" + learned_action, 0.0)) > 0.05:
+        if family_state == "daily_routine" and float(brain.gameplay_q.get(family_state + "|" + learned_action, 0.0)) > 0.05:
             family_action = learned_action
         var family_targets := {
             "return_home": home_position,
@@ -125,7 +126,7 @@ func _think() -> void:
             "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
         }
         var target: Vector3 = family_targets.get(family_action, home_position)
-        pending_learning_state = "family_routine"
+        pending_learning_state = family_state
         pending_learning_action = family_action
         _set_ai_destination(target)
         return
@@ -174,6 +175,8 @@ func _set_ai_destination(point: Vector3) -> void:
     has_destination = true
 
 func set_destination(point: Vector3) -> void:
+    pending_learning_state = ""
+    pending_learning_action = ""
     destination = point
     has_destination = true
     if brain != null:
