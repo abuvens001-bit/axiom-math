@@ -18,6 +18,9 @@ class FakeGame:
     var food := 73
     var stone := 64
     var buildings: Array = []
+    var units: Array = []
+    var rng := RandomNumberGenerator.new()
+    var camera: Camera3D
 
 func _initialize() -> void:
     call_deferred("_run")
