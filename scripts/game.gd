@@ -354,10 +354,12 @@ func _build_random() -> void:
     if wood < 50:
         hint_label.text = "Not enough wood. Need 50 wood."
         return
+    var pos: Variant = _find_random_build_spot()
+    if pos == null:
+        hint_label.text = "No valid building site found."
+        return
     wood -= 50
     build_count += 1
-
-    var pos := _find_random_build_spot()
     var terrain := _terrain_at(pos)
     var suitable: Array = []
     for entry in BUILDING_CATALOG:
@@ -402,17 +404,13 @@ func _build_random() -> void:
     ]
     _update_hud()
 
-func _find_random_build_spot() -> Vector3:
-    for attempt in range(60):
-        var candidate := Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
-        var clear := true
-        for existing in buildings:
-            if Vector2(existing.position.x, existing.position.z).distance_to(Vector2(candidate.x, candidate.z)) < 4.5:
-                clear = false
-                break
-        if clear:
+func _find_random_build_spot() -> Variant:
+    for attempt in range(100):
+        var candidate := Vector3(rng.randf_range(-32.0, 32.0), 0.0, rng.randf_range(-32.0, 32.0))
+        var validation: Dictionary = PLACEMENT_SERVICE.validate(candidate, buildings, units, Callable(self, "_height_at"))
+        if validation["valid"]:
             return candidate
-    return Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
+    return null
 
 func _update_hud() -> void:
     if hud_label:
