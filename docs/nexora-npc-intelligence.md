@@ -33,3 +33,15 @@ Profiles and saves use the versioned JSON schema nexora.npc.v1. NPC identity and
 
 ## Current limits
 This is a deterministic baseline. It has basic needs, traits, skills, goals, relationship storage and capped event memories. Memories and relationships are persisted but do not yet deeply influence decisions. No ONNX model is included; a learned policy will be considered only after scenario tests show where learning is useful.
+
+## Shared knowledge and worldview
+
+- Script: scripts/npc_intelligence/nexora_world_knowledge.gd
+- Every brain starts with the same baseline facts about survival, time, weather, communication, trade, community rules and danger.
+- Each NPC has its own discovered_facts, beliefs and worldview values (trust, caution, compassion, tradition, curiosity, justice and loyalty).
+- Use knows_fact(id), get_fact(id), learn_fact(id, fact, source), form_belief(topic, conclusion, confidence, evidence) and get_worldview().
+- Facts learned by one NPC are not automatically copied to another NPC. The game can explicitly share information through dialogue, notices, teaching or other world events.
+- Secret facts are not accepted from a global broadcast source. The game must decide who can observe, hear or access each fact.
+- World-specific canon (kingdom names, geography, calendar, religions, laws, currency and historical events) must be supplied by the game as authored world data. The generic baseline deliberately does not invent NEXORA lore.
+
+The shared baseline is common knowledge, not a guarantee that every NPC can explain every topic. Individual beliefs can disagree with facts and with one another; confidence and evidence are stored separately.
