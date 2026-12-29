@@ -273,12 +273,17 @@ func _make_ui() -> void:
     hint_panel.add_child(hint_label)
 
 func _spawn_starting_units() -> void:
-    for i in range(4):
-        var unit = UNIT_SCRIPT.new()
-        var p := Vector3(-3.0 + i * 2.0, _height_at(-3.0 + i * 2.0, 2.0), 2.0)
-        unit.position = p
-        add_child(unit)
-        units.append(unit)
+    var commander = UNIT_SCRIPT.new()
+    commander.position = Vector3(-1.5, _height_at(-1.5, 2.0), 2.0)
+    add_child(commander)
+    commander.configure_npc("elite_commander")
+    units.append(commander)
+
+    var knight = UNIT_SCRIPT.new()
+    knight.position = Vector3(1.5, _height_at(1.5, 2.0), 2.0)
+    add_child(knight)
+    knight.configure_npc("common_knight", commander)
+    units.append(knight)
 
 func _input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
