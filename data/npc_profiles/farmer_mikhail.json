@@ -6,16 +6,87 @@
   "household_role": "son",
   "age_years": 8,
   "profession": "child",
-  "biography": {"origin": "The family's village", "background": "The younger child in Ivan and Anna's household. He is energetic, playful and closely attached to his family.", "history": ["Enjoys following his grandfather around the yard", "Has begun learning simple household routines"]},
-  "personality": {"diligence": 0.38, "sociability": 0.81, "courage": 0.48, "generosity": 0.67, "curiosity": 0.74, "patience": 0.34},
-  "skills": {"animal_care": 0.18, "household_tasks": 0.12},
-  "needs": {"hunger": 0.18, "fatigue": 0.20, "safety": 0.98, "social": 0.62},
-  "goals": ["play", "learn", "stay_with_family", "help_with_safe_small_tasks"],
-  "relationships": {
-    "civilian.farmer.ivan_001": {"relation": "father", "bond": 0.98, "trust": 0.99, "co_resident": true},
-    "civilian.farmer_wife.anna_001": {"relation": "mother", "bond": 0.99, "trust": 0.98, "co_resident": true},
-    "civilian.farmer_daughter.elena_001": {"relation": "older_sister", "bond": 0.88, "trust": 0.91, "co_resident": true},
-    "civilian.farmer_father.stepan_001": {"relation": "grandfather", "bond": 0.94, "trust": 0.96, "co_resident": true}
+  "biography": {
+    "origin": "The family's village",
+    "background": "The younger child in Ivan and Anna's household. He is energetic, playful and closely attached to his family.",
+    "history": [
+      "Enjoys following his grandfather around the yard",
+      "Has begun learning simple household routines"
+    ]
   },
-  "memories": []
+  "personality": {
+    "diligence": 0.38,
+    "sociability": 0.81,
+    "courage": 0.48,
+    "generosity": 0.67,
+    "curiosity": 0.74,
+    "patience": 0.34
+  },
+  "skills": {
+    "animal_care": 0.18,
+    "household_tasks": 0.12
+  },
+  "needs": {
+    "hunger": 0.18,
+    "fatigue": 0.2,
+    "safety": 0.98,
+    "social": 0.62
+  },
+  "goals": [
+    "play",
+    "learn",
+    "stay_with_family",
+    "help_with_safe_small_tasks"
+  ],
+  "relationships": {
+    "civilian.farmer.ivan_001": {
+      "relation": "father",
+      "bond": 0.98,
+      "trust": 0.99,
+      "co_resident": true
+    },
+    "civilian.farmer_wife.anna_001": {
+      "relation": "mother",
+      "bond": 0.99,
+      "trust": 0.98,
+      "co_resident": true
+    },
+    "civilian.farmer_daughter.elena_001": {
+      "relation": "older_sister",
+      "bond": 0.88,
+      "trust": 0.91,
+      "co_resident": true
+    },
+    "civilian.farmer_father.stepan_001": {
+      "relation": "grandfather",
+      "bond": 0.94,
+      "trust": 0.96,
+      "co_resident": true
+    }
+  },
+  "memories": [],
+  "life_details": {
+    "childhood": "Михаил младший ребёнок семьи. Он энергичен, легко увлекается новой задачей и лучше учится, когда взрослый показывает действие на простом примере.",
+    "habits": [
+      "задаёт вопросы в самый неподходящий момент",
+      "любит следовать за дедушкой по двору",
+      "быстро переключается между играми"
+    ],
+    "private_worry": "Не хочет оставаться в стороне, когда старшие что-то делают вместе."
+  },
+  "conversation_style": {
+    "tone": "живой, непосредственный, эмоциональный",
+    "speech_habits": [
+      "короткие вопросы",
+      "много восклицаний",
+      "быстро признаётся, если понял ошибку"
+    ],
+    "conflict_style": "может сначала оправдываться, но хорошо реагирует на спокойное объяснение и понятное правило"
+  },
+  "family_goals": [
+    "играть и учиться",
+    "получать безопасные маленькие поручения",
+    "быть включённым в семейные дела",
+    "чувствовать поддержку старших"
+  ]
 }
