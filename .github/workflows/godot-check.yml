@@ -15,5 +15,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Parse and import Godot project
         run: godot --headless --editor --path . --quit
+      - name: Test building catalog and generation
+        run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5

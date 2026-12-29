@@ -1,0 +1,92 @@
+extends SceneTree
+
+const GAME_SCRIPT = preload("res://scripts/game.gd")
+const BUILDING_SCRIPT = preload("res://scripts/building.gd")
+
+var failures := 0
+var checks := 0
+
+func _initialize() -> void:
+    call_deferred("_run_tests")
+
+func _check(condition: bool, message: String) -> void:
+    checks += 1
+    if not condition:
+        failures += 1
+        push_error("FAIL: " + message)
+    else:
+        print("PASS: " + message)
+
+func _run_tests() -> void:
+    _check(GAME_SCRIPT.BUILDING_CATALOG.size() == 100, "catalog contains exactly 100 buildings")
+
+    var terrain_counts := {}
+    var building_names := {}
+    for entry in GAME_SCRIPT.BUILDING_CATALOG:
+        var terrain: String = entry["terrain"]
+        terrain_counts[terrain] = terrain_counts.get(terrain, 0) + 1
+        building_names[entry["name"]] = true
+    _check(building_names.size() == 100, "all building names are unique")
+    for terrain in ["Plains", "Forest", "Highlands", "Riverlands", "Marsh"]:
+        _check(terrain_counts.get(terrain, 0) == 20, terrain + " has 20 catalog entries")
+    _check(terrain_counts.size() == 5, "catalog uses exactly five terrain families")
+
+    var rarity_total := 0.0
+    var rarity_names := {}
+    for rarity in GAME_SCRIPT.RARITIES:
+        rarity_total += rarity["chance"]
+        rarity_names[rarity["name"]] = true
+    _check(is_equal_approx(rarity_total, 1.0), "rarity probabilities total 1.0")
+    _check(rarity_names.size() == 7, "seven distinct rarity levels are defined")
+    _check(GAME_SCRIPT.TRAITS.size() == 30, "30 building traits are defined")
+    _check(GAME_SCRIPT.ROOF_NAMES.size() == 10, "10 roof variants are defined")
+
+    var game = GAME_SCRIPT.new()
+    root.add_child(game)
+    await process_frame
+
+    var rarity_results_valid := true
+    for i in range(500):
+        var picked: Dictionary = game._pick_rarity()
+        if not rarity_names.has(picked.get("name", "")):
+            rarity_results_valid = false
+            break
+    _check(rarity_results_valid, "rarity picker only returns declared rarity levels")
+
+    var initial_wood: int = game.wood
+    game._build_random()
+    await process_frame
+    _check(game.buildings.size() == 1, "random build creates exactly one building")
+    _check(game.wood == initial_wood - 50, "random build spends exactly 50 wood")
+    if game.buildings.size() == 1:
+        var built = game.buildings[0]
+        _check(terrain_counts.has(built.terrain_type), "built structure uses a supported terrain family")
+        var matching_entry_found := false
+        for entry in GAME_SCRIPT.BUILDING_CATALOG:
+            if entry["name"] == built.building_name and entry["terrain"] == built.terrain_type:
+                matching_entry_found = true
+                break
+        _check(matching_entry_found, "built structure matches the catalog terrain")
+
+    var roof_tests_passed := true
+    for roof_index in range(GAME_SCRIPT.ROOF_NAMES.size()):
+        var building = BUILDING_SCRIPT.new()
+        building.roof_variant = roof_index
+        building.variant_seed = roof_index + 100
+        root.add_child(building)
+        await process_frame
+        var has_mesh := false
+        for child in building.get_children():
+            if child is MeshInstance3D:
+                has_mesh = true
+                break
+        if building.get_node_or_null("CollisionShape3D") == null or not has_mesh:
+            roof_tests_passed = false
+        building.queue_free()
+        await process_frame
+    _check(roof_tests_passed, "all 10 roof variants instantiate with a mesh and collision")
+
+    print("BUILDING TESTS: %d checks, %d failures" % [checks, failures])
+    game.queue_free()
+    await process_frame
+    quit(1 if failures > 0 else 0)
