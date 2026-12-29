@@ -7,7 +7,7 @@
 - Procedural rolling terrain mesh with collision and vertex colors.
 - 7 rarity levels: Worn, Common, Uncommon, Fine, Rare, Epic, Legendary.
 - 30 traits/modifiers.
-- 10 roof style variants.
+- 10 roof style variants.\n- 5 registered future boss-biome concepts with distinct names, terrain families and environmental hazards (not yet connected to encounter gameplay).
 - Randomized dimensions, orientation, decorative details and roof colors.
 - Terrain-specific foundations and building palettes.
 - Rare/Epic/Legendary construction bonuses.
@@ -24,4 +24,4 @@
 Import this folder into Godot 4.x using `project.godot`.
 
 ## Validation status
-This package contains source code. It has not yet been run in the Godot editor or exported to Android. Verify parser/runtime behavior in Godot 4.x before treating it as a tested build.
+Automated Godot 4.3 validation is defined in GitHub Actions. A passing workflow verifies headless import, the building test suite and a short headless scene launch; it does not replace visual testing in the Godot editor or an Android export/device test.

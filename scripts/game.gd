@@ -2,6 +2,11 @@ extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
+const PLACEMENT_SERVICE = preload("res://scripts/placement_service.gd")
+const ECONOMY_SERVICE = preload("res://scripts/economy_service.gd")
+const SAVE_SERVICE = preload("res://scripts/save_service.gd")
+const NAVIGATION_SERVICE = preload("res://scripts/navigation_service.gd")
+const BOSS_SCRIPT = preload("res://scripts/boss.gd")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
     {"name": "Stone Cottage", "terrain": "Plains"},
@@ -125,6 +130,15 @@ const ROOF_NAMES := [
     "Gabled","Hipped","Pyramid","Conical","Flat parapet","Stepped","Mansard","Dome","Turreted","Thatched"
 ]
 
+# Lore/data registry for future boss encounters; not yet connected to gameplay.
+const BOSS_BIOMES := [
+    {"name": "Ashen Crown Caldera", "boss": "Cinder Warden", "terrain": "Highlands", "hazard": "ash storms"},
+    {"name": "Moonroot Wildwood", "boss": "Elder Thorn", "terrain": "Forest", "hazard": "living roots"},
+    {"name": "Drowned Bellfen", "boss": "The Mire Herald", "terrain": "Marsh", "hazard": "deep bogs"},
+    {"name": "Glasswater Reach", "boss": "Tideglass Serpent", "terrain": "Riverlands", "hazard": "shifting currents"},
+    {"name": "Sunscar Expanse", "boss": "The Dune Colossus", "terrain": "Plains", "hazard": "heat mirages"}
+]
+
 var selected_unit: Node3D
 var units: Array[Node3D] = []
 var buildings: Array[Node3D] = []
@@ -137,6 +151,9 @@ var hud_label: Label
 var hint_label: Label
 var rng := RandomNumberGenerator.new()
 var build_count := 0
+var economy_timer: Timer
+var active_boss: Node3D
+var boss_label: Label
 
 func _ready() -> void:
     rng.randomize()
@@ -145,6 +162,7 @@ func _ready() -> void:
     _make_lighting()
     _make_ui()
     _spawn_starting_units()
+    _start_economy_timer()
     _update_hud()
 
 func _height_at(x: float, z: float) -> float:
@@ -256,6 +274,30 @@ func _make_ui() -> void:
     build_button.pressed.connect(_build_random)
     layer.add_child(build_button)
 
+    var save_button := Button.new()
+    save_button.text = "Save"
+    save_button.position = Vector2(250, 82)
+    save_button.custom_minimum_size = Vector2(90, 46)
+    save_button.pressed.connect(_save_game)
+    layer.add_child(save_button)
+    var load_button := Button.new()
+    load_button.text = "Load"
+    load_button.position = Vector2(348, 82)
+    load_button.custom_minimum_size = Vector2(90, 46)
+    load_button.pressed.connect(_load_game)
+    layer.add_child(load_button)
+    var boss_button := Button.new()
+    boss_button.text = "Boss Region"
+    boss_button.position = Vector2(446, 82)
+    boss_button.custom_minimum_size = Vector2(130, 46)
+    boss_button.pressed.connect(_spawn_boss)
+    layer.add_child(boss_button)
+    boss_label = Label.new()
+    boss_label.position = Vector2(16, 138)
+    boss_label.add_theme_font_size_override("font_size", 16)
+    boss_label.visible = false
+    layer.add_child(boss_label)
+
     var hint_panel := PanelContainer.new()
     hint_panel.anchor_left = 0.0
     hint_panel.anchor_top = 1.0
@@ -280,7 +322,7 @@ func _spawn_starting_units() -> void:
         add_child(unit)
         units.append(unit)
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
             _select_or_move(event.position)
@@ -300,15 +342,33 @@ func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     if hit.is_empty(): return
     var collider = hit.get("collider")
+    if collider != null and collider.is_in_group("bosses"):
+        _damage_boss(collider)
+        return
     if collider != null and collider.is_in_group("units"):
         _set_selected(collider)
     elif selected_unit != null:
-        selected_unit.set_destination(hit.position)
+        _command_unit_move(selected_unit, hit.position)
 
 func _move_selected(screen_pos: Vector2) -> void:
     if selected_unit == null: return
     var hit := _raycast(screen_pos)
-    if not hit.is_empty(): selected_unit.set_destination(hit.position)
+    if not hit.is_empty():
+        var collider = hit.get("collider")
+        if collider != null and collider.is_in_group("bosses"):
+            _damage_boss(collider)
+        else:
+            _command_unit_move(selected_unit, hit.position)
+
+func _command_unit_move(unit: Node3D, target: Vector3) -> void:
+    var path: Array[Vector3] = NAVIGATION_SERVICE.find_path(unit.global_position, target, buildings)
+    if path.is_empty():
+        hint_label.text = "No safe route to that destination."
+        return
+    if unit.has_method("set_path"):
+        unit.set_path(path)
+    else:
+        unit.set_destination(target)
 
 func _raycast(screen_pos: Vector2) -> Dictionary:
     var origin := camera.project_ray_origin(screen_pos)
@@ -330,16 +390,18 @@ func _pick_rarity() -> Dictionary:
         cumulative += rarity["chance"]
         if roll <= cumulative:
             return rarity
-    return RARITIES[0]
+    return RARITIES[RARITIES.size() - 1]
 
 func _build_random() -> void:
     if wood < 50:
         hint_label.text = "Not enough wood. Need 50 wood."
         return
+    var pos: Variant = _find_random_build_spot()
+    if pos == null:
+        hint_label.text = "No valid building site found."
+        return
     wood -= 50
     build_count += 1
-
-    var pos := _find_random_build_spot()
     var terrain := _terrain_at(pos)
     var suitable: Array = []
     for entry in BUILDING_CATALOG:
@@ -350,7 +412,7 @@ func _build_random() -> void:
 
     var entry: Dictionary = suitable[rng.randi_range(0, suitable.size() - 1)]
     var rarity: Dictionary = _pick_rarity()
-    var trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
+    var building_trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
     var roof_index := rng.randi_range(0, ROOF_NAMES.size() - 1)
 
     var building = BUILDING_SCRIPT.new()
@@ -358,7 +420,7 @@ func _build_random() -> void:
     building.terrain_type = terrain
     building.rarity = rarity["name"]
     building.rarity_color = rarity["color"]
-    building.special_trait = trait
+    building.special_trait = building_trait
     building.roof_variant = roof_index
     building.variant_seed = rng.randi()
     building.position = Vector3(pos.x, _height_at(pos.x, pos.z), pos.z)
@@ -380,22 +442,146 @@ func _build_random() -> void:
         bonus = " • +25 stone"
 
     hint_label.text = "%s %s • %s • %s terrain • %s roof%s" % [
-        rarity["name"], entry["name"], trait, terrain, ROOF_NAMES[roof_index], bonus
+        rarity["name"], entry["name"], building_trait, terrain, ROOF_NAMES[roof_index], bonus
     ]
     _update_hud()
 
-func _find_random_build_spot() -> Vector3:
-    for attempt in range(60):
-        var candidate := Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
-        var clear := true
-        for existing in buildings:
-            if Vector2(existing.position.x, existing.position.z).distance_to(Vector2(candidate.x, candidate.z)) < 4.5:
-                clear = false
-                break
-        if clear:
+func _find_random_build_spot() -> Variant:
+    for attempt in range(100):
+        var candidate := Vector3(rng.randf_range(-32.0, 32.0), 0.0, rng.randf_range(-32.0, 32.0))
+        var validation: Dictionary = PLACEMENT_SERVICE.validate(candidate, buildings, units, Callable(self, "_height_at"))
+        if validation["valid"]:
             return candidate
-    return Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
+    return null
 
 func _update_hud() -> void:
     if hud_label:
         hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
+
+func _start_economy_timer() -> void:
+    economy_timer = Timer.new()
+    economy_timer.wait_time = 5.0
+    economy_timer.one_shot = false
+    economy_timer.timeout.connect(_economy_tick)
+    add_child(economy_timer)
+    economy_timer.start()
+
+func _economy_tick() -> void:
+    var income: Dictionary = ECONOMY_SERVICE.calculate_income(buildings)
+    gold += income["gold"]
+    wood += income["wood"]
+    food += income["food"]
+    stone += income["stone"]
+    _update_hud()
+
+func _save_game() -> void:
+    var result: Error = SAVE_SERVICE.save_game("user://nexora_save.cfg", self)
+    hint_label.text = "Save complete." if result == OK else "Save failed: %s" % error_string(result)
+
+func _load_game() -> void:
+    var data: Dictionary = SAVE_SERVICE.load_game("user://nexora_save.cfg")
+    if data.is_empty():
+        hint_label.text = "No valid save found."
+        return
+    gold = int(data.get("gold", gold))
+    wood = int(data.get("wood", wood))
+    food = int(data.get("food", food))
+    stone = int(data.get("stone", stone))
+    if int(data.get("schema_version", 1)) >= 2:
+        rng.state = int(data.get("rng_state", rng.state))
+        var camera_position: Array = data.get("camera_position", [])
+        var camera_rotation: Array = data.get("camera_rotation", [])
+        if camera_position.size() == 3:
+            camera.position = Vector3(camera_position[0], camera_position[1], camera_position[2])
+        if camera_rotation.size() == 3:
+            camera.rotation = Vector3(camera_rotation[0], camera_rotation[1], camera_rotation[2])
+        var saved_units: Array = data.get("units", [])
+        # Restore the exact saved unit count rather than silently ignoring missing units.
+        while units.size() > saved_units.size():
+            var removed_unit: Node3D = units.pop_back()
+            if is_instance_valid(removed_unit):
+                removed_unit.queue_free()
+        while units.size() < saved_units.size():
+            var restored_unit = UNIT_SCRIPT.new()
+            add_child(restored_unit)
+            units.append(restored_unit)
+        for i in range(saved_units.size()):
+            if typeof(saved_units[i]) != TYPE_DICTIONARY:
+                continue
+            units[i].position = Vector3(
+                float(saved_units[i].get("x", units[i].position.x)),
+                float(saved_units[i].get("y", units[i].position.y)),
+                float(saved_units[i].get("z", units[i].position.z))
+            )
+            units[i].rotation.y = float(saved_units[i].get("rotation", units[i].rotation.y))
+            units[i].set_destination(units[i].global_position)
+    for building in buildings:
+        if is_instance_valid(building):
+            building.queue_free()
+    buildings.clear()
+    for item in data.get("buildings", []):
+        var restored = BUILDING_SCRIPT.new()
+        restored.building_name = str(item.get("name", "Restored Building"))
+        restored.terrain_type = str(item.get("terrain", "Plains"))
+        restored.rarity = str(item.get("rarity", "Common"))
+        restored.special_trait = str(item.get("trait", "Standard"))
+        restored.roof_variant = int(item.get("roof", 0))
+        restored.variant_seed = int(item.get("seed", 1))
+        restored.position = Vector3(item.get("x", 0.0), item.get("y", 0.0), item.get("z", 0.0))
+        restored.rotation.y = float(item.get("rotation", 0.0))
+        restored.scale = Vector3(item.get("scale_x", 1.0), item.get("scale_y", 1.0), item.get("scale_z", 1.0))
+        add_child(restored)
+        buildings.append(restored)
+    _update_hud()
+    hint_label.text = "Loaded %d buildings." % buildings.size()
+
+func _spawn_boss() -> void:
+    if is_instance_valid(active_boss):
+        hint_label.text = "A boss encounter is already active."
+        return
+    var biome: Dictionary = BOSS_BIOMES[rng.randi_range(0, BOSS_BIOMES.size() - 1)]
+    var boss = BOSS_SCRIPT.new()
+    boss.boss_name = biome["boss"]
+    boss.biome_name = biome["name"]
+    boss.boss_color = _boss_color_for_biome(biome["name"])
+    boss.health = 250
+    boss.max_health = 250
+    boss.defeated.connect(_on_boss_defeated)
+    boss.position = Vector3(0.0, _height_at(0.0, -25.0), -25.0)
+    add_child(boss)
+    active_boss = boss
+    _update_boss_hud()
+    hint_label.text = "Boss region opened: %s. Tap the guardian to attack." % biome["name"]
+
+func _damage_boss(boss: Node) -> void:
+    if not is_instance_valid(boss):
+        return
+    boss.take_damage(10)
+    if is_instance_valid(active_boss):
+        _update_boss_hud()
+
+func _update_boss_hud() -> void:
+    if boss_label == null:
+        return
+    if is_instance_valid(active_boss):
+        boss_label.text = "%s • %s • HP %d/%d" % [active_boss.biome_name, active_boss.boss_name, active_boss.health, active_boss.max_health]
+        boss_label.visible = true
+    else:
+        boss_label.visible = false
+
+func _boss_color_for_biome(biome_name: String) -> Color:
+    match biome_name:
+        "Ashen Crown Caldera": return Color(0.92, 0.24, 0.08)
+        "Moonroot Wildwood": return Color(0.22, 0.72, 0.30)
+        "Drowned Bellfen": return Color(0.28, 0.62, 0.52)
+        "Glasswater Reach": return Color(0.20, 0.72, 0.92)
+        "Sunscar Expanse": return Color(0.96, 0.68, 0.16)
+        _: return Color(0.72, 0.18, 0.22)
+
+func _on_boss_defeated(boss_name: String) -> void:
+    gold += 250
+    stone += 100
+    active_boss = null
+    _update_boss_hud()
+    hint_label.text = "%s defeated! +250 gold, +100 stone." % boss_name
+    _update_hud()
