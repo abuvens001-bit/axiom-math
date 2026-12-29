@@ -37,7 +37,7 @@ jobs:
           echo 'export/android/android_sdk_path = "/usr/lib/android-sdk"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           mkdir -p /root/.android
           keytool -genkeypair -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=NEXORA,C=US"
-          printf '\nkeystore/debug="/root/.android/debug.keystore"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\n' >> export_presets.cfg
+          printf '\nkeystore/debug="/root/.android/debug.keystore"\nkeystore/debug_user="androiddebugkey"\nkeystore/debug_password="android"\ngradle_build/target_sdk="34"\ngradle_build/min_sdk="23"\n' >> export_presets.cfg
           echo 'export/android/debug_keystore = "/root/.android/debug.keystore"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           echo 'export/android/debug_keystore_user = "androiddebugkey"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           echo 'export/android/debug_keystore_pass = "android"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
@@ -49,8 +49,18 @@ jobs:
           echo "Android SDK: $ANDROID_HOME"
           ls -la /root/.local/share/godot/export_templates/4.3.stable
           godot --headless --audio-driver Dummy --editor --path . --quit
+          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          test -x "$JAVA_HOME/bin/java"
+          test -f "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -f "$ANDROID_HOME/platform-tools/adb"
+          test -f /root/.android/debug.keystore
+          grep -E 'export/android/(java_sdk_path|android_sdk_path|debug_keystore)' "$HOME/.config/godot/editor_settings-4.3.tres"
 
       - name: Export Android ARM64 debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /root/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
           godot --headless --verbose --audio-driver Dummy --path . --export-debug "Android" build/nexora-empires-debug.apk
