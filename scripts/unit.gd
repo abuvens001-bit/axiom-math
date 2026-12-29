@@ -44,26 +44,30 @@ func _ready() -> void:
     add_child(selection_ring)
 
 func _physics_process(delta: float) -> void:
+    var horizontal_velocity := Vector3.ZERO
     if not movement_path.is_empty() and path_index < movement_path.size():
         destination = movement_path[path_index]
         has_destination = true
     if has_destination:
-        var target := Vector3(destination.x, global_position.y, destination.z)
-        var offset := target - global_position
-        if offset.length() > 0.18:
-            velocity = offset.normalized() * speed
-            move_and_slide()
-            rotation.y = atan2(-offset.x, -offset.z)
+        var target := Vector2(destination.x, destination.z)
+        var current := Vector2(global_position.x, global_position.z)
+        var offset := target - current
+        if offset.length() > 0.25:
+            horizontal_velocity = Vector3(offset.x, 0.0, offset.y).normalized() * speed
+            rotation.y = atan2(-offset.x, -offset.y)
+        elif not movement_path.is_empty() and path_index < movement_path.size() - 1:
+            path_index += 1
         else:
-            velocity = Vector3.ZERO
-            if not movement_path.is_empty() and path_index < movement_path.size() - 1:
-                path_index += 1
-            else:
-                has_destination = false
-                movement_path.clear()
-                path_index = 0
+            has_destination = false
+            movement_path.clear()
+            path_index = 0
+    velocity.x = horizontal_velocity.x
+    velocity.z = horizontal_velocity.z
+    if is_on_floor():
+        velocity.y = -0.5
     else:
-        velocity = Vector3.ZERO
+        velocity.y -= 24.0 * delta
+    move_and_slide()
 
 func set_destination(point: Vector3) -> void:
     movement_path.clear()

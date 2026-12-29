@@ -79,6 +79,7 @@ func _run() -> void:
     var save_result: Error = SAVE.save_game("user://nexora_test_save.cfg", fake)
     var loaded: Dictionary = SAVE.load_game("user://nexora_test_save.cfg")
     _check(save_result == OK and int(loaded.get("gold", 0)) == 91 and int(loaded.get("wood", 0)) == 82, "save/load round-trips resource values")
+    _check(int(loaded.get("schema_version", 0)) == 2, "save files carry a schema version")
     fake.free()
     var scene = MAIN_SCENE.instantiate()
     root.add_child(scene)
@@ -93,5 +94,21 @@ func _run() -> void:
         for child in current.get_children():
             pending.append(child)
     _check(null_meshes == 0, "main scene contains no MeshInstance3D nodes without meshes")
+    scene.wood = 0
+    scene.call("_build_random")
+    _check(scene.wood == 0 and scene.buildings.is_empty(), "failed build attempt does not spend resources")
+    scene.wood = 180
+    scene.call("_build_random")
+    _check(scene.buildings.size() == 1 and scene.wood == 130, "successful build creates one building and charges exactly 50 wood")
+    var before_gold: int = scene.gold
+    scene.call("_economy_tick")
+    _check(scene.gold >= before_gold, "economy tick applies production without reducing resources")
+    scene.call("_spawn_boss")
+    var spawned_boss = scene.active_boss
+    _check(is_instance_valid(spawned_boss), "boss region button spawns a guardian")
+    if is_instance_valid(spawned_boss):
+        var reward_before: int = scene.gold
+        spawned_boss.take_damage(250)
+        _check(scene.active_boss == null and scene.gold == reward_before + 250, "defeating guardian clears encounter and awards reward")
     print("SYSTEM TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)

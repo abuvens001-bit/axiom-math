@@ -357,7 +357,10 @@ func _move_selected(screen_pos: Vector2) -> void:
 
 func _command_unit_move(unit: Node3D, target: Vector3) -> void:
     var path: Array[Vector3] = NAVIGATION_SERVICE.find_path(unit.global_position, target, buildings)
-    if unit.has_method("set_path") and not path.is_empty():
+    if path.is_empty():
+        hint_label.text = "No safe route to that destination."
+        return
+    if unit.has_method("set_path"):
         unit.set_path(path)
     else:
         unit.set_destination(target)
@@ -479,6 +482,18 @@ func _load_game() -> void:
     wood = int(data.get("wood", wood))
     food = int(data.get("food", food))
     stone = int(data.get("stone", stone))
+    if int(data.get("schema_version", 1)) >= 2:
+        rng.state = int(data.get("rng_state", rng.state))
+        var camera_position: Array = data.get("camera_position", [])
+        var camera_rotation: Array = data.get("camera_rotation", [])
+        if camera_position.size() == 3:
+            camera.position = Vector3(camera_position[0], camera_position[1], camera_position[2])
+        if camera_rotation.size() == 3:
+            camera.rotation = Vector3(camera_rotation[0], camera_rotation[1], camera_rotation[2])
+        var saved_units: Array = data.get("units", [])
+        for i in range(mini(units.size(), saved_units.size())):
+            units[i].position = Vector3(saved_units[i].get("x", units[i].position.x), saved_units[i].get("y", units[i].position.y), saved_units[i].get("z", units[i].position.z))
+            units[i].rotation.y = float(saved_units[i].get("rotation", units[i].rotation.y))
     for building in buildings:
         if is_instance_valid(building):
             building.queue_free()

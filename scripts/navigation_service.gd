@@ -47,7 +47,7 @@ static func find_path(start: Vector3, target: Vector3, buildings: Array, cell_si
                 if not open.has(next):
                     open.append(next)
     if not found:
-        return [Vector3(target.x, target.y, target.z)]
+        return []
     var cells: Array[Vector2i] = [goal_cell]
     var cursor := goal_cell
     while cursor != start_cell and came_from.has(cursor):

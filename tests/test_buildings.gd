@@ -1,6 +1,7 @@
 extends SceneTree
 
 const GAME_SCRIPT = preload("res://scripts/game.gd")
+const BUILDING = preload("res://scripts/building.gd")
 
 var failures := 0
 var checks := 0
@@ -37,5 +38,19 @@ func _run_tests() -> void:
     _check(GAME_SCRIPT.TRAITS.size() == 30, "30 building traits are defined")
     _check(GAME_SCRIPT.ROOF_NAMES.size() == 10, "10 roof styles are defined")
     _check(GAME_SCRIPT.BOSS_BIOMES.size() == 5, "five boss biome concepts are registered")
+    for roof_index in range(10):
+        var building = BUILDING.new()
+        building.roof_variant = roof_index
+        building.variant_seed = roof_index + 1
+        root.add_child(building)
+        await process_frame
+        var roof = building.get_node_or_null("Roof")
+        var has_collision := false
+        for child in building.get_children():
+            if child is CollisionShape3D:
+                has_collision = child.shape != null
+        _check(roof is MeshInstance3D and roof.mesh != null, "roof variant %d has a mesh" % roof_index)
+        _check(has_collision, "roof variant %d building has collision" % roof_index)
+        building.free()
     print("BUILDING TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
