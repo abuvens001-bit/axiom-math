@@ -1,0 +1,62 @@
+extends SceneTree
+
+const BRAIN_SCRIPT = preload("res://scripts/npc_brain.gd")
+
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+    call_deferred("_run_tests")
+
+func _check(condition: bool, message: String) -> void:
+    checks += 1
+    if condition:
+        print("PASS: " + message)
+    else:
+        failures += 1
+        push_error("FAIL: " + message)
+
+func _run_tests() -> void:
+    var knight = BRAIN_SCRIPT.new("common_knight")
+    var commander = BRAIN_SCRIPT.new("elite_commander")
+
+    _check(knight.get_profile()["display_name"] == "Рядовой рыцарь", "ordinary knight profile loads")
+    _check(commander.get_profile()["display_name"] == "Элитный командир", "elite commander profile loads")
+
+    var knight_guard: Dictionary = knight.decide({})
+    _check(knight_guard["action"] == "guard_post", "ordinary knight guards post when no order is active")
+
+    var knight_follow: Dictionary = knight.decide({
+        "commander_visible": true,
+        "commander_distance": 8.0
+    })
+    _check(knight_follow["action"] == "follow_commander", "ordinary knight follows a distant commander")
+
+    var knight_order: Dictionary = knight.decide({"order": "hold_position"})
+    _check(knight_order["action"] == "follow_order", "ordinary knight prioritizes an explicit order")
+
+    var commander_patrol: Dictionary = commander.decide({})
+    _check(commander_patrol["action"] == "patrol_home", "commander selects a patrol when the squad is stable")
+
+    var commander_regroup: Dictionary = commander.decide({"squad_spread": true})
+    _check(commander_regroup["action"] == "regroup_squad", "commander detects a spread-out squad")
+
+    var commander_rally: Dictionary = commander.decide({"squad_morale": 0.2})
+    _check(commander_rally["action"] == "rally_squad", "commander responds to low squad morale")
+
+    var commander_return: Dictionary = commander.decide({"supplies_low": true})
+    _check(commander_return["action"] == "return_to_camp", "commander selects camp return when supplies are low")
+
+    for i in range(25):
+        knight.remember("test", i)
+    _check(knight.get_memory_snapshot().size() == 20, "NPC memory stays within its configured safety limit")
+
+    knight.record_experience("successful_patrol", {"zone": "home"})
+    _check(knight.experience_points == 1, "NPC records experience")
+    _check(knight.skill_level > 1.0, "NPC skill level improves with experience")
+
+    knight.set_morale(1.5)
+    _check(is_equal_approx(knight.morale, 1.0), "morale is clamped to its valid range")
+
+    print("NPC BRAIN TESTS: %d checks, %d failures" % [checks, failures])
+    quit(1 if failures > 0 else 0)
