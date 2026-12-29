@@ -1,0 +1,17 @@
+{
+  "schema_version": "nexora.npc.v1",
+  "npc_id": "civilian.farmer.ivan_001",
+  "display_name": "Ivan",
+  "profession": "farming",
+  "biography": {
+    "origin": "A small village on the edge of the kingdom",
+    "background": "Raised in a farming household and taught seasonal work by family",
+    "history": ["Inherited a small plot", "Knows the local miller", "Remembers a harsh winter"]
+  },
+  "personality": {"diligence": 0.82, "sociability": 0.48, "courage": 0.38, "generosity": 0.62},
+  "skills": {"farming": 0.72, "trading": 0.24, "crafting": 0.18},
+  "needs": {"hunger": 0.25, "fatigue": 0.18, "safety": 0.92, "social": 0.42},
+  "goals": ["work", "maintain_food", "protect_family"],
+  "relationships": {},
+  "memories": []
+}
