@@ -2,6 +2,11 @@ extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
+const PLACEMENT_SERVICE = preload("res://scripts/placement_service.gd")
+const ECONOMY_SERVICE = preload("res://scripts/economy_service.gd")
+const SAVE_SERVICE = preload("res://scripts/save_service.gd")
+const NAVIGATION_SERVICE = preload("res://scripts/navigation_service.gd")
+const BOSS_SCRIPT = preload("res://scripts/boss.gd")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
     {"name": "Stone Cottage", "terrain": "Plains"},
@@ -146,6 +151,9 @@ var hud_label: Label
 var hint_label: Label
 var rng := RandomNumberGenerator.new()
 var build_count := 0
+var economy_timer: Timer
+var active_boss: Node3D
+var boss_label: Label
 
 func _ready() -> void:
     rng.randomize()
@@ -154,6 +162,7 @@ func _ready() -> void:
     _make_lighting()
     _make_ui()
     _spawn_starting_units()
+    _start_economy_timer()
     _update_hud()
 
 func _height_at(x: float, z: float) -> float:
