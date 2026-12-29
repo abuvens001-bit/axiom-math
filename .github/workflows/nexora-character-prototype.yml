@@ -5,6 +5,8 @@ on:
     paths:
       - "tools/nexora_3d/characters/**"
       - "tools/nexora_3d/validate_characters.py"
+      - "tools/nexora_3d/validate_character_manifest.py"
+      - "tools/nexora_3d/characters/character_manifest.json"
       - ".github/workflows/nexora-character-prototype.yml"
   workflow_dispatch:
 permissions:
@@ -31,6 +33,9 @@ jobs:
         if: success()
         run: |
           python tools/nexora_3d/validate_characters.py
+      - name: Validate stable character manifest
+        if: success()
+        run: python tools/nexora_3d/validate_character_manifest.py
       - name: Commit character prototypes
         if: success()
         run: |
