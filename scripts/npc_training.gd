@@ -29,8 +29,8 @@ static func train_all(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) -> Dic
     var count := maxi(1, episodes_per_role)
     var result := {
         "training_version": 1,
-        "episodes_per_role": count,
-        "total_episodes": count * 3,
+        "episodes_per_scenario": count,
+        "total_episodes": count * 15,
         "roles": {}
     }
     result["roles"]["common_knight"] = _train_role("common_knight", count, 41021)
@@ -78,26 +78,25 @@ static func _train_role(role: String, episodes: int, seed_value: int) -> Diction
             q_values[state][action] = 0.0
 
     var successful_choices := 0
-    for episode in range(episodes):
-        var scenario: Dictionary = scenarios[rng.randi_range(0, scenarios.size() - 1)]
+    for scenario in scenarios:
         var state: String = scenario["state"]
         var actions: Array = scenario["actions"]
         var target: String = scenario["target"]
-        visits[state] = int(visits[state]) + 1
+        for episode in range(episodes):
+            visits[state] = int(visits[state]) + 1
+            var progress := float(episode) / float(maxi(1, episodes))
+            var epsilon := maxf(MIN_EPSILON, START_EPSILON * (1.0 - progress))
+            var chosen_action: String
+            if rng.randf() < epsilon:
+                chosen_action = str(actions[rng.randi_range(0, actions.size() - 1)])
+            else:
+                chosen_action = _best_action(q_values[state])
 
-        var progress := float(episode) / float(maxi(1, episodes))
-        var epsilon := maxf(MIN_EPSILON, START_EPSILON * (1.0 - progress))
-        var chosen_action: String
-        if rng.randf() < epsilon:
-            chosen_action = str(actions[rng.randi_range(0, actions.size() - 1)])
-        else:
-            chosen_action = _best_action(q_values[state])
-
-        var reward := 1.0 if chosen_action == target else -0.4
-        var old_value := float(q_values[state][chosen_action])
-        q_values[state][chosen_action] = old_value + LEARNING_RATE * (reward - old_value)
-        if chosen_action == target:
-            successful_choices += 1
+            var reward := 1.0 if chosen_action == target else -0.4
+            var old_value := float(q_values[state][chosen_action])
+            q_values[state][chosen_action] = old_value + LEARNING_RATE * (reward - old_value)
+            if chosen_action == target:
+                successful_choices += 1
 
     var policy: Dictionary = {}
     for scenario in scenarios:
@@ -114,7 +113,8 @@ static func _train_role(role: String, episodes: int, seed_value: int) -> Diction
                 evaluation_correct += 1
 
     return {
-        "episodes": episodes,
+        "episodes": episodes * scenarios.size(),
+        "episodes_per_scenario": episodes,
         "policy": policy,
         "q_values": q_values,
         "scenario_visits": visits,
