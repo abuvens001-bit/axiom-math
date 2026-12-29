@@ -1,0 +1,56 @@
+extends SceneTree
+
+const Brain = preload("res://scripts/npc_intelligence/nexora_npc_brain.gd")
+const PROFILE_PATH = "res://data/npc_profiles/farmer_ivan.json"
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var failures: Array[String] = []
+	var file := FileAccess.open(PROFILE_PATH, FileAccess.READ)
+	_check(file != null, "profile file opens", failures)
+	if file == null:
+		_finish(failures)
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	_check(parsed is Dictionary, "profile parses as JSON object", failures)
+	var brain = Brain.new()
+	_check(brain.load_profile(parsed), "profile loads into brain", failures)
+	_check(brain.npc_id == "civilian.farmer.ivan_001", "stable NPC identity", failures)
+
+	var normal := brain.decide({"danger": 0.0, "food_available": true, "work_available": true, "home_available": true, "elapsed_hours": 0.0})
+	_check(normal.action == "work", "farmer chooses work in safe ordinary conditions", failures)
+
+	brain.set_need("hunger", 0.95)
+	var hungry := brain.decide({"danger": 0.0, "food_available": true, "work_available": true, "home_available": true, "elapsed_hours": 0.0})
+	_check(hungry.action == "eat", "hungry farmer chooses food", failures)
+
+	var danger := brain.decide({"danger": 1.0, "food_available": true, "work_available": true, "home_available": true, "elapsed_hours": 0.0})
+	_check(danger.action == "seek_shelter", "danger overrides routine work", failures)
+
+	brain.record_memory("weather", "A storm damaged the northern field.", 0.9)
+	var saved := brain.to_json()
+	var restored = Brain.new()
+	_check(restored.load_profile(parsed), "second brain loads profile", failures)
+	_check(restored.load_json(saved), "saved state restores", failures)
+	_check(restored.npc_id == brain.npc_id, "identity survives save/load", failures)
+	_check(restored.memories.size() == 1, "memory survives save/load", failures)
+	_check(not restored.import_state({"schema_version": "wrong", "npc_id": brain.npc_id}), "rejects incompatible save schema", failures)
+
+	_finish(failures)
+
+func _check(condition: bool, label: String, failures: Array[String]) -> void:
+	if condition:
+		print("PASS: " + label)
+	else:
+		failures.append(label)
+		push_error("FAIL: " + label)
+
+func _finish(failures: Array[String]) -> void:
+	if failures.is_empty():
+		print("NEXORA NPC BRAIN TESTS: ALL PASS")
+		quit(0)
+	else:
+		push_error("NEXORA NPC BRAIN TESTS FAILED: " + str(failures.size()))
+		quit(1)
