@@ -4,6 +4,7 @@ const PLACEMENT = preload("res://scripts/placement_service.gd")
 const ECONOMY = preload("res://scripts/economy_service.gd")
 const NAV = preload("res://scripts/navigation_service.gd")
 const BOSS = preload("res://scripts/boss.gd")
+const MAIN_SCENE = preload("res://main.tscn")
 
 var failures := 0
 var checks := 0
@@ -49,5 +50,18 @@ func _run() -> void:
     boss.defeated.connect(_on_boss_defeated)
     boss.take_damage(10)
     _check(boss_was_defeated, "boss emits defeated signal at zero health")
+    var scene = MAIN_SCENE.instantiate()
+    root.add_child(scene)
+    await process_frame
+    var pending: Array[Node] = [scene]
+    var null_meshes := 0
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        if current is MeshInstance3D and current.mesh == null:
+            null_meshes += 1
+            print("NULL_MESH_NODE: " + str(current.get_path()))
+        for child in current.get_children():
+            pending.append(child)
+    _check(null_meshes == 0, "main scene contains no MeshInstance3D nodes without meshes")
     print("SYSTEM TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
