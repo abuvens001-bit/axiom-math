@@ -1,14 +1,26 @@
 extends CharacterBody3D
 
+const BRAIN_SCRIPT = preload("res://scripts/npc_brain.gd")
+
 var destination := Vector3.ZERO
 var has_destination := false
 var selected := false
 var speed := 4.0
 var body_mesh: MeshInstance3D
 var selection_ring: MeshInstance3D
+var brain
+var npc_role := "common_knight"
+var commander: Node3D
+var home_position := Vector3.ZERO
+var think_clock := 0.0
+var patrol_index := 0
+var patrol_offsets := [Vector3(5, 0, 0), Vector3(5, 0, 5), Vector3(0, 0, 5), Vector3.ZERO]
 
 func _ready() -> void:
     add_to_group("units")
+    brain = BRAIN_SCRIPT.new(npc_role)
+    home_position = global_position
+
     var collider := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
     shape.radius = 0.48
@@ -41,7 +53,28 @@ func _ready() -> void:
     selection_ring.visible = false
     add_child(selection_ring)
 
+func configure_npc(role: String, leader: Node3D = null) -> void:
+    npc_role = role
+    commander = leader
+    if brain == null:
+        brain = BRAIN_SCRIPT.new(npc_role)
+    else:
+        brain = BRAIN_SCRIPT.new(npc_role)
+    if role == "elite_commander":
+        speed = 3.6
+        if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
+            (body_mesh.material_override as StandardMaterial3D).albedo_color = Color(0.72, 0.52, 0.18)
+    else:
+        speed = 4.0
+        if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
+            (body_mesh.material_override as StandardMaterial3D).albedo_color = Color(0.24, 0.34, 0.72)
+
 func _physics_process(delta: float) -> void:
+    think_clock += delta
+    if think_clock >= 1.5 and not has_destination:
+        think_clock = 0.0
+        _think()
+
     if has_destination:
         var target := Vector3(destination.x, global_position.y, destination.z)
         var offset := target - global_position
@@ -52,12 +85,64 @@ func _physics_process(delta: float) -> void:
         else:
             velocity = Vector3.ZERO
             has_destination = false
+            if brain != null:
+                brain.record_experience("reached_waypoint", {"role": npc_role})
     else:
         velocity = Vector3.ZERO
+
+func _think() -> void:
+    if brain == null:
+        return
+    var context := {}
+    if npc_role == "elite_commander":
+        context["squad_morale"] = brain.morale
+        context["squad_spread"] = _squad_is_spread()
+        context["supplies_low"] = false
+        var decision: Dictionary = brain.decide(context)
+        match decision["action"]:
+            "regroup_squad", "rally_squad":
+                _issue_guard_order()
+            "return_to_camp":
+                _set_ai_destination(home_position)
+            _:
+                _patrol_next_point()
+    else:
+        if commander != null and is_instance_valid(commander):
+            context["commander_visible"] = true
+            context["commander_distance"] = global_position.distance_to(commander.global_position)
+        var decision: Dictionary = brain.decide(context)
+        if decision["action"] == "follow_commander" and commander != null and is_instance_valid(commander):
+            var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
+            _set_ai_destination(follow_point)
+
+func _squad_is_spread() -> bool:
+    for unit in get_tree().get_nodes_in_group("units"):
+        if unit == self or not is_instance_valid(unit):
+            continue
+        if unit.get("commander") == self and global_position.distance_to(unit.global_position) > 9.0:
+            return true
+    return false
+
+func _issue_guard_order() -> void:
+    for unit in get_tree().get_nodes_in_group("units"):
+        if unit != self and is_instance_valid(unit) and unit.get("commander") == self:
+            unit.set_destination(global_position + Vector3(2.0, 0.0, 2.0))
+
+func _patrol_next_point() -> void:
+    var offset: Vector3 = patrol_offsets[patrol_index]
+    patrol_index = (patrol_index + 1) % patrol_offsets.size()
+    _set_ai_destination(home_position + offset)
+    brain.record_experience("patrol_selected", {"waypoint": patrol_index})
+
+func _set_ai_destination(point: Vector3) -> void:
+    destination = point
+    has_destination = true
 
 func set_destination(point: Vector3) -> void:
     destination = point
     has_destination = true
+    if brain != null:
+        brain.remember("last_order", {"type": "move", "position": point})
 
 func set_selected(value: bool) -> void:
     selected = value
