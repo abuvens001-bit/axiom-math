@@ -21,6 +21,15 @@ const PROFILES := {
         "leadership": 0.95,
         "memory_capacity": 20,
         "description": "Опытный лидер. Следит за отрядом, выбирает маршрут патруля и отдаёт защитные приказы."
+    },
+    "village_family": {
+        "display_name": "Семья жителей",
+        "rank": "Civilian",
+        "discipline": 0.70,
+        "initiative": 0.62,
+        "leadership": 0.30,
+        "memory_capacity": 16,
+        "description": "Мирная семья жителей. Держится вместе, возвращается домой, собирает припасы и помогает соседям."
     }
 }
 
@@ -44,6 +53,17 @@ func _trained_action(state: String, fallback: String) -> String:
     return str(learned_policy.get(state, fallback))
 
 func decide(context: Dictionary) -> Dictionary:
+    if role == "village_family":
+        if bool(context.get("neighbor_needs_help", false)):
+            return {"action": _trained_action("neighbor_needs_help", "help_neighbor"), "reason": "neighbor_needs_help"}
+        if bool(context.get("weather_bad", false)):
+            return {"action": _trained_action("weather_bad", "seek_shelter"), "reason": "weather_bad"}
+        if bool(context.get("family_separated", false)):
+            return {"action": _trained_action("family_separated", "regroup_family"), "reason": "family_separated"}
+        if bool(context.get("supplies_low", false)):
+            return {"action": _trained_action("supplies_low", "gather_food"), "reason": "supplies_low"}
+        return {"action": _trained_action("daily_routine", "return_home"), "reason": "daily_routine"}
+
     if role == "elite_commander":
         if float(context.get("squad_morale", morale)) < 0.35:
             return {"action": _trained_action("morale_low", "rally_squad"), "reason": "morale_low"}
