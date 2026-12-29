@@ -1,0 +1,16 @@
+{
+  "schema_version": "nexora.family.v1",
+  "family_id": "family.ivan_household_001",
+  "family_name": "Ivan's household",
+  "household_type": "multigenerational_farming_family",
+  "home_id": "home.ivan_farmstead_001",
+  "members": [
+    {"npc_id": "civilian.farmer.ivan_001", "profile": "res://data/npc_profiles/farmer_ivan.json", "role": "father_and_farmer", "age_years": 36},
+    {"npc_id": "civilian.farmer_wife.anna_001", "profile": "res://data/npc_profiles/farmer_anna.json", "role": "wife_and_mother", "age_years": 33},
+    {"npc_id": "civilian.farmer_daughter.elena_001", "profile": "res://data/npc_profiles/farmer_elena.json", "role": "daughter", "age_years": 12},
+    {"npc_id": "civilian.farmer_son.mikhail_001", "profile": "res://data/npc_profiles/farmer_mikhail.json", "role": "son", "age_years": 8},
+    {"npc_id": "civilian.farmer_father.stepan_001", "profile": "res://data/npc_profiles/farmer_stepan.json", "role": "grandfather_and_retired_farmer", "age_years": 68}
+  ],
+  "household_rules": {"members_share_home": true, "children_are_dependents": true, "grandfather_can_teach_farming": true, "family_members_can_exchange_help": true},
+  "notes": "Five individual NPC profiles linked by one household ID. Family routines and dynamic relationships are not yet implemented."
+}
