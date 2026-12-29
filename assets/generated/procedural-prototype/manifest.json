@@ -1,0 +1,63 @@
+{
+  "generator": "NEXORA Procedural Prototype",
+  "version": 1,
+  "assets": [
+    {
+      "name": "stone_house",
+      "file": "assets/generated/procedural-prototype/stone_house.glb",
+      "bytes": 31596,
+      "parts": 52,
+      "bounds": [
+        [
+          -2.5999999046325684,
+          -2.4000000953674316,
+          0.0
+        ],
+        [
+          2.5999999046325684,
+          2.4000000953674316,
+          5.199999809265137
+        ]
+      ],
+      "description": "Modular medieval stone house with timber frame, door, windows, chimney and gable roof."
+    },
+    {
+      "name": "watch_tower",
+      "file": "assets/generated/procedural-prototype/watch_tower.glb",
+      "bytes": 25056,
+      "parts": 27,
+      "bounds": [
+        [
+          -1.659999966621399,
+          -1.659999966621399,
+          0.0
+        ],
+        [
+          1.659999966621399,
+          1.659999966621399,
+          9.600000381469727
+        ]
+      ],
+      "description": "Round stone watchtower with masonry bands, arrow slits, battlements and conical roof."
+    },
+    {
+      "name": "faceted_rock",
+      "file": "assets/generated/procedural-prototype/faceted_rock.glb",
+      "bytes": 9244,
+      "parts": 2,
+      "bounds": [
+        [
+          -1.323573350906372,
+          -1.0274142026901245,
+          -0.0005419125664047897
+        ],
+        [
+          1.2749379873275757,
+          0.9827479124069214,
+          1.5556914806365967
+        ]
+      ],
+      "description": "Procedural faceted boulder for terrain decoration."
+    }
+  ]
+}
