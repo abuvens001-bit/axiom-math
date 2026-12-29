@@ -19,10 +19,10 @@ func _check(condition: bool, message: String) -> void:
 
 func _run_training_validation() -> void:
     var result: Dictionary = TRAINER.train_all(20000)
-    _check(int(result.get("total_episodes", 0)) == 40000, "trainer completes 20,000 episodes for each of two NPC roles")
+    _check(int(result.get("total_episodes", 0)) == 60000, "trainer completes 20,000 episodes for each of three NPC roles")
 
     var roles: Dictionary = result.get("roles", {})
-    for role in ["common_knight", "elite_commander"]:
+    for role in ["common_knight", "elite_commander", "village_family"]:
         var training: Dictionary = roles.get(role, {})
         _check(int(training.get("episodes", 0)) == 20000, role + " receives at least 20,000 training episodes")
         _check(float(training.get("evaluation_accuracy", 0.0)) >= 0.99, role + " learned policy passes scenario evaluation")
@@ -39,6 +39,12 @@ func _run_training_validation() -> void:
     commander.set_learned_policy(commander_training["policy"])
     _check(commander.decide({"squad_spread": true})["action"] == "regroup_squad", "trained commander policy is used for a regroup scenario")
     _check(commander.decide({"squad_morale": 0.2})["action"] == "rally_squad", "trained commander policy is used for a morale scenario")
+
+    var family_training: Dictionary = roles["village_family"]
+    var family = BRAIN.new("village_family")
+    family.set_learned_policy(family_training["policy"])
+    _check(family.decide({"weather_bad": true})["action"] == "seek_shelter", "trained family policy is used for a shelter scenario")
+    _check(family.decide({"neighbor_needs_help": true})["action"] == "help_neighbor", "trained family policy is used for a helping-neighbor scenario")
 
     print("NPC TRAINING VALIDATION: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
