@@ -48,5 +48,11 @@ func _run_gameplay_validation() -> void:
     _check(not reply.is_empty(), "NPC produces an in-game chat response")
     _check(family_a.chat_history.size() == 1, "NPC stores its own dialogue history")
 
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+    var report := FileAccess.open("res://build/npc_training_report.json", FileAccess.WRITE)
+    if report != null:
+        report.store_string(JSON.stringify({"checks": checks, "failures": failures, "gameplay_episodes": EPISODES, "learned_q": learned_q}, "\\t"))
+        report.close()
+    _check(report != null, "gameplay learning report is written")
     print("GAMEPLAY LEARNING VALIDATION: %d checks, %d failures, %d gameplay episodes" % [checks, failures, EPISODES])
     quit(1 if failures > 0 else 0)
