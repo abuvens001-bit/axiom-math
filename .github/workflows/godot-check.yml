@@ -56,6 +56,8 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
+      - name: Validate imported GLB models in the actual gameplay scene
+        run: godot --headless --path . -s res://tests/test_world_asset_display.gd
       - name: Validate building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate main game script parses without errors
@@ -78,7 +80,7 @@ jobs:
       - name: Install software rendering and virtual display
         run: |
           apt-get update
-          apt-get install -y xvfb libgl1-mesa-dri
+          apt-get install -y xvfb libgl1-mesa-dri zip
       - name: Capture current NEXORA world screenshot
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
       - name: Upload current NEXORA world screenshot
@@ -88,5 +90,17 @@ jobs:
           path: build/nexora-world-preview.png
           if-no-files-found: error
           retention-days: 7
+      - name: Package complete project with downloaded and generated 3D assets
+        run: |
+          mkdir -p build
+          zip -qr build/nexora-project-with-assets.zip . -x '.git/*' '.godot/*' 'build/*'
+          test -s build/nexora-project-with-assets.zip
+      - name: Upload playable project source with all 3D assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-project-with-assets
+          path: build/nexora-project-with-assets.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
