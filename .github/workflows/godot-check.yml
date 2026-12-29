@@ -59,6 +59,16 @@ jobs:
             exit 1
           fi
 
+      - name: Test adaptive Empire HUD
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s res://tests/test_ui.gd 2>&1 | tee /tmp/godot-ui.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|UI TESTS:.*[1-9][0-9]* failures' /tmp/godot-ui.log; then
+            echo "UI tests reported errors or failures."
+            exit 1
+          fi
+
       - name: Launch main scene headlessly (fail on logged errors)
         shell: bash
         run: |
