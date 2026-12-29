@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "project": "NEXORA EMPIRES",
+  "units": "meters",
+  "coordinate_system": {
+    "up": "Z",
+    "forward": "-Y"
+  },
+  "shared_rules": {
+    "ground_clearance": 0.02,
+    "nav_cell_size": 0.5,
+    "spawn_clearance": 1.5
+  },
+  "biomes": [
+    {
+      "id": "temperate_forest",
+      "terrain": {
+        "profile": "rolling_hills",
+        "slope_limit": 32,
+        "water": "streams"
+      },
+      "vegetation": {
+        "trees": "oak_pine_mix",
+        "density": 0.72,
+        "understory": 0.58
+      },
+      "buildings": [
+        "timber_house",
+        "wooden_watchtower",
+        "sawmill"
+      ],
+      "lighting": {
+        "profile": "temperate_day",
+        "fog": 0.08
+      },
+      "spawn_zones": [
+        "village_clearings",
+        "forest_edges"
+      ],
+      "navigation": {
+        "profile": "walkable_hills",
+        "blocked": [
+          "deep_water",
+          "cliff_faces"
+        ]
+      },
+      "landmarks": [
+        "ancient_oak",
+        "ruined_shrine"
+      ]
+    },
+    {
+      "id": "open_plains",
+      "terrain": {
+        "profile": "wide_grassland",
+        "slope_limit": 18,
+        "water": "rivers"
+      },
+      "vegetation": {
+        "trees": "sparse_oak",
+        "density": 0.12,
+        "understory": 0.08
+      },
+      "buildings": [
+        "farmstead",
+        "stone_keep",
+        "market"
+      ],
+      "lighting": {
+        "profile": "clear_day",
+        "fog": 0.02
+      },
+      "spawn_zones": [
+        "village_center",
+        "river_ford"
+      ],
+      "navigation": {
+        "profile": "open_field",
+        "blocked": [
+          "deep_water",
+          "cliff_faces"
+        ]
+      },
+      "landmarks": [
+        "standing_stones",
+        "windmill"
+      ]
+    },
+    {
+      "id": "snowlands",
+      "terrain": {
+        "profile": "snow_ridges",
+        "slope_limit": 28,
+        "water": "frozen_lakes"
+      },
+      "vegetation": {
+        "trees": "spruce_fir",
+        "density": 0.46,
+        "understory": 0.16
+      },
+      "buildings": [
+        "snow_lodge",
+        "stone_fort",
+        "stable"
+      ],
+      "lighting": {
+        "profile": "cold_overcast",
+        "fog": 0.16
+      },
+      "spawn_zones": [
+        "fort_courtyard",
+        "pine_clearing"
+      ],
+      "navigation": {
+        "profile": "snow_trails",
+        "blocked": [
+          "deep_water",
+          "steep_ice"
+        ]
+      },
+      "landmarks": [
+        "ice_arch",
+        "watch_peak"
+      ]
+    },
+    {
+      "id": "arid_frontier",
+      "terrain": {
+        "profile": "rocky_dunes",
+        "slope_limit": 24,
+        "water": "oasis"
+      },
+      "vegetation": {
+        "trees": "palm_scrub",
+        "density": 0.09,
+        "understory": 0.04
+      },
+      "buildings": [
+        "adobe_house",
+        "desert_gate",
+        "trading_post"
+      ],
+      "lighting": {
+        "profile": "warm_hard_sun",
+        "fog": 0.03
+      },
+      "spawn_zones": [
+        "oasis_edge",
+        "caravan_yard"
+      ],
+      "navigation": {
+        "profile": "sand_routes",
+        "blocked": [
+          "deep_water",
+          "sheer_rock"
+        ]
+      },
+      "landmarks": [
+        "sandstone_spire",
+        "buried_obelisk"
+      ]
+    }
+  ]
+}
