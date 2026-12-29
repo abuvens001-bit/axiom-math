@@ -12,6 +12,10 @@ var _build_button: Button
 var _save_button: Button
 var _load_button: Button
 var _boss_button: Button
+var _mode_button: Button
+var _camera_button: Button
+var _knight_controls: PanelContainer
+var _camera_perspective := "third_person"
 var _compact_layout := false
 
 func setup(game_controller: Node) -> void:
@@ -69,7 +73,7 @@ func _create_hint_panel(root: Control) -> void:
     _hint_panel.anchor_top = 1.0
     _hint_panel.anchor_right = 0.92
     _hint_panel.anchor_bottom = 1.0
-    _hint_panel.offset_top = -140.0
+    _hint_panel.offset_top = -116.0
     _hint_panel.offset_bottom = -82.0
     _hint_panel.mouse_filter = Control.MOUSE_FILTER_STOP
     _hint_panel.add_theme_stylebox_override("panel", _panel_style())
@@ -119,10 +123,15 @@ func _create_action_dock(root: Control, game_controller: Node) -> void:
     _save_button = _make_action_button("Save game", Callable(game_controller, "_save_game"))
     _load_button = _make_action_button("Load game", Callable(game_controller, "_load_game"))
     _boss_button = _make_action_button("Boss region", Callable(game_controller, "_spawn_boss"))
+    _mode_button = _make_action_button("Enter Knight", Callable(game_controller, "_toggle_control_mode"))
+    _camera_button = _make_action_button("3rd person", Callable(game_controller, "_toggle_camera_perspective"))
+    _camera_button.visible = false
     row.add_child(_build_button)
     row.add_child(_save_button)
     row.add_child(_load_button)
     row.add_child(_boss_button)
+    row.add_child(_mode_button)
+    row.add_child(_camera_button)
 
 func _make_action_button(caption: String, action: Callable) -> Button:
     var button := Button.new()
@@ -139,6 +148,69 @@ func _make_action_button(caption: String, action: Callable) -> Button:
     button.add_theme_stylebox_override("pressed", _button_style(Color(0.31, 0.24, 0.12, 1.0)))
     button.add_theme_stylebox_override("disabled", _button_style(Color(0.10, 0.11, 0.12, 0.9)))
     button.pressed.connect(action)
+    return button
+
+func set_knight_mode(active: bool, player_character: Node) -> void:
+    if active and _knight_controls == null:
+        _create_knight_controls(player_character)
+    _mode_button.text = "Return to Empire" if active else "Enter Knight"
+    _camera_button.visible = active
+    if _knight_controls != null:
+        _knight_controls.visible = active
+    if active:
+        update_camera_button(str(player_character.get("camera_perspective")))
+
+func update_camera_button(perspective: String) -> void:
+    _camera_perspective = perspective
+    if _camera_button == null:
+        return
+    if _compact_layout:
+        _camera_button.text = "1st person" if perspective == "first_person" else "3rd person"
+    else:
+        _camera_button.text = "Camera: First-person" if perspective == "first_person" else "Camera: Third-person"
+
+func _create_knight_controls(player_character: Node) -> void:
+    _knight_controls = PanelContainer.new()
+    _knight_controls.name = "KnightTouchControls"
+    _knight_controls.anchor_left = 0.02
+    _knight_controls.anchor_top = 0.48
+    _knight_controls.anchor_right = 0.27
+    _knight_controls.anchor_bottom = 0.94
+    _knight_controls.offset_left = 0.0
+    _knight_controls.offset_top = 0.0
+    _knight_controls.offset_right = 0.0
+    _knight_controls.offset_bottom = 0.0
+    _knight_controls.visible = false
+    _knight_controls.mouse_filter = Control.MOUSE_FILTER_STOP
+    _knight_controls.add_theme_stylebox_override("panel", _panel_style())
+    get_node("UIRoot").add_child(_knight_controls)
+
+    var column := VBoxContainer.new()
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 6)
+    _knight_controls.add_child(column)
+    var up_row := HBoxContainer.new()
+    up_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_child(up_row)
+    up_row.add_child(_make_direction_button("▲", player_character, Vector2(0, -1)))
+    var middle_row := HBoxContainer.new()
+    middle_row.alignment = BoxContainer.ALIGNMENT_CENTER
+    middle_row.add_theme_constant_override("separation", 6)
+    column.add_child(middle_row)
+    middle_row.add_child(_make_direction_button("◀", player_character, Vector2(-1, 0)))
+    middle_row.add_child(_make_direction_button("▼", player_character, Vector2(0, 1)))
+    middle_row.add_child(_make_direction_button("▶", player_character, Vector2(1, 0)))
+
+func _make_direction_button(caption: String, player_character: Node, direction: Vector2) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(52.0, 48.0)
+    button.focus_mode = Control.FOCUS_NONE
+    button.mouse_filter = Control.MOUSE_FILTER_STOP
+    button.add_theme_stylebox_override("normal", _button_style(Color(0.12, 0.15, 0.17, 0.98)))
+    button.add_theme_stylebox_override("pressed", _button_style(Color(0.31, 0.24, 0.12, 1.0)))
+    button.button_down.connect(Callable(player_character, "set_touch_direction").bind(direction, true))
+    button.button_up.connect(Callable(player_character, "set_touch_direction").bind(direction, false))
     return button
 
 func _panel_style() -> StyleBoxFlat:
@@ -188,6 +260,9 @@ func _on_viewport_resized() -> void:
         _save_button.text = "Save"
         _load_button.text = "Load"
         _boss_button.text = "Boss"
+        _mode_button.text = "Knight" if _mode_button.text == "Enter Knight" else "Empire"
+        if _camera_button.visible:
+            update_camera_button(_camera_perspective)
         hint_label.add_theme_font_size_override("font_size", 12)
     else:
         _mode_label.add_theme_font_size_override("font_size", 16)
@@ -196,4 +271,7 @@ func _on_viewport_resized() -> void:
         _save_button.text = "Save game"
         _load_button.text = "Load game"
         _boss_button.text = "Boss region"
+        _mode_button.text = "Return to Empire" if _camera_button.visible else "Enter Knight"
+        if _camera_button.visible:
+            update_camera_button(_camera_perspective)
         hint_label.add_theme_font_size_override("font_size", 13)

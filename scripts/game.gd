@@ -8,6 +8,7 @@ const SAVE_SERVICE = preload("res://scripts/save_service.gd")
 const NAVIGATION_SERVICE = preload("res://scripts/navigation_service.gd")
 const BOSS_SCRIPT = preload("res://scripts/boss.gd")
 const UI_SCRIPT = preload("res://scripts/ui/game_hud.gd")
+const PLAYER_SCRIPT = preload("res://scripts/player_character.gd")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
     {"name": "Stone Cottage", "terrain": "Plains"},
@@ -156,6 +157,8 @@ var economy_timer: Timer
 var active_boss: Node3D
 var boss_label: Label
 var ui_layer: CanvasLayer
+var player_character
+var control_mode := "empire"
 
 func _ready() -> void:
     rng.randomize()
@@ -164,6 +167,7 @@ func _ready() -> void:
     _make_lighting()
     _make_ui()
     _spawn_starting_units()
+    _spawn_player_character()
     _start_economy_timer()
     _update_hud()
 
@@ -274,7 +278,44 @@ func _spawn_starting_units() -> void:
         add_child(unit)
         units.append(unit)
 
+func _spawn_player_character() -> void:
+    player_character = PLAYER_SCRIPT.new()
+    player_character.name = "PlayerCharacter"
+    player_character.position = Vector3(0.0, _height_at(0.0, 7.0), 7.0)
+    add_child(player_character)
+    player_character.set_control_enabled(false)
+    player_character.set_camera_active(false)
+
+func _toggle_control_mode() -> void:
+    _set_control_mode("knight" if control_mode == "empire" else "empire")
+
+func _set_control_mode(next_mode: String) -> void:
+    if next_mode != "empire" and next_mode != "knight":
+        return
+    if next_mode == "knight" and player_character == null:
+        return
+    control_mode = next_mode
+    var knight_active := control_mode == "knight"
+    player_character.set_control_enabled(knight_active)
+    player_character.set_camera_active(knight_active)
+    camera.current = not knight_active
+    if ui_layer != null:
+        ui_layer.set_knight_mode(knight_active, player_character)
+    if knight_active:
+        hint_label.text = "Knight mode • Move with WASD or touch controls. Camera can be switched at any time."
+    else:
+        hint_label.text = "Empire mode • Your world, buildings, army and economy remain active."
+
+func _toggle_camera_perspective() -> void:
+    if control_mode != "knight" or player_character == null:
+        return
+    player_character.toggle_camera_perspective()
+    if ui_layer != null:
+        ui_layer.update_camera_button(player_character.camera_perspective)
+
 func _unhandled_input(event: InputEvent) -> void:
+    if control_mode == "knight":
+        return
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
             _select_or_move(event.position)

@@ -1,6 +1,6 @@
 # NEXORA EMPIRES — Hybrid Adaptive UI Architecture
 
-Status: design baseline / Stage 1. This document defines the interface contract before runtime UI implementation. It does not claim that the knight controller, combat, inventory, diplomacy or the screens listed below are already implemented.
+Status: Stage 2 foundation. The adaptive Empire HUD and a basic shared-world player controller are implemented on this feature branch. Full combat, character progression, inventory, diplomacy and the broader screens remain planned and are not claimed as complete.
 
 ## Product direction
 
@@ -56,7 +56,7 @@ Status: design baseline / Stage 1. This document defines the interface contract 
 
 ## Mode model
 
-The UI has two explicit modes. The mode identifier is presentation state only; gameplay systems remain authoritative.
+The game has two control modes inside one persistent world session. The active mode selects which input/camera layer is active; it does not create a second world or replace the authoritative simulation.
 
 ### Knight mode — personal RPG
 
@@ -117,6 +117,17 @@ Full-screen/large panels:
 - Diplomacy and independent settlements.
 - Empire map with territories, biomes, routes and discovered boss regions.
 - Save/load, settings and accessibility.
+
+## Seamless hybrid world runtime contract
+
+- One world scene owns terrain, buildings, units, the player character, boss encounters, economy timer and world state. Knight/Empire switching must never instantiate a second world or reload the main scene.
+- Empire mode activates the strategic camera and RTS input. Knight mode activates the same player character and its selected first-/third-person camera. Switching modes only changes control routing and active camera.
+- The player character remains in the shared scene while Empire mode is active; it is not despawned, respawned or teleported when switching.
+- The economy timer and world entities continue to exist during Knight mode. Pausing the world is a separate explicit pause action, not an automatic side effect of changing perspective or control mode.
+- Selected units, their orders, buildings, resources and the player's position are retained across mode changes. Camera perspective is independent of Empire/Knight mode.
+- The camera toggle changes perspective for the same character without changing its transform, inventory/state or world membership.
+- UI controls are routed only to the active control layer. The strategy click-to-select/move handler is ignored while Knight mode is active; the character controller ignores movement input while Empire mode is active.
+- Current implementation is a foundation: one shared scene, one basic capsule-based player controller, WASD/arrow and on-screen directional movement, mouse/touch-drag look, and first-/third-person camera switching. Character animation, combat, health/stamina, interaction, mounted movement and touch-look ergonomics remain future work.
 
 ## Shared screens and services
 
@@ -180,12 +191,12 @@ Suggested future scene/script boundaries (names are proposals, not existing file
 - Implement both first-person and third-person perspectives for the same character, plus a camera toggle and settings. This is separate from the Knight/Empire mode switch.
 - Acceptance: real movement/interact/combat state drives the HUD; touch and desktop input do not conflict.
 
-### Stage 4 — Shared contextual panels
+### Stage 5 — Shared contextual panels
 - Building details/catalogue, army panel, character/inventory, quest journal and world map.
 - Each panel is connected to a real service/data model before being marked functional.
 - Acceptance: open/close, back navigation, state preservation, input isolation and relevant service tests pass.
 
-### Stage 5 — Accessibility and device QA
+### Stage 6 — Accessibility and device QA
 - Test portrait/landscape, narrow/wide viewports, UI scaling and text scaling.
 - Test touch target sizes, keyboard/mouse equivalents, safe areas and modal input blocking.
 - Profile on a real Android device before claiming mobile performance.
