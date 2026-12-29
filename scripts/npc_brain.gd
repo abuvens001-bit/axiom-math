@@ -86,7 +86,7 @@ func decide(context: Dictionary) -> Dictionary:
         return {"action": "guard_post", "reason": "commander_near"}
     return {"action": "guard_post", "reason": "post_secure"}
 
-func observe_gameplay(state: String, action: String, reward: float, next_state: String = "") -> void:
+func observe_gameplay(state: String, action: String, reward: float, next_state: String = "", persist: bool = true) -> void:
     var key := state + "|" + action
     var old_value := float(gameplay_q.get(key, 0.0))
     var next_best := 0.0
@@ -97,7 +97,8 @@ func observe_gameplay(state: String, action: String, reward: float, next_state: 
     experience_points += 1
     skill_level = minf(1.0 + float(experience_points) * 0.002, MAX_SKILL_LEVEL)
     remember("gameplay", {"state": state, "action": action, "reward": reward, "next_state": next_state})
-    save_memory()
+    if persist:
+        save_memory()
 
 func choose_gameplay_action(state: String, candidates: Array[String], fallback: String) -> String:
     var best_action := fallback
