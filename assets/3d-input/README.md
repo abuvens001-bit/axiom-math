@@ -1,0 +1,1 @@
+Place PNG, JPG, JPEG, or WEBP source images in this folder. Each commit to this folder on the generator feature branch starts the CPU image-to-3D workflow. See the repository root README for full instructions.\n
