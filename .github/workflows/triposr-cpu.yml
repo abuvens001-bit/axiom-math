@@ -1,0 +1,130 @@
+name: TripoSR CPU image-to-3D test
+
+on:
+  push:
+    branches:
+      - feat/free-triposr-cpu-pipeline
+    paths:
+      - ".github/workflows/triposr-cpu.yml"
+      - "assets/3d-input/**"
+  workflow_dispatch:
+    inputs:
+      image_path:
+        description: "Path to an image already stored in this repository (leave blank for the upstream chair smoke-test image)"
+        required: false
+        default: ""
+      output_name:
+        description: "Name for the generated asset folder"
+        required: false
+        default: "generated-model"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: triposr-cpu-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out NEXORA EMPIRES
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          cache: pip
+
+      - name: Install CPU PyTorch and TripoSR dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install "scikit-build-core>=1.0" cmake ninja pybind11
+          python -m pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cpu
+          git clone --depth 1 https://github.com/VAST-AI-Research/TripoSR.git /tmp/TripoSR
+          cd /tmp/TripoSR
+          python -m pip install -r requirements.txt --no-build-isolation
+
+      - name: Select input image
+        id: input
+        shell: bash
+        env:
+          REQUESTED_IMAGE: ${{ inputs.image_path }}
+          REQUESTED_NAME: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          if [ -n "${REQUESTED_IMAGE:-}" ]; then
+            test -f "$REQUESTED_IMAGE" || { echo "Input image not found: $REQUESTED_IMAGE"; exit 1; }
+            INPUT_IMAGE="$REQUESTED_IMAGE"
+          else
+            mkdir -p /tmp/triposr-input
+            curl -fL --retry 3 https://raw.githubusercontent.com/VAST-AI-Research/TripoSR/main/examples/chair.png -o /tmp/triposr-input/chair.png
+            INPUT_IMAGE="/tmp/triposr-input/chair.png"
+          fi
+          SAFE_NAME="${REQUESTED_NAME:-cpu-smoke-test}"
+          SAFE_NAME="$(printf '%s' "$SAFE_NAME" | tr -cd 'A-Za-z0-9._-' | cut -c1-48)"
+          test -n "$SAFE_NAME"
+          echo "image=$INPUT_IMAGE" >> "$GITHUB_OUTPUT"
+          echo "name=$SAFE_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Generate GLB on CPU
+        shell: bash
+        env:
+          OMP_NUM_THREADS: "4"
+          MKL_NUM_THREADS: "4"
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/assets/generated/${{ steps.input.outputs.name }}"
+          cd /tmp/TripoSR
+          python run.py "${{ steps.input.outputs.image }}" \
+            --device cpu \
+            --chunk-size 1024 \
+            --mc-resolution 64 \
+            --model-save-format glb \
+            --output-dir "$GITHUB_WORKSPACE/assets/generated/${{ steps.input.outputs.name }}" \
+            --no-remove-bg
+          test -s "$GITHUB_WORKSPACE/assets/generated/${{ steps.input.outputs.name }}/0/mesh.glb"
+          cp "$GITHUB_WORKSPACE/assets/generated/${{ steps.input.outputs.name }}/0/mesh.glb" \
+             "$GITHUB_WORKSPACE/assets/generated/${{ steps.input.outputs.name }}/${{ steps.input.outputs.name }}.glb"
+
+      - name: Validate generated GLB
+        shell: bash
+        run: |
+          python -m pip install trimesh
+          python - <<'PY'
+          import os
+          import trimesh
+          path = os.environ["GITHUB_WORKSPACE"] + "/assets/generated/${{ steps.input.outputs.name }}/${{ steps.input.outputs.name }}.glb"
+          scene = trimesh.load(path, force="scene")
+          assert len(scene.geometry) > 0, "GLB contains no geometry"
+          print(f"GLB validation passed: {len(scene.geometry)} geometry object(s), {os.path.getsize(path)} bytes")
+          PY
+
+      - name: Commit generated model to this branch
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/generated/
+          if ! git diff --cached --quiet; then
+            git commit -m "test(3d): add TripoSR CPU-generated smoke-test asset"
+            git push
+          fi
+
+      - name: Upload generated model artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: triposr-cpu-output
+          path: assets/generated/
+          if-no-files-found: warn
+          retention-days: 7
