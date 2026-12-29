@@ -109,12 +109,52 @@ fn animate_glb(input_path: &Path, output_path: &Path) -> Result<(), Box<dyn Erro
         return Err("refusing to overwrite existing animation clips".into());
     }
     let nodes = root["nodes"].as_array().ok_or("GLB has no nodes")?;
-    let root_node = root["scene"].as_u64()
-        .and_then(|scene| root["scenes"][scene as usize]["nodes"].as_array())
-        .and_then(|items| items.first())
-        .and_then(Value::as_u64)
-        .unwrap_or(0) as usize;
-    if root_node >= nodes.len() { return Err("scene root node index is invalid".into()); }
+    let scene_index = root["scene"].as_u64().unwrap_or(0) as usize;
+    let scene_roots = root["scenes"][scene_index]["nodes"].as_array().ok_or("scene has no root nodes")?;
+    if scene_roots.len() != 1 { return Err("expected exactly one scene root for safe pivot insertion".into()); }
+    let original_root = scene_roots[0].as_u64().ok_or("invalid scene root node index")? as usize;
+    if original_root >= nodes.len() { return Err("scene root node index is invalid".into()); }
+    if nodes.iter().any(|n| n.get("matrix").is_some() || n.get("translation").is_some() || n.get("rotation").is_some() || n.get("scale").is_some()) {
+        return Err("model has authored node transforms; refusing to alter its hierarchy".into());
+    }
+
+    let mut bounds_min = [f32::INFINITY; 3];
+    let mut bounds_max = [f32::NEG_INFINITY; 3];
+    let mut found_positions = false;
+    for node in nodes {
+        if let Some(mesh_index) = node.get("mesh").and_then(Value::as_u64) {
+            if let Some(primitives) = root["meshes"][mesh_index as usize]["primitives"].as_array() {
+                for primitive in primitives {
+                    if let Some(position_index) = primitive["attributes"]["POSITION"].as_u64() {
+                        let accessor = &root["accessors"][position_index as usize];
+                        let min = accessor["min"].as_array().ok_or("POSITION accessor has no min bounds")?;
+                        let max = accessor["max"].as_array().ok_or("POSITION accessor has no max bounds")?;
+                        if min.len() < 3 || max.len() < 3 { return Err("POSITION accessor bounds are not VEC3".into()); }
+                        for axis in 0..3 {
+                            bounds_min[axis] = bounds_min[axis].min(min[axis].as_f64().ok_or("invalid position min")? as f32);
+                            bounds_max[axis] = bounds_max[axis].max(max[axis].as_f64().ok_or("invalid position max")? as f32);
+                        }
+                        found_positions = true;
+                    }
+                }
+            }
+        }
+    }
+    if !found_positions { return Err("no POSITION accessor bounds found".into()); }
+    let center = [
+        (bounds_min[0] + bounds_max[0]) * 0.5,
+        (bounds_min[1] + bounds_max[1]) * 0.5,
+        (bounds_min[2] + bounds_max[2]) * 0.5,
+    ];
+
+    let wrapper_node = nodes.len();
+    root["nodes"][original_root]["translation"] = json!([-center[0], -center[1], -center[2]]);
+    root["nodes"].as_array_mut().ok_or("GLB has no nodes array")?.push(json!({
+        "name": "NEXORA_MotionPivot",
+        "translation": center,
+        "children": [original_root]
+    }));
+    root["scenes"][scene_index]["nodes"] = json!([wrapper_node]);
 
     root["animations"] = json!([]);
     let idle_times = append_accessor(&mut root, &mut bin, &[0.0, 1.0, 2.0], "SCALAR", 3, Some(vec![0.0]), Some(vec![2.0]))?;
@@ -124,13 +164,13 @@ fn animate_glb(input_path: &Path, output_path: &Path) -> Result<(), Box<dyn Erro
     let idle_translation = append_accessor(&mut root, &mut bin,
         &[0.0,0.0,0.0, 0.0,0.035,0.0, 0.0,0.0,0.0],
         "VEC3", 3, None, None)?;
-    add_animation(&mut root, "Idle", root_node, idle_times, idle_rotation, Some(idle_translation))?;
+    add_animation(&mut root, "Idle", wrapper_node, idle_times, idle_rotation, Some(idle_translation))?;
 
     let turn_times = append_accessor(&mut root, &mut bin, &[0.0, 2.0, 4.0], "SCALAR", 3, Some(vec![0.0]), Some(vec![4.0]))?;
     let turn_rotation = append_accessor(&mut root, &mut bin,
         &[0.0,0.0,0.0,1.0, 0.0,1.0,0.0,0.0, 0.0,0.0,0.0,-1.0],
         "VEC4", 3, None, None)?;
-    add_animation(&mut root, "ShowcaseTurn", root_node, turn_times, turn_rotation, None)?;
+    add_animation(&mut root, "ShowcaseTurn", wrapper_node, turn_times, turn_rotation, None)?;
 
     root["asset"]["generator"] = json!("NEXORA Rust GLB Motion Tool");
     root["buffers"][0]["byteLength"] = json!(bin.len());
