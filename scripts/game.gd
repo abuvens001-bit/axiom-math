@@ -318,15 +318,30 @@ func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     if hit.is_empty(): return
     var collider = hit.get("collider")
+    if collider != null and collider.is_in_group("bosses"):
+        collider.take_damage(10)
+        return
     if collider != null and collider.is_in_group("units"):
         _set_selected(collider)
     elif selected_unit != null:
-        selected_unit.set_destination(hit.position)
+        _command_unit_move(selected_unit, hit.position)
 
 func _move_selected(screen_pos: Vector2) -> void:
     if selected_unit == null: return
     var hit := _raycast(screen_pos)
-    if not hit.is_empty(): selected_unit.set_destination(hit.position)
+    if not hit.is_empty():
+        var collider = hit.get("collider")
+        if collider != null and collider.is_in_group("bosses"):
+            collider.take_damage(10)
+        else:
+            _command_unit_move(selected_unit, hit.position)
+
+func _command_unit_move(unit: Node3D, target: Vector3) -> void:
+    var path: Array[Vector3] = NAVIGATION_SERVICE.find_path(unit.global_position, target, buildings)
+    if unit.has_method("set_path") and not path.is_empty():
+        unit.set_path(path)
+    else:
+        unit.set_destination(target)
 
 func _raycast(screen_pos: Vector2) -> Dictionary:
     var origin := camera.project_ray_origin(screen_pos)
