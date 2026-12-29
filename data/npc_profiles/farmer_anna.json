@@ -1,0 +1,21 @@
+{
+  "schema_version": "nexora.npc.v1",
+  "npc_id": "civilian.farmer_wife.anna_001",
+  "display_name": "Anna",
+  "family_id": "family.ivan_household_001",
+  "household_role": "wife_and_mother",
+  "age_years": 33,
+  "profession": "homemaking_and_gardening",
+  "biography": {"origin": "A nearby village", "background": "Grew up helping her family preserve food, tend a kitchen garden and care for younger relatives.", "history": ["Moved into Ivan's household after marriage", "Helped establish the household garden"]},
+  "personality": {"diligence": 0.76, "sociability": 0.68, "courage": 0.57, "generosity": 0.82, "protectiveness": 0.93, "patience": 0.72},
+  "skills": {"homemaking_and_gardening": 0.78, "cooking": 0.74, "trading": 0.32, "healing": 0.22},
+  "needs": {"hunger": 0.22, "fatigue": 0.25, "safety": 0.91, "social": 0.48},
+  "goals": ["maintain_household", "preserve_food", "care_for_children", "support_family"],
+  "relationships": {
+    "civilian.farmer.ivan_001": {"relation": "husband", "bond": 0.94, "trust": 0.91, "co_resident": true},
+    "civilian.farmer_daughter.elena_001": {"relation": "daughter", "bond": 0.99, "trust": 0.98, "co_resident": true},
+    "civilian.farmer_son.mikhail_001": {"relation": "son", "bond": 0.99, "trust": 0.98, "co_resident": true},
+    "civilian.farmer_father.stepan_001": {"relation": "father_in_law", "bond": 0.77, "trust": 0.79, "co_resident": true}
+  },
+  "memories": []
+}
