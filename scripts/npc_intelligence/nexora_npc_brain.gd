@@ -4,6 +4,7 @@ extends Node
 
 const SCHEMA_VERSION := "nexora.npc.v1"
 const MAX_MEMORIES := 64
+const WorldKnowledge = preload("res://scripts/npc_intelligence/nexora_world_knowledge.gd")
 
 var npc_id := ""
 var display_name := ""
@@ -15,6 +16,7 @@ var needs: Dictionary = {}
 var goals: Array[String] = []
 var relationships: Dictionary = {}
 var memories: Array[Dictionary] = []
+var world_knowledge = WorldKnowledge.new()
 var current_action := "idle"
 var decision_tick := 0
 
@@ -28,6 +30,7 @@ func load_profile(profile: Dictionary) -> bool:
 		return false
 	biography = profile.get("biography", {}).duplicate(true)
 	personality = _stats(profile.get("personality", {}))
+	world_knowledge.initialize(profile.get("worldview", {}), profile.get("beliefs", {}))
 	skills = _stats(profile.get("skills", {}))
 	needs = _stats(profile.get("needs", {}))
 	goals.clear()
@@ -97,6 +100,8 @@ func import_state(state: Dictionary) -> bool:
 	for goal in state.get("goals", []):
 		goals.append(str(goal))
 	relationships = state.get("relationships", {}).duplicate(true)
+	if state.has("world_knowledge") and not world_knowledge.import_state(state.world_knowledge):
+		return false
 	memories.clear()
 	for item in state.get("memories", []):
 		if item is Dictionary:
@@ -136,3 +141,20 @@ func _reason(action: String) -> String:
 		"socialize": return "Social need and opportunity."
 		"work": return "Work is available and matches the profession."
 		_: return "No suitable action is available."
+
+## Shared facts are available to every NPC; discoveries remain individual.
+func knows_fact(fact_id: String) -> bool:
+	return world_knowledge.knows_fact(fact_id)
+
+func get_fact(fact_id: String) -> Dictionary:
+	return world_knowledge.get_fact(fact_id)
+
+func learn_fact(fact_id: String, fact: Dictionary, source: String = "observation") -> bool:
+	return world_knowledge.learn_fact(fact_id, fact, source)
+
+func form_belief(topic: String, conclusion: String, confidence: float, evidence: String = "") -> void:
+	world_knowledge.form_belief(topic, conclusion, confidence, evidence)
+
+func get_worldview() -> Dictionary:
+	return world_knowledge.worldview.duplicate(true)
+
