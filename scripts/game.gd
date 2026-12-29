@@ -274,9 +274,12 @@ func _make_ui() -> void:
     hint_label.add_theme_font_size_override("font_size", 15)
     hint_panel.add_child(hint_label)
 
+    var viewport_size := get_viewport().get_visible_rect().size
+    var chat_width := minf(490.0, maxf(260.0, viewport_size.x - 16.0))
+    var chat_height := minf(210.0, maxf(150.0, viewport_size.y * 0.55))
     var chat_panel := PanelContainer.new()
-    chat_panel.position = Vector2(760, 14)
-    chat_panel.custom_minimum_size = Vector2(490, 210)
+    chat_panel.position = Vector2(maxf(8.0, viewport_size.x - chat_width - 8.0), 14.0)
+    chat_panel.custom_minimum_size = Vector2(chat_width, chat_height)
     layer.add_child(chat_panel)
     var chat_box := VBoxContainer.new()
     chat_panel.add_child(chat_box)
@@ -286,7 +289,7 @@ func _make_ui() -> void:
     chat_log = Label.new()
     chat_log.text = "Выбери NPC и начни разговор."
     chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    chat_log.custom_minimum_size = Vector2(460, 120)
+    chat_log.custom_minimum_size = Vector2(maxf(220.0, chat_width - 30.0), maxf(70.0, chat_height - 90.0))
     chat_box.add_child(chat_log)
     chat_input = LineEdit.new()
     chat_input.placeholder_text = "Напиши NPC..."
@@ -335,7 +338,7 @@ func _spawn_starting_units() -> void:
         villager.configure_npc("village_family", null, {}, str(member["id"]))
         units.append(villager)
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
             _select_or_move(event.position)
