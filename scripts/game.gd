@@ -450,6 +450,14 @@ func _update_hud() -> void:
     if hud_label:
         hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
 
+func _start_economy_timer() -> void:
+    economy_timer = Timer.new()
+    economy_timer.wait_time = 5.0
+    economy_timer.one_shot = false
+    economy_timer.timeout.connect(_economy_tick)
+    add_child(economy_timer)
+    economy_timer.start()
+
 func _economy_tick() -> void:
     var income: Dictionary = ECONOMY_SERVICE.calculate_income(buildings)
     gold += income["gold"]
