@@ -41,4 +41,5 @@ This document distinguishes implemented prototype behavior from production-ready
 - The catalog contains 100 data entries, not 100 individually modelled 3D assets.
 - Economy and combat are intentionally simplified prototypes.
 - The Android export profile is not equivalent to a tested APK.
+- Godot 4.3's headless dummy renderer is known to emit `Parameter \"m\" is null` during mesh teardown even when scene nodes have valid mesh resources. The automated scene audit checks for null `MeshInstance3D.mesh` references; CI filters only this exact renderer message. See upstream [Godot issue #86806](https://github.com/godotengine/godot/issues/86806) and [issue #99284](https://github.com/godotengine/godot/issues/99284).
 - Do not merge this branch or publish a build until the current CI run passes and the remaining manual checks are completed.
