@@ -292,6 +292,11 @@ func _make_ui() -> void:
     boss_button.custom_minimum_size = Vector2(130, 46)
     boss_button.pressed.connect(_spawn_boss)
     layer.add_child(boss_button)
+    boss_label = Label.new()
+    boss_label.position = Vector2(16, 138)
+    boss_label.add_theme_font_size_override("font_size", 16)
+    boss_label.visible = false
+    layer.add_child(boss_label)
 
     var hint_panel := PanelContainer.new()
     hint_panel.anchor_left = 0.0
@@ -338,7 +343,7 @@ func _select_or_move(screen_pos: Vector2) -> void:
     if hit.is_empty(): return
     var collider = hit.get("collider")
     if collider != null and collider.is_in_group("bosses"):
-        collider.take_damage(10)
+        _damage_boss(collider)
         return
     if collider != null and collider.is_in_group("units"):
         _set_selected(collider)
@@ -351,7 +356,7 @@ func _move_selected(screen_pos: Vector2) -> void:
     if not hit.is_empty():
         var collider = hit.get("collider")
         if collider != null and collider.is_in_group("bosses"):
-            collider.take_damage(10)
+            _damage_boss(collider)
         else:
             _command_unit_move(selected_unit, hit.position)
 
@@ -522,16 +527,45 @@ func _spawn_boss() -> void:
     var boss = BOSS_SCRIPT.new()
     boss.boss_name = biome["boss"]
     boss.biome_name = biome["name"]
+    boss.boss_color = _boss_color_for_biome(biome["name"])
     boss.health = 250
+    boss.max_health = 250
     boss.defeated.connect(_on_boss_defeated)
     boss.position = Vector3(0.0, _height_at(0.0, -25.0), -25.0)
     add_child(boss)
     active_boss = boss
-    hint_label.text = "Boss region opened. Tap the guardian to attack."
+    _update_boss_hud()
+    hint_label.text = "Boss region opened: %s. Tap the guardian to attack." % biome["name"]
+
+func _damage_boss(boss: Node) -> void:
+    if not is_instance_valid(boss):
+        return
+    boss.take_damage(10)
+    if is_instance_valid(active_boss):
+        _update_boss_hud()
+
+func _update_boss_hud() -> void:
+    if boss_label == null:
+        return
+    if is_instance_valid(active_boss):
+        boss_label.text = "%s • %s • HP %d/%d" % [active_boss.biome_name, active_boss.boss_name, active_boss.health, active_boss.max_health]
+        boss_label.visible = true
+    else:
+        boss_label.visible = false
+
+func _boss_color_for_biome(biome_name: String) -> Color:
+    match biome_name:
+        "Ashen Crown Caldera": return Color(0.92, 0.24, 0.08)
+        "Moonroot Wildwood": return Color(0.22, 0.72, 0.30)
+        "Drowned Bellfen": return Color(0.28, 0.62, 0.52)
+        "Glasswater Reach": return Color(0.20, 0.72, 0.92)
+        "Sunscar Expanse": return Color(0.96, 0.68, 0.16)
+        _: return Color(0.72, 0.18, 0.22)
 
 func _on_boss_defeated(boss_name: String) -> void:
     gold += 250
     stone += 100
     active_boss = null
+    _update_boss_hud()
     hint_label.text = "%s defeated! +250 gold, +100 stone." % boss_name
     _update_hud()
