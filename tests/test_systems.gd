@@ -7,6 +7,7 @@ const BOSS = preload("res://scripts/boss.gd")
 
 var failures := 0
 var checks := 0
+var boss_was_defeated := false
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -25,6 +26,9 @@ func _flat_height(_x: float, _z: float) -> float:
 func _steep_height(x: float, _z: float) -> float:
     return x * 0.5
 
+func _on_boss_defeated(_name: String) -> void:
+    boss_was_defeated = true
+
 func _run() -> void:
     var empty: Array = []
     var good: Dictionary = PLACEMENT.validate(Vector3.ZERO, empty, empty, Callable(self, "_flat_height"))
@@ -42,9 +46,8 @@ func _run() -> void:
     boss.health = 20
     boss.take_damage(10)
     _check(boss.health == 10, "boss health decreases when hit")
-    var defeated_flag := [false]
-    boss.defeated.connect(func(_name: String): defeated_flag[0] = true)
+    boss.defeated.connect(_on_boss_defeated)
     boss.take_damage(10)
-    _check(defeated_flag[0], "boss emits defeated signal at zero health")
+    _check(boss_was_defeated, "boss emits defeated signal at zero health")
     print("SYSTEM TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
