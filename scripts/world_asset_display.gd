@@ -33,6 +33,7 @@ func _spawn_world_model(world: Node, info: Dictionary) -> void:
         push_error("World model root is not Node3D: " + path)
         return
     model.name = path.get_file().get_basename()
+    _remove_empty_mesh_nodes(model)
     world.add_child(model)
     var bounds := _combined_bounds(model)
     if bounds.size.y <= 0.001:
@@ -70,6 +71,15 @@ func _spawn_world_model(world: Node, info: Dictionary) -> void:
 
     imported_models.append(model)
     print("GAME_WORLD_MODEL_IMPORTED: ", path, " | scaled_height=", target_height)
+
+func _remove_empty_mesh_nodes(root: Node3D) -> void:
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh == null:
+            var parent := mesh_instance.get_parent()
+            if parent != null:
+                parent.remove_child(mesh_instance)
+            mesh_instance.free()
 
 func _combined_bounds(root: Node3D) -> AABB:
     var result := AABB()
