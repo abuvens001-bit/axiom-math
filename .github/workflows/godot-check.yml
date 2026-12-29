@@ -58,6 +58,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
+      - name: Validate main game script parses without errors
+        run: godot --headless --path . --check-only --script res://scripts/game.gd
       - name: Validate NPC brain profiles and decisions
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
       - name: Validate one million gameplay-learning episodes, NPC memory and chat
