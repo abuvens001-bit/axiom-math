@@ -136,8 +136,9 @@ jobs:
             TEMP_OUTPUT="/tmp/triposr-output-$INDEX"
             mkdir -p "$TEMP_OUTPUT"
             echo "Generating $MODEL_NAME from $IMAGE"
+            if [[ "$IMAGE" = /* ]]; then INPUT_ABS="$IMAGE"; else INPUT_ABS="$GITHUB_WORKSPACE/$IMAGE"; fi
             cd /tmp/TripoSR
-            python run.py "$GITHUB_WORKSPACE/$IMAGE" \
+            python run.py "$INPUT_ABS" \
               --device cpu \
               --chunk-size 1024 \
               --mc-resolution 64 \
