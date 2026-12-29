@@ -58,6 +58,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
+      - name: Validate NPC brain profiles and decisions
+        run: godot --headless --path . -s res://tests/test_npc_brain.gd
       - name: Launch animated asset preview scene headlessly
         run: godot --headless --path . res://asset_preview.tscn --quit-after 8
       - name: Launch main game scene headlessly
