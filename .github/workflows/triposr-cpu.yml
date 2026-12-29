@@ -7,11 +7,6 @@ on:
     paths:
       - ".github/workflows/triposr-cpu.yml"
       - "assets/3d-input/**"
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/triposr-cpu.yml"
-      - "assets/3d-input/**"
   workflow_dispatch:
     inputs:
       image_path:
@@ -27,7 +22,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: triposr-cpu-${{ github.ref }}
+  group: triposr-cpu-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -114,8 +109,10 @@ jobs:
           PY
 
       - name: Commit generated model to this branch
-        if: success() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: success()
         shell: bash
+        env:
+          TARGET_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -123,7 +120,9 @@ jobs:
           git add assets/generated/
           if ! git diff --cached --quiet; then
             git commit -m "test(3d): add TripoSR CPU-generated smoke-test asset"
-            git push origin "HEAD:${{ github.head_ref || github.ref_name }}"
+            # Rebase on the latest branch head before pushing to avoid stale-ref races.
+            git pull --rebase origin "$TARGET_BRANCH"
+            git push origin "HEAD:$TARGET_BRANCH"
           fi
 
       - name: Upload generated model artifact
