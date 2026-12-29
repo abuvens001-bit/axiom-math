@@ -17,6 +17,8 @@ All three files have a GLB 2.0 header, a JSON chunk and a binary chunk whose dec
 ## What is and is not verified
 
 - Verified by binary inspection: GLB container, scene/node/mesh counts, accessor counts, vertex attributes, material and embedded-image declarations.
+- Godot 4.3 CI import succeeded, but emitted a warning about a face with a non-finite normal during LOD generation; this needs visual/mesh cleanup review.
+- First CI pass exposed a pre-existing GDScript parser error in `game.gd` (local variable named `trait`) and two type-inference errors in the new import test. These are being corrected on the feature branch; the project is not considered validated until a fresh CI run passes.
 - Pending Godot CI: actual engine import, resource instantiation, scene parse and runtime preview.
 - Pending visual review: silhouette, texture appearance, orientation, scale in the rendered viewport and whether the IMG/sample assets depict the intended game objects.
 - Not present in any of the three files: skin, joints, animation clips. They must not be treated as rigged/animated characters.
