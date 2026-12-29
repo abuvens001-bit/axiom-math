@@ -53,13 +53,15 @@ func _ready() -> void:
     selection_ring.visible = false
     add_child(selection_ring)
 
-func configure_npc(role: String, leader: Node3D = null) -> void:
+func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}) -> void:
     npc_role = role
     commander = leader
     if brain == null:
         brain = BRAIN_SCRIPT.new(npc_role)
     else:
         brain = BRAIN_SCRIPT.new(npc_role)
+    var role_training: Dictionary = training_result.get("roles", {}).get(npc_role, {})
+    brain.set_learned_policy(role_training.get("policy", {}))
     if role == "elite_commander":
         speed = 3.6
         if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
