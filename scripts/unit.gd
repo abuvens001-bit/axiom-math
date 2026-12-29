@@ -95,6 +95,9 @@ func _think() -> void:
         return
     var context := {}
     if npc_role == "village_family":
+        var village_world := get_tree().get_first_node_in_group("village_world")
+        if village_world != null:
+            context = village_world.get_village_context()
         var family_decision: Dictionary = brain.decide(context)
         var family_action := str(family_decision["action"])
         var learned_action: String = brain.choose_gameplay_action(
