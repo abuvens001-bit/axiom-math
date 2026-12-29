@@ -1,13 +1,13 @@
 extends SceneTree
 
-const TRAINER = preload("res://scripts/npc_training.gd")
 const BRAIN = preload("res://scripts/npc_brain.gd")
+const EPISODES := 1000000
 
 var checks := 0
 var failures := 0
 
 func _initialize() -> void:
-    call_deferred("_run_training_validation")
+    call_deferred("_run_gameplay_validation")
 
 func _check(condition: bool, message: String) -> void:
     checks += 1
@@ -17,43 +17,36 @@ func _check(condition: bool, message: String) -> void:
         failures += 1
         push_error("FAIL: " + message)
 
-func _run_training_validation() -> void:
-    var result: Dictionary = TRAINER.train_all(20000)
-    _check(int(result.get("total_episodes", 0)) == 300000, "trainer completes 20,000 episodes for each scenario across three NPC roles")
+func _run_gameplay_validation() -> void:
+    var family_a = BRAIN.new("village_family", "test_family_a")
+    var family_b = BRAIN.new("village_family", "test_family_b")
+    var knight = BRAIN.new("common_knight", "test_knight")
+    family_a.set_identity("test_family_a")
+    family_b.set_identity("test_family_b")
+    knight.set_identity("test_knight")
 
-    var report_dir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
-    _check(report_dir_error == OK, "training report directory is ready")
-    var report_file := FileAccess.open("res://build/npc_training_report.json", FileAccess.WRITE)
-    _check(report_file != null, "training report file can be created")
-    if report_file != null:
-        report_file.store_string(JSON.stringify(result, "\t"))
-        report_file.close()
+    _check(family_a.decide({"weather_bad": true})["action"] == "seek_shelter", "family NPC reacts to unexpected weather")
+    _check(family_a.decide({"neighbor_needs_help": true})["action"] == "help_neighbor", "family NPC can help a neighbor")
+    _check(knight.decide({"commander_visible": true, "commander_distance": 8.0})["action"] == "follow_commander", "knight retains role-specific behavior")
 
-    var roles: Dictionary = result.get("roles", {})
-    for role in ["common_knight", "elite_commander", "village_family"]:
-        var training: Dictionary = roles.get(role, {})
-        _check(int(training.get("episodes", 0)) == 100000, role + " receives 20,000 episodes in each of five scenarios")
-        _check(int(training.get("episodes_per_scenario", 0)) == 20000, role + " receives at least 20,000 repetitions per scenario")
-        _check(float(training.get("evaluation_accuracy", 0.0)) >= 0.99, role + " learned policy passes scenario evaluation")
-        _check(training.get("policy", {}) is Dictionary and not training.get("policy", {}).is_empty(), role + " produces a usable policy")
+    var initial_q := float(family_a.gameplay_q.get("player_help|help_neighbor", 0.0))
+    for episode in range(EPISODES):
+        family_a.observe_gameplay("player_help", "help_neighbor", 1.0, "neighbor_safe", false)
+    var learned_q := float(family_a.gameplay_q.get("player_help|help_neighbor", 0.0))
+    _check(learned_q > initial_q, "one million gameplay feedback episodes update the NPC policy")
+    _check(family_a.experience_points == EPISODES, "one million gameplay experiences are counted")
 
-    var knight_training: Dictionary = roles["common_knight"]
-    var knight = BRAIN.new("common_knight")
-    knight.set_learned_policy(knight_training["policy"])
-    _check(knight.decide({"order": "regroup"})["action"] == "follow_order", "trained knight policy is used for an order scenario")
-    _check(knight.decide({"commander_visible": true, "commander_distance": 8.0})["action"] == "follow_commander", "trained knight policy is used for a follow scenario")
+    family_a.remember("player_preference", "helped_neighbor")
+    family_a.save_memory()
+    var restored = BRAIN.new("village_family", "test_family_a")
+    restored.load_memory()
+    _check(restored.experience_points == EPISODES, "individual NPC experience survives save and reload")
+    _check(restored.gameplay_q.has("player_help|help_neighbor"), "learned gameplay values survive save and reload")
+    _check(family_b.experience_points == 0, "another NPC has a separate independent memory")
 
-    var commander_training: Dictionary = roles["elite_commander"]
-    var commander = BRAIN.new("elite_commander")
-    commander.set_learned_policy(commander_training["policy"])
-    _check(commander.decide({"squad_spread": true})["action"] == "regroup_squad", "trained commander policy is used for a regroup scenario")
-    _check(commander.decide({"squad_morale": 0.2})["action"] == "rally_squad", "trained commander policy is used for a morale scenario")
+    var reply := family_a.respond_to_player("Привет, помоги мне")
+    _check(not reply.is_empty(), "NPC produces an in-game chat response")
+    _check(family_a.chat_history.size() == 1, "NPC stores its own dialogue history")
 
-    var family_training: Dictionary = roles["village_family"]
-    var family = BRAIN.new("village_family")
-    family.set_learned_policy(family_training["policy"])
-    _check(family.decide({"weather_bad": true})["action"] == "seek_shelter", "trained family policy is used for a shelter scenario")
-    _check(family.decide({"neighbor_needs_help": true})["action"] == "help_neighbor", "trained family policy is used for a helping-neighbor scenario")
-
-    print("NPC TRAINING VALIDATION: %d checks, %d failures" % [checks, failures])
+    print("GAMEPLAY LEARNING VALIDATION: %d checks, %d failures, %d gameplay episodes" % [checks, failures, EPISODES])
     quit(1 if failures > 0 else 0)
