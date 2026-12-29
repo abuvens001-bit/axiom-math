@@ -168,7 +168,8 @@ func get_village_context() -> Dictionary:
         "neighbor_needs_help": village_event == "neighbor_needs_help",
         "weather_bad": village_event == "weather_bad",
         "family_separated": village_event == "family_separated",
-        "supplies_low": village_event == "supplies_low"
+        "supplies_low": village_event == "supplies_low",
+        "event": village_event
     }
 
 func _height_at(x: float, z: float) -> float:
@@ -348,16 +349,17 @@ func _spawn_starting_units() -> void:
     units.append(knight)
 
     var family_spawns := [
-        {"id": "family_parent_a", "position": Vector3(-4.0, 0.0, 5.0)},
-        {"id": "family_parent_b", "position": Vector3(-5.5, 0.0, 6.5)},
-        {"id": "family_child", "position": Vector3(-2.5, 0.0, 6.0)}
+        {"id": "family_parent_a", "role": "mother", "position": Vector3(-4.0, 0.0, 5.0)},
+        {"id": "family_parent_b", "role": "father", "position": Vector3(-5.5, 0.0, 6.5)},
+        {"id": "family_child", "role": "child", "position": Vector3(-2.5, 0.0, 6.0)}
     ]
     for member in family_spawns:
         var villager = UNIT_SCRIPT.new()
         var spawn: Vector3 = member["position"]
         villager.position = Vector3(spawn.x, _height_at(spawn.x, spawn.z), spawn.z)
         add_child(villager)
-        villager.configure_npc("village_family", null, {}, str(member["id"]))
+        villager.configure_npc("village_family", null, {}, str(member["id"]), str(member["role"]))
+        villager.family_home_position = Vector3(-4.0, _height_at(-4.0, 5.8), 5.8)
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
