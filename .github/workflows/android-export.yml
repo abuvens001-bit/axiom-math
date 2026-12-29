@@ -15,6 +15,8 @@ jobs:
       HOME: ${{ github.workspace }}/.ci-home
       XDG_CACHE_HOME: ${{ github.workspace }}/.ci-home/.cache
       XDG_CONFIG_HOME: ${{ github.workspace }}/.ci-home/.config
+      ANDROID_HOME: /usr/lib/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -25,6 +27,13 @@ jobs:
         run: |
           mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
           chmod -R 777 "$HOME"
+          mkdir -p "$HOME/.config" "$HOME/.local/share/godot/export_templates"
+          cp -a /root/.config/godot "$HOME/.config/"
+          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          mkdir -p "$HOME/.config/godot"
+          touch "$HOME/.config/godot/editor_settings-4.3.tres"
+          sed -i '/^export\\/android\\/java_sdk_path =/d' "$HOME/.config/godot/editor_settings-4.3.tres"
+          echo 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
           godot --headless --audio-driver Dummy --editor --path . --quit
 
       - name: Export Android ARM64 debug APK
