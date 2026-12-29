@@ -1,24 +1,29 @@
 extends SceneTree
 
-const GAME_SCRIPT = preload("res://scripts/game.gd")
-const WORLD_DISPLAY_SCRIPT = preload("res://scripts/world_asset_display.gd")
-
 func _initialize() -> void:
     call_deferred("_run")
 
 func _run() -> void:
-    var world = GAME_SCRIPT.new()
+    var packed := load("res://main.tscn") as PackedScene
+    if packed == null:
+        push_error("Main gameplay scene could not be loaded.")
+        quit(1)
+        return
+    var world := packed.instantiate()
     get_root().add_child(world)
-    var display = WORLD_DISPLAY_SCRIPT.new()
-    world.add_child(display)
     await process_frame
+    var display = world.get_node_or_null("ImportedWorldModels")
+    if display == null:
+        push_error("ImportedWorldModels node is missing from the main scene.")
+        quit(1)
+        return
     var failures := 0
     if display.imported_models.size() != 3:
         push_error("Expected 3 imported GLB models in the gameplay world, got %d" % display.imported_models.size())
         failures += 1
     for model in display.imported_models:
-        if not is_instance_valid(model) or model.get_child_count() == 0:
-            push_error("An imported gameplay model is missing or empty.")
+        if not is_instance_valid(model) or model.find_children("*", "MeshInstance3D", true, false).is_empty():
+            push_error("An imported gameplay model is missing or has no renderable mesh.")
             failures += 1
     print("GAME WORLD MODEL TEST: imported=%d failures=%d" % [display.imported_models.size(), failures])
     quit(1 if failures > 0 else 0)
