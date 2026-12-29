@@ -211,6 +211,8 @@ func _make_world() -> void:
     terrain_mat.vertex_color_use_as_albedo = true
     terrain_mat.albedo_color = Color.WHITE
     terrain_mat.roughness = 1.0
+    # Keep terrain visible from both sides in mobile and software renderers.
+    terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
     terrain_visual.material_override = terrain_mat
     terrain_body.add_child(terrain_visual)
     var collision := CollisionShape3D.new()
