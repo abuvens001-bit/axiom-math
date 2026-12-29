@@ -79,8 +79,16 @@ func _attach_humanoid_body() -> void:
         return
     character_body = instance as Node3D
     character_body.name = "HumanoidVisual"
-    character_body.position = Vector3(0.0, 0.0, 0.0)
-    character_body.scale = Vector3.ONE
+    var bounds := _get_model_bounds(character_body)
+    if bounds.size.y <= 0.001:
+        character_body.queue_free()
+        character_body = null
+        push_warning("Rigged humanoid has no measurable mesh bounds; keeping capsule fallback.")
+        return
+    var target_height := 1.85
+    var factor := target_height / bounds.size.y
+    character_body.scale = Vector3.ONE * factor
+    character_body.position = Vector3(0.0, -bounds.position.y * factor, 0.0)
     add_child(character_body)
     body_mesh.visible = false
     var players := character_body.find_children("*", "AnimationPlayer", true, false)
@@ -91,6 +99,25 @@ func _attach_humanoid_body() -> void:
                 walk_animation = clip
                 break
 
+
+func _get_model_bounds(root: Node3D) -> AABB:
+    var result := AABB()
+    var found := false
+    var inverse_root := root.global_transform.affine_inverse()
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh == null:
+            continue
+        var relative_transform := inverse_root * mesh_instance.global_transform
+        var transformed := mesh_instance.get_aabb() * relative_transform
+        if not found:
+            result = transformed
+            found = true
+        else:
+            result = result.merge(transformed)
+    return result
+
+
 func _update_body_animation(moving: bool) -> void:
     if character_animation_player == null or walk_animation.is_empty():
         return
@@ -99,6 +126,7 @@ func _update_body_animation(moving: bool) -> void:
             character_animation_player.play(walk_animation)
     elif character_animation_player.is_playing():
         character_animation_player.stop()
+        character_animation_player.seek(0.0, true)
 
 
 func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc", kinship_role: String = "villager") -> void:
