@@ -7,6 +7,7 @@ const ECONOMY_SERVICE = preload("res://scripts/economy_service.gd")
 const SAVE_SERVICE = preload("res://scripts/save_service.gd")
 const NAVIGATION_SERVICE = preload("res://scripts/navigation_service.gd")
 const BOSS_SCRIPT = preload("res://scripts/boss.gd")
+const UI_SCRIPT = preload("res://scripts/ui/game_hud.gd")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
     {"name": "Stone Cottage", "terrain": "Plains"},
@@ -154,6 +155,7 @@ var build_count := 0
 var economy_timer: Timer
 var active_boss: Node3D
 var boss_label: Label
+var ui_layer: CanvasLayer
 
 func _ready() -> void:
     rng.randomize()
@@ -257,62 +259,12 @@ func _make_lighting() -> void:
     add_child(env)
 
 func _make_ui() -> void:
-    var layer := CanvasLayer.new()
-    add_child(layer)
-    var panel := PanelContainer.new()
-    panel.position = Vector2(16, 14)
-    panel.custom_minimum_size = Vector2(500, 52)
-    layer.add_child(panel)
-    hud_label = Label.new()
-    hud_label.add_theme_font_size_override("font_size", 17)
-    panel.add_child(hud_label)
-
-    var build_button := Button.new()
-    build_button.text = "Build Random (50 wood)"
-    build_button.position = Vector2(16, 82)
-    build_button.custom_minimum_size = Vector2(220, 46)
-    build_button.pressed.connect(_build_random)
-    layer.add_child(build_button)
-
-    var save_button := Button.new()
-    save_button.text = "Save"
-    save_button.position = Vector2(250, 82)
-    save_button.custom_minimum_size = Vector2(90, 46)
-    save_button.pressed.connect(_save_game)
-    layer.add_child(save_button)
-    var load_button := Button.new()
-    load_button.text = "Load"
-    load_button.position = Vector2(348, 82)
-    load_button.custom_minimum_size = Vector2(90, 46)
-    load_button.pressed.connect(_load_game)
-    layer.add_child(load_button)
-    var boss_button := Button.new()
-    boss_button.text = "Boss Region"
-    boss_button.position = Vector2(446, 82)
-    boss_button.custom_minimum_size = Vector2(130, 46)
-    boss_button.pressed.connect(_spawn_boss)
-    layer.add_child(boss_button)
-    boss_label = Label.new()
-    boss_label.position = Vector2(16, 138)
-    boss_label.add_theme_font_size_override("font_size", 16)
-    boss_label.visible = false
-    layer.add_child(boss_label)
-
-    var hint_panel := PanelContainer.new()
-    hint_panel.anchor_left = 0.0
-    hint_panel.anchor_top = 1.0
-    hint_panel.anchor_right = 1.0
-    hint_panel.anchor_bottom = 1.0
-    hint_panel.offset_left = 16
-    hint_panel.offset_top = -68
-    hint_panel.offset_right = -16
-    hint_panel.offset_bottom = -12
-    layer.add_child(hint_panel)
-    hint_label = Label.new()
-    hint_label.text = "NEXORA EMPIRES • 100 buildings • 5 terrain families • 7 rarity levels"
-    hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    hint_label.add_theme_font_size_override("font_size", 15)
-    hint_panel.add_child(hint_label)
+    ui_layer = UI_SCRIPT.new()
+    add_child(ui_layer)
+    ui_layer.setup(self)
+    hud_label = ui_layer.hud_label
+    hint_label = ui_layer.hint_label
+    boss_label = ui_layer.boss_label
 
 func _spawn_starting_units() -> void:
     for i in range(4):
@@ -455,8 +407,10 @@ func _find_random_build_spot() -> Variant:
     return null
 
 func _update_hud() -> void:
-    if hud_label:
-        hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
+    if ui_layer != null:
+        ui_layer.set_resources(gold, wood, food, stone, buildings.size())
+    elif hud_label:
+        hud_label.text = "GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
 
 func _start_economy_timer() -> void:
     economy_timer = Timer.new()
