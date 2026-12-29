@@ -6,19 +6,42 @@ on:
   pull_request:
 
 jobs:
-  validate:
+  rust-motion:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/glb_motion
       - name: Test Rust GLB motion generator
         run: cargo test --manifest-path tools/glb_motion/Cargo.toml
       - name: Generate animated GLB variants with Rust
         run: cargo run --release --manifest-path tools/glb_motion/Cargo.toml -- assets/3d/models assets/3d/animated
+      - name: Upload generated animated GLB assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-animated-glb-assets
+          path: assets/3d/animated/*.glb
+          if-no-files-found: error
+          retention-days: 30
+
+  godot-validation:
+    runs-on: ubuntu-latest
+    needs: rust-motion
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Download Rust-generated animated GLBs
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-animated-glb-assets
+          path: assets/3d/animated
       - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
       - name: Validate original and animated GLB assets
@@ -27,12 +50,5 @@ jobs:
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Launch animated asset preview scene headlessly
         run: godot --headless --path . res://asset_preview.tscn --quit-after 5
-      - name: Upload generated animated GLB assets
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexora-animated-glb-assets
-          path: assets/3d/animated/*.glb
-          if-no-files-found: error
-          retention-days: 30
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
