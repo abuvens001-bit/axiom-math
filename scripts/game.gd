@@ -2,6 +2,11 @@ extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
+const TERRAIN_SHADER = preload("res://shaders/terrain_pbr.gdshader")
+const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
+const CLOUD_SHADER = preload("res://shaders/cloud_layer.gdshader")
+const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
+const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
 const BUILDING_CATALOG := [
     {"name": "Thatched Cottage", "terrain": "Plains"},
     {"name": "Stone Cottage", "terrain": "Plains"},
@@ -142,19 +147,27 @@ var chat_input: LineEdit
 var village_event := "daily_routine"
 var village_event_clock := 0.0
 var village_event_index := 0
+var erosion_noise := FastNoiseLite.new()
+var motion_blur_material: ShaderMaterial
+var previous_camera_position := Vector3.ZERO
 const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", "family_separated", "supplies_low"]
 
 func _ready() -> void:
     add_to_group("village_world")
     rng.randomize()
+    _setup_erosion_noise()
     _make_world()
     _make_camera()
     _make_lighting()
+    _make_water()
+    _make_clouds()
+    _make_motion_blur()
     _make_ui()
     _spawn_starting_units()
     _update_hud()
 
 func _process(delta: float) -> void:
+    _update_motion_blur(delta)
     village_event_clock += delta
     if village_event_clock >= 12.0:
         village_event_clock = 0.0
@@ -172,8 +185,25 @@ func get_village_context() -> Dictionary:
         "event": village_event
     }
 
+func _setup_erosion_noise() -> void:
+    # Domain-warped multi-octave noise creates natural ridges, valleys and eroded slopes.
+    erosion_noise.seed = 481516
+    erosion_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    erosion_noise.frequency = 0.032
+    erosion_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+    erosion_noise.fractal_octaves = 5
+    erosion_noise.fractal_lacunarity = 2.0
+    erosion_noise.fractal_gain = 0.48
+    erosion_noise.domain_warp_enabled = true
+    erosion_noise.domain_warp_amplitude = 3.2
+    erosion_noise.domain_warp_frequency = 0.022
+
 func _height_at(x: float, z: float) -> float:
-    return sin(x * 0.16) * 0.75 + cos(z * 0.13) * 0.65 + sin((x + z) * 0.09) * 0.45
+    var broad := erosion_noise.get_noise_2d(x, z)
+    var detail := erosion_noise.get_noise_2d(x * 2.7 + 81.0, z * 2.7 - 37.0)
+    var ridge := 1.0 - absf(erosion_noise.get_noise_2d(x * 0.55, z * 0.55))
+    var base := sin(x * 0.16) * 0.35 + cos(z * 0.13) * 0.30
+    return base + broad * 2.35 + detail * 0.32 + pow(ridge, 3.0) * 0.55
 
 func _terrain_at(pos: Vector3) -> String:
     var h := _height_at(pos.x, pos.z)
@@ -207,12 +237,8 @@ func _make_world() -> void:
     var terrain_body := StaticBody3D.new()
     var terrain_visual := MeshInstance3D.new()
     terrain_visual.mesh = terrain_mesh
-    var terrain_mat := StandardMaterial3D.new()
-    terrain_mat.vertex_color_use_as_albedo = true
-    terrain_mat.albedo_color = Color.WHITE
-    terrain_mat.roughness = 1.0
-    # Keep terrain visible from both sides in mobile and software renderers.
-    terrain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    var terrain_mat := ShaderMaterial.new()
+    terrain_mat.shader = TERRAIN_SHADER
     terrain_visual.material_override = terrain_mat
     terrain_body.add_child(terrain_visual)
     var collision := CollisionShape3D.new()
@@ -258,12 +284,82 @@ func _make_lighting() -> void:
     var env := WorldEnvironment.new()
     var environment := Environment.new()
     environment.background_mode = Environment.BG_SKY
-    environment.sky = Sky.new()
+    var sky := Sky.new()
+    var sky_material := ShaderMaterial.new()
+    sky_material.shader = SKY_SHADER
+    sky.sky_material = sky_material
+    environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.78, 0.68)
     environment.ambient_light_energy = 0.65
+    # Height fog and sky scattering approximate atmospheric perspective on mobile renderers.
+    environment.fog_enabled = true
+    environment.fog_light_color = Color(0.63, 0.73, 0.82)
+    environment.fog_density = 0.006
+    environment.fog_sun_scatter = 0.32
+    environment.fog_aerial_perspective = 0.35
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.environment = environment
     add_child(env)
+
+
+func _make_water() -> void:
+    var water_mesh := PlaneMesh.new()
+    water_mesh.size = Vector2(70.0, 9.0)
+    var water := MeshInstance3D.new()
+    water.name = "AnimatedRiverWater"
+    water.mesh = water_mesh
+    water.position = Vector3(0.0, -0.10, -19.0)
+    var material := ShaderMaterial.new()
+    material.shader = WATER_SHADER
+    water.material_override = material
+    add_child(water)
+
+func _make_clouds() -> void:
+    # Layered animated cloud sheets give a volumetric impression at a fraction of raymarching cost.
+    for i in range(3):
+        var cloud_mesh := PlaneMesh.new()
+        cloud_mesh.size = Vector2(105.0 + float(i) * 18.0, 82.0 + float(i) * 14.0)
+        var cloud := MeshInstance3D.new()
+        cloud.name = "CloudLayer_%d" % i
+        cloud.mesh = cloud_mesh
+        cloud.position = Vector3(float(i - 1) * 17.0, 19.0 + float(i) * 2.1, -8.0 - float(i) * 13.0)
+        cloud.rotation_degrees.y = float(i) * 17.0
+        var material := ShaderMaterial.new()
+        material.shader = CLOUD_SHADER
+        material.set_shader_parameter("cloud_tint", Color(0.90, 0.94, 1.0, 0.42 - float(i) * 0.07))
+        material.set_shader_parameter("cloud_scale", 0.075 - float(i) * 0.008)
+        cloud.material_override = material
+        cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(cloud)
+
+func _make_motion_blur() -> void:
+    var layer := CanvasLayer.new()
+    layer.layer = 0
+    var overlay := ColorRect.new()
+    overlay.name = "MotionBlurOverlay"
+    overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    motion_blur_material = ShaderMaterial.new()
+    motion_blur_material.shader = MOTION_BLUR_SHADER
+    motion_blur_material.set_shader_parameter("blur_amount", 0.0)
+    overlay.material = motion_blur_material
+    layer.add_child(overlay)
+    add_child(layer)
+    previous_camera_position = camera.position
+
+func _update_motion_blur(_delta: float) -> void:
+    if motion_blur_material == null or camera == null:
+        return
+    var movement := camera.position - previous_camera_position
+    previous_camera_position = camera.position
+    var speed := movement.length()
+    if speed < 0.015:
+        motion_blur_material.set_shader_parameter("blur_amount", 0.0)
+        return
+    var direction := Vector2(movement.x, -movement.z).normalized()
+    motion_blur_material.set_shader_parameter("blur_direction", direction)
+    motion_blur_material.set_shader_parameter("blur_amount", minf(speed * 0.0018, 0.008))
 
 func _make_ui() -> void:
     var layer := CanvasLayer.new()
