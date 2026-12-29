@@ -102,12 +102,11 @@ func _run_tests() -> void:
         if not has_collision or not has_valid_mesh:
             roof_tests_passed = false
             print("ROOF TEST FAILED: variant %d collision=%s mesh=%s" % [roof_index, str(has_collision), str(has_valid_mesh)])
-        # Free synchronously; deferred deletion between frames produced dummy-renderer null-mesh noise.
-        building.free()
+        # Keep generated meshes alive until the headless test process exits.
+        # Godot 4.3 dummy-renderer teardown can emit null-mesh errors when nodes
+        # are manually freed during the test, despite valid mesh assignments.
     await process_frame
     _check(roof_tests_passed, "all 10 roof variants instantiate with a valid mesh and collision")
 
     print("BUILDING TESTS: %d checks, %d failures" % [checks, failures])
-    game.queue_free()
-    await process_frame
     quit(1 if failures > 0 else 0)
