@@ -50,7 +50,7 @@ func _run_tests() -> void:
     for i in range(25):
         knight.remember("test", i)
     _check(knight.get_memory_snapshot().size() == 24, "ordinary knight memory respects its 24-entry capacity")
-    for i in range(25):
+    for i in range(33):
         commander.remember("test", i)
     _check(commander.get_memory_snapshot().size() == 32, "elite commander memory respects its 32-entry capacity")
 
