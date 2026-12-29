@@ -160,8 +160,8 @@ func _process(delta: float) -> void:
         village_event_clock = 0.0
         village_event_index = (village_event_index + 1) % VILLAGE_EVENTS.size()
         village_event = VILLAGE_EVENTS[village_event_index]
-        if hud_label != null:
-            hud_label.text = "Village event: " + village_event.replace("_", " ")
+        if hint_label != null:
+            hint_label.text = "Village event: " + village_event.replace("_", " ")
 
 func get_village_context() -> Dictionary:
     return {
