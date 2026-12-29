@@ -5,17 +5,45 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Parse and import Godot project
-        run: godot --headless --editor --path . --quit
+
+      - name: Parse and import Godot project (fail on logged errors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-import.log; then
+            echo "Godot reported parser/import errors."
+            exit 1
+          fi
+
       - name: Test building catalog and generation
-        run: godot --headless --path . -s res://tests/test_buildings.gd
-      - name: Launch main scene headlessly
-        run: godot --headless --path . --quit-after 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . -s res://tests/test_buildings.gd 2>&1 | tee /tmp/godot-tests.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|BUILDING TESTS:.*[1-9][0-9]* failures' /tmp/godot-tests.log; then
+            echo "Godot tests reported errors or failures."
+            exit 1
+          fi
+
+      - name: Launch main scene headlessly (fail on logged errors)
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-scene.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-scene.log; then
+            echo "Main scene reported runtime errors."
+            exit 1
+          fi

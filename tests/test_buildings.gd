@@ -40,6 +40,12 @@ func _run_tests() -> void:
     _check(rarity_names.size() == 7, "seven distinct rarity levels are defined")
     _check(GAME_SCRIPT.TRAITS.size() == 30, "30 building traits are defined")
     _check(GAME_SCRIPT.ROOF_NAMES.size() == 10, "10 roof variants are defined")
+    _check(GAME_SCRIPT.BOSS_BIOMES.size() == 5, "five future boss biomes are registered")
+    var boss_biome_names := {}
+    for biome in GAME_SCRIPT.BOSS_BIOMES:
+        boss_biome_names[biome["name"]] = true
+        _check(["Plains", "Forest", "Highlands", "Riverlands", "Marsh"].has(biome["terrain"]), "boss biome uses a supported terrain family")
+    _check(boss_biome_names.size() == GAME_SCRIPT.BOSS_BIOMES.size(), "boss biome names are unique")
 
     var game = GAME_SCRIPT.new()
     root.add_child(game)
@@ -58,6 +64,15 @@ func _run_tests() -> void:
     await process_frame
     _check(game.buildings.size() == 1, "random build creates exactly one building")
     _check(game.wood == initial_wood - 50, "random build spends exactly 50 wood")
+    if game.buildings.size() == 1:
+        _check(GAME_SCRIPT.TRAITS.has(game.buildings[0].special_trait), "generated building receives a registered trait")
+        _check(game.buildings[0].roof_variant >= 0 and game.buildings[0].roof_variant < GAME_SCRIPT.ROOF_NAMES.size(), "generated building receives a valid roof variant")
+
+    var building_count_before_empty_attempt: int = game.buildings.size()
+    game.wood = 0
+    game._build_random()
+    _check(game.buildings.size() == building_count_before_empty_attempt, "building is not created without enough wood")
+    _check(game.wood == 0, "insufficient resources never make wood negative")
     if game.buildings.size() == 1:
         var built = game.buildings[0]
         _check(terrain_counts.has(built.terrain_type), "built structure uses a supported terrain family")

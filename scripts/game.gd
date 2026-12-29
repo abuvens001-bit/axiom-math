@@ -125,6 +125,15 @@ const ROOF_NAMES := [
     "Gabled","Hipped","Pyramid","Conical","Flat parapet","Stepped","Mansard","Dome","Turreted","Thatched"
 ]
 
+# Lore/data registry for future boss encounters; not yet connected to gameplay.
+const BOSS_BIOMES := [
+    {"name": "Ashen Crown Caldera", "boss": "Cinder Warden", "terrain": "Highlands", "hazard": "ash storms"},
+    {"name": "Moonroot Wildwood", "boss": "Elder Thorn", "terrain": "Forest", "hazard": "living roots"},
+    {"name": "Drowned Bellfen", "boss": "The Mire Herald", "terrain": "Marsh", "hazard": "deep bogs"},
+    {"name": "Glasswater Reach", "boss": "Tideglass Serpent", "terrain": "Riverlands", "hazard": "shifting currents"},
+    {"name": "Sunscar Expanse", "boss": "The Dune Colossus", "terrain": "Plains", "hazard": "heat mirages"}
+]
+
 var selected_unit: Node3D
 var units: Array[Node3D] = []
 var buildings: Array[Node3D] = []
@@ -280,7 +289,7 @@ func _spawn_starting_units() -> void:
         add_child(unit)
         units.append(unit)
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
             _select_or_move(event.position)
@@ -330,7 +339,7 @@ func _pick_rarity() -> Dictionary:
         cumulative += rarity["chance"]
         if roll <= cumulative:
             return rarity
-    return RARITIES[0]
+    return RARITIES[RARITIES.size() - 1]
 
 func _build_random() -> void:
     if wood < 50:
@@ -350,7 +359,7 @@ func _build_random() -> void:
 
     var entry: Dictionary = suitable[rng.randi_range(0, suitable.size() - 1)]
     var rarity: Dictionary = _pick_rarity()
-    var trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
+    var building_trait: String = TRAITS[rng.randi_range(0, TRAITS.size() - 1)]
     var roof_index := rng.randi_range(0, ROOF_NAMES.size() - 1)
 
     var building = BUILDING_SCRIPT.new()
@@ -358,7 +367,7 @@ func _build_random() -> void:
     building.terrain_type = terrain
     building.rarity = rarity["name"]
     building.rarity_color = rarity["color"]
-    building.special_trait = trait
+    building.special_trait = building_trait
     building.roof_variant = roof_index
     building.variant_seed = rng.randi()
     building.position = Vector3(pos.x, _height_at(pos.x, pos.z), pos.z)
@@ -380,7 +389,7 @@ func _build_random() -> void:
         bonus = " • +25 stone"
 
     hint_label.text = "%s %s • %s • %s terrain • %s roof%s" % [
-        rarity["name"], entry["name"], trait, terrain, ROOF_NAMES[roof_index], bonus
+        rarity["name"], entry["name"], building_trait, terrain, ROOF_NAMES[roof_index], bonus
     ]
     _update_hud()
 
