@@ -1,12 +1,13 @@
 extends SceneTree
 
 const MODEL_PATHS := [
-    {"path": "res://assets/3d/models/armor_silver.glb", "animated": false},
-    {"path": "res://assets/3d/models/model_img.glb", "animated": false},
-    {"path": "res://assets/3d/models/sample.glb", "animated": false},
-    {"path": "res://assets/3d/animated/armor_silver.glb", "animated": true},
-    {"path": "res://assets/3d/animated/model_img.glb", "animated": true},
-    {"path": "res://assets/3d/animated/sample.glb", "animated": true}
+    {"path": "res://assets/3d/models/armor_silver.glb", "animated": false, "character": false},
+    {"path": "res://assets/3d/models/model_img.glb", "animated": false, "character": false},
+    {"path": "res://assets/3d/models/sample.glb", "animated": false, "character": false},
+    {"path": "res://assets/3d/animated/armor_silver.glb", "animated": true, "character": false},
+    {"path": "res://assets/3d/animated/model_img.glb", "animated": true, "character": false},
+    {"path": "res://assets/3d/animated/sample.glb", "animated": true, "character": false},
+    {"path": "res://assets/3d/base/man_base_character_rigged.glb", "animated": false, "character": true}
 ]
 
 func _initialize() -> void:
@@ -31,11 +32,38 @@ func _run() -> void:
             push_error("Could not instantiate GLB: " + path)
             failures += 1
             continue
-        var stats := {"meshes": 0, "surfaces": 0, "vertices": 0, "materials": 0}
+        var stats := {"meshes": 0, "surfaces": 0, "vertices": 0, "materials": 0, "skinned_meshes": 0}
         _inspect_node(instance, stats)
         if stats["meshes"] == 0 or stats["vertices"] == 0:
             push_error("No renderable geometry found in: " + path)
             failures += 1
+        elif info["character"]:
+            var skeletons := instance.find_children("*", "Skeleton3D", true, false)
+            var players := instance.find_children("*", "AnimationPlayer", true, false)
+            if skeletons.is_empty():
+                push_error("Base character has no Skeleton3D: " + path)
+                failures += 1
+            elif (skeletons[0] as Skeleton3D).get_bone_count() < 15:
+                push_error("Base character skeleton has unexpectedly few bones: " + path)
+                failures += 1
+            if stats["skinned_meshes"] == 0:
+                push_error("Base character has no skinned MeshInstance3D: " + path)
+                failures += 1
+            if players.is_empty():
+                push_error("Base character has no AnimationPlayer: " + path)
+                failures += 1
+            else:
+                var player := players[0] as AnimationPlayer
+                var has_walk := false
+                var has_run := false
+                for clip in player.get_animation_list():
+                    has_walk = has_walk or clip.to_lower().contains("walk")
+                    has_run = has_run or clip.to_lower().contains("run")
+                if not has_walk or not has_run:
+                    push_error("Base character must include Walk and Run clips: " + path + " | " + str(player.get_animation_list()))
+                    failures += 1
+                else:
+                    print("RIGGED_BASE_CHARACTER_OK: bones=", (skeletons[0] as Skeleton3D).get_bone_count(), " | animations=", player.get_animation_list())
         elif info["animated"]:
             var players := instance.find_children("*", "AnimationPlayer", true, false)
             if players.is_empty():
@@ -64,12 +92,14 @@ func _run() -> void:
         push_error("Asset import validation failed: " + str(failures) + " failure(s).")
         quit(1)
     else:
-        print("All original and animated GLB import checks passed.")
+        print("All original, animated and rigged base character checks passed.")
         quit(0)
 
 func _inspect_node(node: Node, stats: Dictionary) -> void:
     if node is MeshInstance3D and node.mesh != null:
         stats["meshes"] += 1
+        if node.skin != null:
+            stats["skinned_meshes"] += 1
         for surface in range(node.mesh.get_surface_count()):
             stats["surfaces"] += 1
             var arrays: Array = node.mesh.surface_get_arrays(surface)
