@@ -74,15 +74,27 @@ func _spawn_world_model(world: Node, info: Dictionary) -> void:
 func _combined_bounds(root: Node3D) -> AABB:
     var result := AABB()
     var found := false
-    var inverse_root := root.global_transform.affine_inverse()
     for node in root.find_children("*", "MeshInstance3D", true, false):
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh == null:
             continue
-        var transformed := mesh_instance.get_aabb() * (inverse_root * mesh_instance.global_transform)
+        var relative_transform := _relative_transform(root, mesh_instance)
+        var transformed := mesh_instance.mesh.get_aabb() * relative_transform
         if not found:
             result = transformed
             found = true
         else:
             result = result.merge(transformed)
     return result
+
+func _relative_transform(root: Node3D, node: Node3D) -> Transform3D:
+    var chain: Array[Node3D] = []
+    var current: Node = node
+    while current != null and current != root:
+        if current is Node3D:
+            chain.append(current as Node3D)
+        current = current.get_parent()
+    var relative := Transform3D.IDENTITY
+    for index in range(chain.size() - 1, -1, -1):
+        relative = relative * chain[index].transform
+    return relative
