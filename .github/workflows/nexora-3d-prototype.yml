@@ -32,7 +32,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install geometry tools
-        run: python -m pip install --upgrade pip numpy trimesh
+        run: python -m pip install --upgrade pip numpy scipy trimesh
 
       - name: Generate procedural GLB assets
         run: python tools/nexora_3d/generate_assets.py
