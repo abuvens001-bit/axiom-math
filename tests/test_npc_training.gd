@@ -29,11 +29,12 @@ func _run_gameplay_validation() -> void:
     _check(family_a.decide({"neighbor_needs_help": true})["action"] == "help_neighbor", "family NPC can help a neighbor")
     _check(knight.decide({"commander_visible": true, "commander_distance": 8.0})["action"] == "follow_commander", "knight retains role-specific behavior")
 
-    var initial_q := float(family_a.gameplay_q.get("player_help|help_neighbor", 0.0))
+    var initial_q := float(family_a.gameplay_q.get("family_routine|help_neighbor", 0.0))
     for episode in range(EPISODES):
-        family_a.observe_gameplay("player_help", "help_neighbor", 1.0, "neighbor_safe", false)
-    var learned_q := float(family_a.gameplay_q.get("player_help|help_neighbor", 0.0))
+        family_a.observe_gameplay("family_routine", "help_neighbor", 1.0, "neighbor_safe", false)
+    var learned_q := float(family_a.gameplay_q.get("family_routine|help_neighbor", 0.0))
     _check(learned_q > initial_q, "one million gameplay feedback episodes update the NPC policy")
+    _check(family_a.choose_gameplay_action("family_routine", ["return_home", "help_neighbor"], "return_home") == "help_neighbor", "learned experience changes the NPC's next action")
     _check(family_a.experience_points == EPISODES, "one million gameplay experiences are counted")
 
     family_a.remember("player_preference", "helped_neighbor")
@@ -41,7 +42,7 @@ func _run_gameplay_validation() -> void:
     var restored = BRAIN.new("village_family", "test_family_a")
     restored.load_memory()
     _check(restored.experience_points == EPISODES, "individual NPC experience survives save and reload")
-    _check(restored.gameplay_q.has("player_help|help_neighbor"), "learned gameplay values survive save and reload")
+    _check(restored.gameplay_q.has("family_routine|help_neighbor"), "learned gameplay values survive save and reload")
     _check(family_b.experience_points == 0, "another NPC has a separate independent memory")
 
     var reply := family_a.respond_to_player("Привет, помоги мне")
