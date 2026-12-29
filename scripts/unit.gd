@@ -10,6 +10,7 @@ var body_mesh: MeshInstance3D
 var selection_ring: MeshInstance3D
 var brain
 var npc_role := "common_knight"
+var npc_id := "npc"
 var commander: Node3D
 var home_position := Vector3.ZERO
 var think_clock := 0.0
@@ -53,15 +54,12 @@ func _ready() -> void:
     selection_ring.visible = false
     add_child(selection_ring)
 
-func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}) -> void:
+func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc") -> void:
     npc_role = role
+    npc_id = unique_id
     commander = leader
-    if brain == null:
-        brain = BRAIN_SCRIPT.new(npc_role)
-    else:
-        brain = BRAIN_SCRIPT.new(npc_role)
-    var role_training: Dictionary = training_result.get("roles", {}).get(npc_role, {})
-    brain.set_learned_policy(role_training.get("policy", {}))
+    brain = BRAIN_SCRIPT.new(npc_role, npc_id)
+    brain.set_identity(npc_id)
     if role == "elite_commander":
         speed = 3.6
         if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
@@ -88,7 +86,7 @@ func _physics_process(delta: float) -> void:
             velocity = Vector3.ZERO
             has_destination = false
             if brain != null:
-                brain.record_experience("reached_waypoint", {"role": npc_role})
+                brain.observe_gameplay("moving_to_destination", "reached_destination", 1.0, "destination_reached")
     else:
         velocity = Vector3.ZERO
 
@@ -96,6 +94,20 @@ func _think() -> void:
     if brain == null:
         return
     var context := {}
+    if npc_role == "village_family":
+        var family_decision: Dictionary = brain.decide(context)
+        var family_action := str(family_decision["action"])
+        var family_targets := {
+            "return_home": home_position,
+            "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
+            "seek_shelter": home_position + Vector3(-2.0, 0.0, -2.0),
+            "regroup_family": home_position,
+            "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
+        }
+        var target: Vector3 = family_targets.get(family_action, home_position)
+        _set_ai_destination(target)
+        brain.observe_gameplay("family_routine", family_action, 0.1, "family_routine")
+        return
     if npc_role == "elite_commander":
         context["squad_morale"] = brain.morale
         context["squad_spread"] = _squad_is_spread()
