@@ -496,9 +496,25 @@ func _load_game() -> void:
         if camera_rotation.size() == 3:
             camera.rotation = Vector3(camera_rotation[0], camera_rotation[1], camera_rotation[2])
         var saved_units: Array = data.get("units", [])
-        for i in range(mini(units.size(), saved_units.size())):
-            units[i].position = Vector3(saved_units[i].get("x", units[i].position.x), saved_units[i].get("y", units[i].position.y), saved_units[i].get("z", units[i].position.z))
+        # Restore the exact saved unit count rather than silently ignoring missing units.
+        while units.size() > saved_units.size():
+            var removed_unit: Node3D = units.pop_back()
+            if is_instance_valid(removed_unit):
+                removed_unit.queue_free()
+        while units.size() < saved_units.size():
+            var restored_unit = UNIT_SCRIPT.new()
+            add_child(restored_unit)
+            units.append(restored_unit)
+        for i in range(saved_units.size()):
+            if not saved_units[i] is Dictionary:
+                continue
+            units[i].position = Vector3(
+                float(saved_units[i].get("x", units[i].position.x)),
+                float(saved_units[i].get("y", units[i].position.y)),
+                float(saved_units[i].get("z", units[i].position.z))
+            )
             units[i].rotation.y = float(saved_units[i].get("rotation", units[i].rotation.y))
+            units[i].set_destination(units[i].global_position)
     for building in buildings:
         if is_instance_valid(building):
             building.queue_free()

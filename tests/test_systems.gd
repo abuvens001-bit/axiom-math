@@ -71,6 +71,8 @@ func _run() -> void:
         if absf(waypoint.z) >= 4.0:
             avoids_wall = true
     _check(avoids_wall, "navigation detours around a building footprint")
+    var blocked_goal: Array[Vector3] = NAV.find_path(Vector3(-8,0,0), Vector3(0,0,0), [wall])
+    _check(blocked_goal.is_empty(), "navigation rejects a destination inside a blocked building footprint")
     var boss = BOSS.new()
     boss.health = 20
     boss.take_damage(10)

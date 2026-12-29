@@ -4,6 +4,8 @@ class_name NavigationService
 static func find_path(start: Vector3, target: Vector3, buildings: Array, cell_size: float = 2.0, world_limit: int = 36) -> Array[Vector3]:
     var start_cell := Vector2i(roundi(start.x / cell_size), roundi(start.z / cell_size))
     var goal_cell := Vector2i(roundi(target.x / cell_size), roundi(target.z / cell_size))
+    if abs(start_cell.x) > world_limit or abs(start_cell.y) > world_limit or abs(goal_cell.x) > world_limit or abs(goal_cell.y) > world_limit:
+        return []
     if start_cell == goal_cell:
         return [Vector3(target.x, target.y, target.z)]
     var blocked: Array[Vector2i] = []
@@ -15,6 +17,8 @@ static func find_path(start: Vector3, target: Vector3, buildings: Array, cell_si
             for z in range(-2, 3):
                 if Vector2(float(x), float(z)).length() <= 2.2:
                     blocked.append(center + Vector2i(x, z))
+    if blocked.has(goal_cell):
+        return []
     var open: Array[Vector2i] = [start_cell]
     var came_from: Dictionary = {}
     var cost: Dictionary = {start_cell: 0.0}
@@ -39,6 +43,12 @@ static func find_path(start: Vector3, target: Vector3, buildings: Array, cell_si
             var next: Vector2i = current + direction
             if abs(next.x) > world_limit or abs(next.y) > world_limit or blocked.has(next):
                 continue
+            # Prevent diagonal corner-cutting through the corner of blocked cells.
+            if direction.x != 0 and direction.y != 0:
+                var horizontal_side := current + Vector2i(direction.x, 0)
+                var vertical_side := current + Vector2i(0, direction.y)
+                if blocked.has(horizontal_side) or blocked.has(vertical_side):
+                    continue
             var step_cost := 1.0 if direction.x == 0 or direction.y == 0 else 1.414
             var new_cost: float = float(cost[current]) + step_cost
             if not cost.has(next) or new_cost < float(cost[next]):

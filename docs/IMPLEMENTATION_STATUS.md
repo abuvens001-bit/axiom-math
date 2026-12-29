@@ -16,11 +16,12 @@ This document distinguishes implemented prototype behavior from production-ready
 
 3. **Unit navigation — grid prototype integrated**
    - Units can follow waypoints from an A*-style grid search that treats buildings as blocked cells.
-   - Remaining gap: no terrain cost map, dynamic obstacle updates, group formations, attack-move or robust crowd avoidance. If no route is found, the controller currently falls back to a direct destination.
+   - Remaining gap: no terrain cost map, dynamic obstacle updates, group formations, attack-move or robust crowd avoidance. Failed or blocked routes are rejected rather than bypassed with direct movement.
 
 4. **Save/load — prototype integrated**
    - The user://nexora_save.cfg file stores resources and building identity, terrain, rarity, trait, roof, seed and transform.
-   - Remaining gap: units, camera, boss state, world seed, quests and version migrations are not saved. Save compatibility across future schema changes is not yet implemented.
+   - Schema version 2 stores resources, building identity/variants/transforms, RNG state, camera position/rotation and unit transforms. Loading now restores the saved unit count as well as positions.
+   - Remaining gap: boss encounter state, quests and world-generation seed are not saved. A full migration framework for future schema changes is not yet implemented.
 
 5. **Boss encounter — first interaction prototype**
    - The Boss Region button spawns one registered guardian in the world.
@@ -41,5 +42,5 @@ This document distinguishes implemented prototype behavior from production-ready
 - The catalog contains 100 data entries, not 100 individually modelled 3D assets.
 - Economy and combat are intentionally simplified prototypes.
 - The Android export profile and workflow are not equivalent to a tested APK.
-- Godot 4.3's headless dummy renderer is known to emit `Parameter \"m\" is null` during mesh teardown even when scene nodes have valid mesh resources. The automated scene audit checks for null `MeshInstance3D.mesh` references; CI filters only this exact renderer message. See upstream [Godot issue #86806](https://github.com/godotengine/godot/issues/86806) and [issue #99284](https://github.com/godotengine/godot/issues/99284).
-- Do not merge this branch or publish a build until the current CI run passes and the remaining manual checks are completed.
+- Godot 4.3's headless dummy renderer is known to emit `Parameter \"m\" is null` during mesh teardown even when scene nodes have valid mesh resources. The automated scene audit checks for null `MeshInstance3D.mesh` references; CI uses a virtual display and software OpenGL to run the scene tests. See upstream [Godot issue #86806](https://github.com/godotengine/godot/issues/86806) and [issue #99284](https://github.com/godotengine/godot/issues/99284).
+- The Godot validation workflow passed on commit `7a329265cc1ee48a99ccdeb22d66cae094a4bdf1`. Android export is still failing and no APK is available. Do not merge this branch or publish a build until the Android export and remaining manual checks are completed.
