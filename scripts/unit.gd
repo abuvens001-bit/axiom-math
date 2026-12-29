@@ -15,6 +15,8 @@ var commander: Node3D
 var home_position := Vector3.ZERO
 var family_home_position := Vector3.ZERO
 var family_role := "villager"
+var pending_learning_state := ""
+var pending_learning_action := ""
 var think_clock := 0.0
 var patrol_index := 0
 var patrol_offsets := [Vector3(5, 0, 0), Vector3(5, 0, 5), Vector3(0, 0, 5), Vector3.ZERO]
@@ -89,7 +91,12 @@ func _physics_process(delta: float) -> void:
             velocity = Vector3.ZERO
             has_destination = false
             if brain != null:
-                brain.observe_gameplay("moving_to_destination", "reached_destination", 1.0, "destination_reached")
+                if not pending_learning_action.is_empty():
+                    brain.observe_gameplay(pending_learning_state, pending_learning_action, 1.0, pending_learning_state)
+                    pending_learning_state = ""
+                    pending_learning_action = ""
+                else:
+                    brain.observe_gameplay("moving_to_destination", "reached_destination", 1.0, "destination_reached")
     else:
         velocity = Vector3.ZERO
 
@@ -118,8 +125,9 @@ func _think() -> void:
             "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
         }
         var target: Vector3 = family_targets.get(family_action, home_position)
+        pending_learning_state = "family_routine"
+        pending_learning_action = family_action
         _set_ai_destination(target)
-        brain.observe_gameplay("family_routine", family_action, 0.1, "family_routine")
         return
     if npc_role == "elite_commander":
         context["squad_morale"] = brain.morale
