@@ -6,16 +6,88 @@
   "household_role": "daughter",
   "age_years": 12,
   "profession": "child",
-  "biography": {"origin": "The family's village", "background": "The older child in Ivan and Anna's household. She is curious and likes learning practical skills from adults.", "history": ["Has helped sort seeds and gather herbs with her mother", "Wants to learn more about farming"]},
-  "personality": {"diligence": 0.55, "sociability": 0.72, "courage": 0.43, "generosity": 0.71, "curiosity": 0.88, "patience": 0.52},
-  "skills": {"gardening": 0.28, "herb_gathering": 0.24, "household_tasks": 0.22},
-  "needs": {"hunger": 0.20, "fatigue": 0.16, "safety": 0.96, "social": 0.55},
-  "goals": ["learn", "play", "help_with_small_tasks", "stay_with_family"],
-  "relationships": {
-    "civilian.farmer.ivan_001": {"relation": "father", "bond": 0.98, "trust": 0.99, "co_resident": true},
-    "civilian.farmer_wife.anna_001": {"relation": "mother", "bond": 0.99, "trust": 0.98, "co_resident": true},
-    "civilian.farmer_son.mikhail_001": {"relation": "younger_brother", "bond": 0.88, "trust": 0.91, "co_resident": true},
-    "civilian.farmer_father.stepan_001": {"relation": "grandfather", "bond": 0.89, "trust": 0.92, "co_resident": true}
+  "biography": {
+    "origin": "The family's village",
+    "background": "The older child in Ivan and Anna's household. She is curious and likes learning practical skills from adults.",
+    "history": [
+      "Has helped sort seeds and gather herbs with her mother",
+      "Wants to learn more about farming"
+    ]
   },
-  "memories": []
+  "personality": {
+    "diligence": 0.55,
+    "sociability": 0.72,
+    "courage": 0.43,
+    "generosity": 0.71,
+    "curiosity": 0.88,
+    "patience": 0.52
+  },
+  "skills": {
+    "gardening": 0.28,
+    "herb_gathering": 0.24,
+    "household_tasks": 0.22
+  },
+  "needs": {
+    "hunger": 0.2,
+    "fatigue": 0.16,
+    "safety": 0.96,
+    "social": 0.55
+  },
+  "goals": [
+    "learn",
+    "play",
+    "help_with_small_tasks",
+    "stay_with_family"
+  ],
+  "relationships": {
+    "civilian.farmer.ivan_001": {
+      "relation": "father",
+      "bond": 0.98,
+      "trust": 0.99,
+      "co_resident": true
+    },
+    "civilian.farmer_wife.anna_001": {
+      "relation": "mother",
+      "bond": 0.99,
+      "trust": 0.98,
+      "co_resident": true
+    },
+    "civilian.farmer_son.mikhail_001": {
+      "relation": "younger_brother",
+      "bond": 0.88,
+      "trust": 0.91,
+      "co_resident": true
+    },
+    "civilian.farmer_father.stepan_001": {
+      "relation": "grandfather",
+      "bond": 0.89,
+      "trust": 0.92,
+      "co_resident": true
+    }
+  },
+  "memories": [],
+  "life_details": {
+    "childhood": "Елена растёт старшим ребёнком. Ей нравится наблюдать за взрослыми и понимать, почему они принимают те или иные решения.",
+    "habits": [
+      "задаёт много вопросов",
+      "любит сортировать семена и собирать травы вместе с матерью",
+      "иногда хочет закончить задачу самостоятельно"
+    ],
+    "private_worry": "Боится, что взрослые будут считать её слишком маленькой, чтобы доверять ей серьёзные поручения."
+  },
+  "conversation_style": {
+    "tone": "любознательный, искренний, временами упрямый",
+    "speech_habits": [
+      "часто спрашивает «почему?»",
+      "просит показать, а не только рассказать",
+      "если сердится, сначала замолкает"
+    ],
+    "conflict_style": "может резко ответить брату, но обычно готова помириться, если её услышали"
+  },
+  "family_goals": [
+    "учиться практическим навыкам",
+    "получать больше самостоятельных задач по мере взросления",
+    "защищать личные вещи",
+    "проводить время с братом без постоянной ответственности за него"
+  ]
 }
