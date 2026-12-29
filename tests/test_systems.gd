@@ -5,10 +5,19 @@ const ECONOMY = preload("res://scripts/economy_service.gd")
 const NAV = preload("res://scripts/navigation_service.gd")
 const BOSS = preload("res://scripts/boss.gd")
 const MAIN_SCENE = preload("res://main.tscn")
+const SAVE = preload("res://scripts/save_service.gd")
 
 var failures := 0
 var checks := 0
 var boss_was_defeated := false
+
+class FakeGame:
+    extends Node
+    var gold := 91
+    var wood := 82
+    var food := 73
+    var stone := 64
+    var buildings: Array = []
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -38,11 +47,27 @@ func _run() -> void:
     _check(not outside.valid and outside.reason == "out_of_bounds", "out-of-bounds site is rejected")
     var steep: Dictionary = PLACEMENT.validate(Vector3.ZERO, empty, empty, Callable(self, "_steep_height"))
     _check(not steep.valid and steep.reason == "slope", "steep site is rejected")
+    var obstacle := Node3D.new()
+    obstacle.position = Vector3.ZERO
+    var overlap: Dictionary = PLACEMENT.validate(Vector3(1,0,1), [obstacle], empty, Callable(self, "_flat_height"))
+    _check(not overlap.valid and overlap.reason == "overlap", "overlapping building site is rejected")
+    var nearby_unit := Node3D.new()
+    nearby_unit.position = Vector3.ZERO
+    var unit_blocked: Dictionary = PLACEMENT.validate(Vector3(1,0,1), empty, [nearby_unit], Callable(self, "_flat_height"))
+    _check(not unit_blocked.valid and unit_blocked.reason == "unit_nearby", "site too close to a unit is rejected")
     _check(ECONOMY.production_for("Wheat Farm").food == 2, "farms produce food")
     _check(ECONOMY.production_for("Lumber Camp").wood == 2, "lumber camps produce wood")
     _check(ECONOMY.production_for("Iron Mine").stone == 2, "mines produce stone")
     var path: Array[Vector3] = NAV.find_path(Vector3(-8,0,0), Vector3(8,0,0), [])
     _check(not path.is_empty() and path[-1].x >= 7.0, "navigation returns a route to target")
+    var wall := Node3D.new()
+    wall.position = Vector3.ZERO
+    var detour: Array[Vector3] = NAV.find_path(Vector3(-8,0,0), Vector3(8,0,0), [wall])
+    var avoids_wall := false
+    for waypoint in detour:
+        if absf(waypoint.z) >= 4.0:
+            avoids_wall = true
+    _check(avoids_wall, "navigation detours around a building footprint")
     var boss = BOSS.new()
     boss.health = 20
     boss.take_damage(10)
@@ -50,6 +75,11 @@ func _run() -> void:
     boss.defeated.connect(_on_boss_defeated)
     boss.take_damage(10)
     _check(boss_was_defeated, "boss emits defeated signal at zero health")
+    var fake := FakeGame.new()
+    var save_result: Error = SAVE.save_game("user://nexora_test_save.cfg", fake)
+    var loaded: Dictionary = SAVE.load_game("user://nexora_test_save.cfg")
+    _check(save_result == OK and int(loaded.get("gold", 0)) == 91 and int(loaded.get("wood", 0)) == 82, "save/load round-trips resource values")
+    fake.free()
     var scene = MAIN_SCENE.instantiate()
     root.add_child(scene)
     await process_frame
