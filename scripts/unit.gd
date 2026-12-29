@@ -97,6 +97,13 @@ func _think() -> void:
     if npc_role == "village_family":
         var family_decision: Dictionary = brain.decide(context)
         var family_action := str(family_decision["action"])
+        var learned_action := brain.choose_gameplay_action(
+            "family_routine",
+            ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
+            family_action
+        )
+        if float(brain.gameplay_q.get("family_routine|" + learned_action, 0.0)) > 0.05:
+            family_action = learned_action
         var family_targets := {
             "return_home": home_position,
             "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
