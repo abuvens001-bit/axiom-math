@@ -274,6 +274,41 @@ func _make_ui() -> void:
     hint_label.add_theme_font_size_override("font_size", 15)
     hint_panel.add_child(hint_label)
 
+    var chat_panel := PanelContainer.new()
+    chat_panel.position = Vector2(760, 14)
+    chat_panel.custom_minimum_size = Vector2(490, 210)
+    layer.add_child(chat_panel)
+    var chat_box := VBoxContainer.new()
+    chat_panel.add_child(chat_box)
+    var chat_title := Label.new()
+    chat_title.text = "NPC CHAT • Select a character first"
+    chat_box.add_child(chat_title)
+    chat_log = Label.new()
+    chat_log.text = "Выбери NPC и начни разговор."
+    chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    chat_log.custom_minimum_size = Vector2(460, 120)
+    chat_box.add_child(chat_log)
+    chat_input = LineEdit.new()
+    chat_input.placeholder_text = "Напиши NPC..."
+    chat_input.text_submitted.connect(_on_send_chat)
+    chat_box.add_child(chat_input)
+    var send_button := Button.new()
+    send_button.text = "Отправить"
+    send_button.pressed.connect(_on_send_chat)
+    chat_box.add_child(send_button)
+
+func _on_send_chat(_submitted_text: String = "") -> void:
+    if selected_unit == null or not is_instance_valid(selected_unit):
+        chat_log.text = "Сначала выбери NPC на карте."
+        return
+    var player_message := chat_input.text.strip_edges()
+    if player_message.is_empty():
+        return
+    var npc_response: String = selected_unit.brain.respond_to_player(player_message)
+    chat_log.text = "Ты: %s\nNPC: %s" % [player_message, npc_response]
+    selected_unit.brain.observe_gameplay("player_dialogue", "responded", 0.15, "dialogue_complete")
+    chat_input.clear()
+
 func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
     commander.position = Vector3(-1.5, _height_at(-1.5, 2.0), 2.0)
@@ -341,7 +376,8 @@ func _set_selected(unit: Node3D) -> void:
         selected_unit.set_selected(false)
     selected_unit = unit
     selected_unit.set_selected(true)
-    hint_label.text = "Selected soldier • Tap ground to move"
+    hint_label.text = "Selected %s • Tap ground to move or chat" % selected_unit.npc_role
+    chat_log.text = "Выбран NPC: %s. Напиши ему." % selected_unit.npc_id
 
 func _pick_rarity() -> Dictionary:
     var roll := rng.randf()
