@@ -28,3 +28,10 @@ The rigged base character is sourced from [Grab3D — Man Base Mesh](https://gra
 The silver armor upload is one mesh primitive, not separate helmet/chest/arm/leg pieces. It cannot be safely attached to individual bones as independent armor plates without first segmenting it and checking fit against the base character. The current preview shows the armor turn and the base character walking separately; it does not yet claim the armor is fitted to the human.
 
 Open `res://asset_preview.tscn` in Godot 4.3 after the workflow downloads the base model. See the repository-root `ASSET_AUDIT.md` for measured geometry and remaining limitations.
+
+
+## Gameplay integration
+
+The main gameplay scene now loads all three original GLBs as visible world display objects from `scripts/world_asset_display.gd`. Each is scaled from its measured mesh bounds and placed on a ground-aligned stone plinth. They are static display assets; the Rust-generated turn clips remain available in the asset preview and are not presented as character skeletal animations.
+
+NPCs load the separate rigged humanoid base from `assets/3d/base/man_base_character_rigged.glb`. A normal Git checkout does not contain that downloaded base model or the generated animated copies. The Godot validation workflow therefore publishes a `nexora-project-with-assets` artifact containing the project plus all generated/downloaded runtime GLBs. Download and extract that artifact to run the complete asset-enabled project locally; the plain source checkout keeps a capsule fallback until the base GLB is supplied.
