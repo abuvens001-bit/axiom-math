@@ -97,7 +97,7 @@ func _think() -> void:
     if npc_role == "village_family":
         var family_decision: Dictionary = brain.decide(context)
         var family_action := str(family_decision["action"])
-        var learned_action := brain.choose_gameplay_action(
+        var learned_action: String = brain.choose_gameplay_action(
             "family_routine",
             ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
             family_action
