@@ -60,6 +60,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
+      - name: Validate village event context
+        run: godot --headless --path . -s res://tests/test_village_events.gd
       - name: Validate NPC brain profiles and decisions
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
       - name: Validate one million simulated gameplay-feedback episodes, NPC memory and chat
