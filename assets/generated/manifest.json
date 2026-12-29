@@ -15,6 +15,27 @@
       "bytes": 2152,
       "geometry_objects": 1,
       "format": "glb"
+    },
+    {
+      "name": "generated-model-01",
+      "path": "assets/generated/generated-model-01/generated-model-01.glb",
+      "bytes": 224260,
+      "geometry_objects": 1,
+      "format": "glb"
+    },
+    {
+      "name": "generated-model-02",
+      "path": "assets/generated/generated-model-02/generated-model-02.glb",
+      "bytes": 273812,
+      "geometry_objects": 1,
+      "format": "glb"
+    },
+    {
+      "name": "generated-model-03",
+      "path": "assets/generated/generated-model-03/generated-model-03.glb",
+      "bytes": 228132,
+      "geometry_objects": 1,
+      "format": "glb"
     }
   ]
 }
