@@ -1,14 +1,15 @@
 class_name NexoraNPCBrain
 extends Node
 ## Offline, portable NPC intent selector. The game executes returned actions.
-
 const SCHEMA_VERSION := "nexora.npc.v1"
 const MAX_MEMORIES := 64
 const WorldKnowledge = preload("res://scripts/npc_intelligence/nexora_world_knowledge.gd")
-
 var npc_id := ""
 var display_name := ""
 var profession := "farmer"
+var family_id := ""
+var household_role := ""
+var age_years := 0
 var biography: Dictionary = {}
 var personality: Dictionary = {}
 var skills: Dictionary = {}
@@ -28,6 +29,9 @@ func load_profile(profile: Dictionary) -> bool:
 	profession = str(profile.get("profession", "farmer"))
 	if npc_id.is_empty() or display_name.is_empty():
 		return false
+	family_id = str(profile.get("family_id", ""))
+	household_role = str(profile.get("household_role", ""))
+	age_years = maxi(0, int(profile.get("age_years", 0)))
 	biography = profile.get("biography", {}).duplicate(true)
 	personality = _stats(profile.get("personality", {}))
 	world_knowledge.initialize(profile.get("worldview", {}), profile.get("beliefs", {}))
@@ -87,10 +91,12 @@ func set_need(key: String, value: float) -> void:
 	needs[key] = clampf(value, 0.0, 1.0)
 
 func export_state() -> Dictionary:
-	return {"schema_version": SCHEMA_VERSION, "npc_id": npc_id, "display_name": display_name, "profession": profession, "biography": biography.duplicate(true), "personality": personality.duplicate(true), "skills": skills.duplicate(true), "needs": needs.duplicate(true), "goals": goals.duplicate(), "relationships": relationships.duplicate(true), "memories": memories.duplicate(true), "current_action": current_action, "decision_tick": decision_tick}
+	return {"schema_version": SCHEMA_VERSION, "npc_id": npc_id, "display_name": display_name, "profession": profession, "family_id": family_id, "household_role": household_role, "age_years": age_years, "biography": biography.duplicate(true), "personality": personality.duplicate(true), "skills": skills.duplicate(true), "needs": needs.duplicate(true), "goals": goals.duplicate(), "relationships": relationships.duplicate(true), "memories": memories.duplicate(true), "current_action": current_action, "decision_tick": decision_tick, "world_knowledge": world_knowledge.export_state()}
 
 func import_state(state: Dictionary) -> bool:
 	if str(state.get("schema_version", "")) != SCHEMA_VERSION or str(state.get("npc_id", "")) != npc_id:
+		return false
+	if state.has("world_knowledge") and not world_knowledge.import_state(state.world_knowledge):
 		return false
 	biography = state.get("biography", {}).duplicate(true)
 	personality = _stats(state.get("personality", {}))
@@ -100,8 +106,9 @@ func import_state(state: Dictionary) -> bool:
 	for goal in state.get("goals", []):
 		goals.append(str(goal))
 	relationships = state.get("relationships", {}).duplicate(true)
-	if state.has("world_knowledge") and not world_knowledge.import_state(state.world_knowledge):
-		return false
+	family_id = str(state.get("family_id", family_id))
+	household_role = str(state.get("household_role", household_role))
+	age_years = maxi(0, int(state.get("age_years", age_years)))
 	memories.clear()
 	for item in state.get("memories", []):
 		if item is Dictionary:
@@ -113,18 +120,15 @@ func import_state(state: Dictionary) -> bool:
 
 func to_json() -> String:
 	return JSON.stringify(export_state(), "\t")
-
 func load_json(source: String) -> bool:
 	var parsed = JSON.parse_string(source)
 	return parsed is Dictionary and import_state(parsed)
-
 func _stats(value: Variant) -> Dictionary:
 	var result: Dictionary = {}
 	if value is Dictionary:
 		for key in value:
 			result[str(key)] = clampf(float(value[key]), 0.0, 1.0)
 	return result
-
 func _trim_memories() -> void:
 	while memories.size() > MAX_MEMORIES:
 		var weakest := 0
@@ -132,7 +136,6 @@ func _trim_memories() -> void:
 			if float(memories[i].get("importance", 0.5)) < float(memories[weakest].get("importance", 0.5)):
 				weakest = i
 		memories.remove_at(weakest)
-
 func _reason(action: String) -> String:
 	match action:
 		"seek_shelter": return "Danger or low safety."
@@ -141,20 +144,13 @@ func _reason(action: String) -> String:
 		"socialize": return "Social need and opportunity."
 		"work": return "Work is available and matches the profession."
 		_: return "No suitable action is available."
-
-## Shared facts are available to every NPC; discoveries remain individual.
 func knows_fact(fact_id: String) -> bool:
 	return world_knowledge.knows_fact(fact_id)
-
 func get_fact(fact_id: String) -> Dictionary:
 	return world_knowledge.get_fact(fact_id)
-
 func learn_fact(fact_id: String, fact: Dictionary, source: String = "observation") -> bool:
 	return world_knowledge.learn_fact(fact_id, fact, source)
-
 func form_belief(topic: String, conclusion: String, confidence: float, evidence: String = "") -> void:
 	world_knowledge.form_belief(topic, conclusion, confidence, evidence)
-
 func get_worldview() -> Dictionary:
 	return world_knowledge.worldview.duplicate(true)
-
