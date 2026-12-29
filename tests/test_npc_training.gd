@@ -35,9 +35,9 @@ func _run_gameplay_validation() -> void:
     for episode in range(EPISODES):
         family_a.observe_gameplay("family_routine", "help_neighbor", 1.0, "neighbor_safe", false)
     var learned_q := float(family_a.gameplay_q.get("family_routine|help_neighbor", 0.0))
-    _check(learned_q > initial_q, "one million gameplay feedback episodes update the NPC policy")
+    _check(learned_q > initial_q, "one million simulated gameplay feedback episodes update the NPC policy")
     _check(family_a.choose_gameplay_action("family_routine", ["return_home", "help_neighbor"], "return_home") == "help_neighbor", "learned experience changes the NPC's next action")
-    _check(family_a.experience_points == EPISODES, "one million gameplay experiences are counted")
+    _check(family_a.experience_points == EPISODES, "one million simulated gameplay experiences are counted")
 
     family_a.remember("player_preference", "helped_neighbor")
     family_a.save_memory()
@@ -59,5 +59,5 @@ func _run_gameplay_validation() -> void:
     _check(report != null, "gameplay learning report is written")
     var parsed_report = JSON.parse_string(FileAccess.get_file_as_string("res://build/npc_training_report.json"))
     _check(parsed_report is Dictionary and int(parsed_report.get("gameplay_episodes", 0)) == EPISODES, "training report is valid JSON and records the episode count")
-    print("GAMEPLAY LEARNING VALIDATION: %d checks, %d failures, %d gameplay episodes" % [checks, failures, EPISODES])
+    print("SIMULATED GAMEPLAY LEARNING VALIDATION: %d checks, %d failures, %d gameplay episodes" % [checks, failures, EPISODES])
     quit(1 if failures > 0 else 0)
