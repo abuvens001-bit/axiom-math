@@ -24,13 +24,15 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
       - name: Generate rigged character variants
         run: blender -b --python tools/nexora_3d/characters/generate_characters.py
       - name: Validate GLB skinning and animation
+        if: success()
         run: |
           python tools/nexora_3d/validate_characters.py
       - name: Commit character prototypes
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -41,6 +43,7 @@ jobs:
             git push origin HEAD:feat/nexora-3d-engine-prototype
           fi
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: nexora-rigged-character-prototypes
           path: assets/generated/characters/
