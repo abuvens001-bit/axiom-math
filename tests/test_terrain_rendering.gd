@@ -19,7 +19,7 @@ func _run() -> void:
         if mi.mesh != null and mi.mesh.get_surface_count() > 0:
             var material := mi.get_active_material(0)
             if material is ShaderMaterial and (material as ShaderMaterial).shader != null:
-                if (material as ShaderMaterial).shader.resource_path == "res://shaders/terrain_triplanar.gdshader":
+                if (material as ShaderMaterial).shader.resource_path.ends_with("terrain_triplanar.gdshader"):
                     terrain_material = material
                     break
     if terrain_material == null:
