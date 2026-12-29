@@ -24,3 +24,13 @@ The existing house, tower and boulder are **technical blockout prototypes only**
 
 ## Execution policy
 Work on `feat/nexora-3d-engine-prototype` only. Keep `main` untouched. Build and validate one pipeline layer at a time, but design shared contracts first so later families do not need to be rebuilt around incompatible conventions.
+
+## Biome assembly presets
+
+The first data-driven location presets live in `tools/nexora_3d/biomes.json`:
+- `temperate_forest`
+- `open_plains`
+- `snowlands`
+- `arid_frontier`
+
+Each preset describes terrain slope and water profile, vegetation family/density, compatible building sets, lighting/fog, spawn zones, navigation blockers and landmarks. `validate_biomes.py` checks required fields, unique IDs and valid density/range constraints in CI. These are validated configuration presets, not yet assembled playable maps; runtime terrain streaming, navmesh baking and scene composition remain future integration tasks.
