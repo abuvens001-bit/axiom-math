@@ -60,7 +60,7 @@ jobs:
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate NPC brain profiles and decisions
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
-      - name: Train and validate family and knight NPC policies (20,000 episodes per scenario)
+      - name: Validate one million gameplay-learning episodes, NPC memory and chat
         run: godot --headless --path . -s res://tests/test_npc_training.gd
       - name: Upload NPC training report
         uses: actions/upload-artifact@v4
