@@ -21,12 +21,12 @@ func _run_training_validation() -> void:
     var result: Dictionary = TRAINER.train_all(20000)
     _check(int(result.get("total_episodes", 0)) == 300000, "trainer completes 20,000 episodes for each scenario across three NPC roles")
 
-    var report_dir_error := DirAccess.make_dir_recursive("res://build")
+    var report_dir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
     _check(report_dir_error == OK, "training report directory is ready")
     var report_file := FileAccess.open("res://build/npc_training_report.json", FileAccess.WRITE)
     _check(report_file != null, "training report file can be created")
     if report_file != null:
-        report_file.store_string(JSON.stringify(result, "\\t"))
+        report_file.store_string(JSON.stringify(result, "\t"))
         report_file.close()
 
     var roles: Dictionary = result.get("roles", {})
