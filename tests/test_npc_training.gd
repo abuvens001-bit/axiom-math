@@ -27,6 +27,8 @@ func _run_gameplay_validation() -> void:
 
     _check(family_a.decide({"weather_bad": true})["action"] == "seek_shelter", "family NPC reacts to unexpected weather")
     _check(family_a.decide({"neighbor_needs_help": true})["action"] == "help_neighbor", "family NPC can help a neighbor")
+    _check(family_a.decide({"family_separated": true})["action"] == "regroup_family", "family NPC responds to separation")
+    _check(family_a.decide({"supplies_low": true})["action"] == "gather_food", "family NPC responds to low supplies")
     _check(knight.decide({"commander_visible": true, "commander_distance": 8.0})["action"] == "follow_commander", "knight retains role-specific behavior")
 
     var initial_q := float(family_a.gameplay_q.get("family_routine|help_neighbor", 0.0))
