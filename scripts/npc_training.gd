@@ -12,7 +12,7 @@ static func load_or_train(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) ->
         var parsed = JSON.parse_string(FileAccess.get_file_as_string(save_path))
         if parsed is Dictionary and int(parsed.get("episodes_per_role", 0)) >= episodes_per_role:
             var saved_roles: Dictionary = parsed.get("roles", {})
-            if saved_roles.has("common_knight") and saved_roles.has("elite_commander"):
+            if saved_roles.has("common_knight") and saved_roles.has("elite_commander") and saved_roles.has("village_family"):
                 print("NPC TRAINING: loaded saved policy from ", save_path)
                 return parsed
 
@@ -30,14 +30,23 @@ static func train_all(episodes_per_role: int = DEFAULT_EPISODES_PER_ROLE) -> Dic
     var result := {
         "training_version": 1,
         "episodes_per_role": count,
-        "total_episodes": count * 2,
+        "total_episodes": count * 3,
         "roles": {}
     }
     result["roles"]["common_knight"] = _train_role("common_knight", count, 41021)
     result["roles"]["elite_commander"] = _train_role("elite_commander", count, 87013)
+    result["roles"]["village_family"] = _train_role("village_family", count, 16031)
     return result
 
 static func _scenarios_for(role: String) -> Array:
+    if role == "village_family":
+        return [
+            {"state": "neighbor_needs_help", "target": "help_neighbor", "actions": ["help_neighbor", "seek_shelter", "regroup_family", "gather_food", "return_home"]},
+            {"state": "weather_bad", "target": "seek_shelter", "actions": ["help_neighbor", "seek_shelter", "regroup_family", "gather_food", "return_home"]},
+            {"state": "family_separated", "target": "regroup_family", "actions": ["help_neighbor", "seek_shelter", "regroup_family", "gather_food", "return_home"]},
+            {"state": "supplies_low", "target": "gather_food", "actions": ["help_neighbor", "seek_shelter", "regroup_family", "gather_food", "return_home"]},
+            {"state": "daily_routine", "target": "return_home", "actions": ["help_neighbor", "seek_shelter", "regroup_family", "gather_food", "return_home"]}
+        ]
     if role == "elite_commander":
         return [
             {"state": "morale_low", "target": "rally_squad", "actions": ["rally_squad", "patrol_home", "regroup_squad", "return_to_camp"]},
