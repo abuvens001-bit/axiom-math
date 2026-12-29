@@ -16,6 +16,10 @@ class FakeGame:
         calls.append("load")
     func _spawn_boss() -> void:
         calls.append("boss")
+    func _toggle_control_mode() -> void:
+        calls.append("mode")
+    func _toggle_camera_perspective() -> void:
+        calls.append("camera")
 
 func _initialize() -> void:
     call_deferred("_run")
@@ -48,12 +52,10 @@ func _run() -> void:
     _check(dock.mouse_filter == Control.MOUSE_FILTER_STOP, "action dock consumes taps before world input")
 
     var buttons := dock.find_children("*", "Button", true, false)
-    _check(buttons.size() == 4, "action dock exposes four prototype actions")
-    for node in buttons:
-        var button := node as Button
-        if button != null:
-            button.pressed.emit()
-    _check(game.calls.size() == 4, "all four HUD actions route to their game-controller callbacks")
+    _check(buttons.size() == 6, "action dock exposes four prototype actions and two hybrid-mode actions")
+    for button in buttons:
+        button.pressed.emit()
+    _check(game.calls.size() == 6 and game.calls.has("mode") and game.calls.has("camera"), "all HUD actions route to their game-controller callbacks")
 
     ui.queue_free()
     game.queue_free()

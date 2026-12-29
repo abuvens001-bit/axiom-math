@@ -69,6 +69,16 @@ jobs:
             exit 1
           fi
 
+      - name: Test seamless hybrid player and camera switching
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s res://tests/test_player_controller.gd 2>&1 | tee /tmp/godot-hybrid.log
+          if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|HYBRID WORLD TESTS:.*[1-9][0-9]* failures' /tmp/godot-hybrid.log; then
+            echo "Hybrid world tests reported errors or failures."
+            exit 1
+          fi
+
       - name: Launch main scene headlessly (fail on logged errors)
         shell: bash
         run: |
