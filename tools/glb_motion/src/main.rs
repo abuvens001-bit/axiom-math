@@ -162,7 +162,11 @@ fn animate_glb(input_path: &Path, output_path: &Path) -> Result<(), Box<dyn Erro
         &[0.0,0.0,0.0,1.0, 0.0,0.0348995,0.0,0.9993908, 0.0,0.0,0.0,1.0],
         "VEC4", 3, None, None)?;
     let idle_translation = append_accessor(&mut root, &mut bin,
-        &[0.0,0.0,0.0, 0.0,0.035,0.0, 0.0,0.0,0.0],
+        &[
+            center[0], center[1], center[2],
+            center[0], center[1] + 0.035, center[2],
+            center[0], center[1], center[2]
+        ],
         "VEC3", 3, None, None)?;
     add_animation(&mut root, "Idle", wrapper_node, idle_times, idle_rotation, Some(idle_translation))?;
 
