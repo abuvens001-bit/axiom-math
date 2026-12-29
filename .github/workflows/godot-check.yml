@@ -12,6 +12,10 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      HOME: ${{ github.workspace }}/.ci-home
+      XDG_CACHE_HOME: ${{ github.workspace }}/.ci-home/.cache
+      XDG_CONFIG_HOME: ${{ github.workspace }}/.ci-home/.config
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -22,12 +26,14 @@ jobs:
         run: |
           apt-get update
           apt-get install -y xvfb libgl1-mesa-dri
+          mkdir -p "$HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+          chmod -R 777 "$HOME"
 
       - name: Parse and import Godot project (fail on logged errors)
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --editor --path . --quit 2>&1 | tee /tmp/godot-import.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-import.log; then
             echo "Godot reported parser/import errors."
             exit 1
@@ -37,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . -s res://tests/test_buildings.gd 2>&1 | tee /tmp/godot-tests.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s res://tests/test_buildings.gd 2>&1 | tee /tmp/godot-tests.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|BUILDING TESTS:.*[1-9][0-9]* failures' /tmp/godot-tests.log; then
             echo "Godot tests reported errors or failures."
             exit 1
@@ -47,7 +53,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . -s res://tests/test_systems.gd 2>&1 | tee /tmp/godot-systems.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --path . -s res://tests/test_systems.gd 2>&1 | tee /tmp/godot-systems.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:|SYSTEM TESTS:.*[1-9][0-9]* failures' /tmp/godot-systems.log; then
             echo "System tests reported errors or failures."
             exit 1
@@ -57,7 +63,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --rendering-method gl_compatibility --path . --quit-after 5 2>&1 | tee /tmp/godot-scene.log
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --rendering-method gl_compatibility --path . --quit-after 5 2>&1 | tee /tmp/godot-scene.log
           if grep -E 'SCRIPT ERROR:|Parse Error:|ERROR: Failed to load script|(^|[[:space:]])ERROR:' /tmp/godot-scene.log; then
             echo "Main scene reported runtime errors."
             exit 1
