@@ -141,6 +141,9 @@ var hud_label: Label
 var hint_label: Label
 var rng := RandomNumberGenerator.new()
 var build_count := 0
+var terrain_control_texture: ImageTexture
+var grass_multimesh_instance: MultiMeshInstance3D
+var rock_multimesh_instance: MultiMeshInstance3D
 var chat_log: Label
 var chat_input: LineEdit
 var village_event := "daily_routine"
@@ -243,6 +246,7 @@ func _make_world() -> void:
     collision.shape = terrain_mesh.create_trimesh_shape()
     terrain_body.add_child(collision)
     add_child(terrain_body)
+    _scatter_terrain_instances()
 
 func _add_terrain_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
     var col_a := _terrain_color(a)
@@ -250,12 +254,12 @@ func _add_terrain_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: V
     var col_c := _terrain_color(c)
     var col_d := _terrain_color(d)
     # Keep triangle winding upward so the terrain is visible from above.
-    st.set_color(col_a); st.add_vertex(a)
-    st.set_color(col_d); st.add_vertex(d)
-    st.set_color(col_c); st.add_vertex(c)
-    st.set_color(col_a); st.add_vertex(a)
-    st.set_color(col_c); st.add_vertex(c)
-    st.set_color(col_b); st.add_vertex(b)
+    st.set_color(col_a); st.set_uv(_terrain_uv(a)); st.add_vertex(a)
+    st.set_color(col_d); st.set_uv(_terrain_uv(d)); st.add_vertex(d)
+    st.set_color(col_c); st.set_uv(_terrain_uv(c)); st.add_vertex(c)
+    st.set_color(col_a); st.set_uv(_terrain_uv(a)); st.add_vertex(a)
+    st.set_color(col_c); st.set_uv(_terrain_uv(c)); st.add_vertex(c)
+    st.set_color(col_b); st.set_uv(_terrain_uv(b)); st.add_vertex(b)
 
 func _terrain_color(p: Vector3) -> Color:
     var t := _terrain_at(p)
@@ -265,6 +269,127 @@ func _terrain_color(p: Vector3) -> Color:
         "Riverlands": return Color(0.34, 0.48, 0.40)
         "Marsh": return Color(0.38, 0.45, 0.28)
         _: return Color(0.43, 0.56, 0.30)
+
+
+func _terrain_uv(p: Vector3) -> Vector2:
+    return Vector2((p.x + 40.0) / 80.0, (p.z + 40.0) / 80.0)
+
+func _build_terrain_control_map() -> ImageTexture:
+    const RES := 256
+    var image := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
+    for py in range(RES):
+        for px in range(RES):
+            var x := (float(px) / float(RES - 1) - 0.5) * 80.0
+            var z := (float(py) / float(RES - 1) - 0.5) * 80.0
+            var h := _height_at(x, z)
+            var dx := (_height_at(x + 0.35, z) - _height_at(x - 0.35, z)) / 0.7
+            var dz := (_height_at(x, z + 0.35) - _height_at(x, z - 0.35)) / 0.7
+            var slope := clamp(Vector2(dx, dz).length() * 0.7, 0.0, 1.0)
+            var forest := x < -9.0 and z < 8.0
+            var highland := (x > 9.0 and z > -5.0) or h > 0.55
+            var marsh := z > 11.0
+            var river := z < -11.0
+            var grass := 0.78
+            var soil := 0.18
+            var wet := 0.0
+            if forest:
+                grass = 0.72; soil = 0.22
+            elif highland:
+                grass = 0.22; soil = 0.18
+            elif marsh or river:
+                grass = 0.48; soil = 0.18; wet = 0.30
+            var rock := clamp(slope * 1.25 + (0.25 if highland else 0.0), 0.0, 0.92)
+            grass *= 1.0 - rock
+            soil *= 1.0 - rock
+            wet *= 1.0 - rock
+            image.set_pixel(px, py, Color(grass, soil, rock, wet))
+    return ImageTexture.create_from_image(image)
+
+func _scatter_terrain_instances() -> void:
+    var grass_mesh := _make_grass_mesh()
+    var rock_mesh := _make_rock_mesh()
+    grass_multimesh_instance = _make_multimesh(grass_mesh, 1250, 0xA11CE)
+    grass_multimesh_instance.name = "GPU_Instanced_Grass"
+    grass_multimesh_instance.visibility_range_end = 44.0
+    grass_multimesh_instance.visibility_range_end_margin = 8.0
+    grass_multimesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+    add_child(grass_multimesh_instance)
+    rock_multimesh_instance = _make_multimesh(rock_mesh, 260, 0xB01D)
+    rock_multimesh_instance.name = "GPU_Instanced_Rocks"
+    rock_multimesh_instance.visibility_range_end = 70.0
+    rock_multimesh_instance.visibility_range_end_margin = 12.0
+    rock_multimesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+    add_child(rock_multimesh_instance)
+
+func _make_multimesh(mesh: Mesh, amount: int, seed_value: int) -> MultiMeshInstance3D:
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.mesh = mesh
+    mm.instance_count = amount
+    mm.visible_instance_count = amount
+    var random := RandomNumberGenerator.new()
+    random.seed = seed_value
+    for i in range(amount):
+        var x := random.randf_range(-38.0, 38.0)
+        var z := random.randf_range(-38.0, 38.0)
+        var y := _height_at(x, z)
+        var sx := (_height_at(x + 0.25, z) - _height_at(x - 0.25, z)) / 0.5
+        var sz := (_height_at(x, z + 0.25) - _height_at(x, z - 0.25)) / 0.5
+        var slope := Vector2(sx, sz).length()
+        if mesh == grass_mesh_reference() and slope > 0.72:
+            y -= 1000.0
+        var scale := random.randf_range(0.65, 1.45)
+        var basis := Basis(Vector3.UP, random.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * random.randf_range(0.8, 1.3), scale))
+        mm.set_instance_transform(i, Transform3D(basis, Vector3(x, y, z)))
+    var instance := MultiMeshInstance3D.new()
+    instance.multimesh = mm
+    return instance
+
+func grass_mesh_reference() -> Mesh:
+    return _make_grass_mesh()
+
+func _make_grass_mesh() -> ArrayMesh:
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var indices := PackedInt32Array()
+    var height := 0.62
+    for blade in range(3):
+        var angle := float(blade) * PI / 3.0
+        var direction := Vector3(cos(angle), 0.0, sin(angle)) * 0.16
+        var start := vertices.size()
+        vertices.append(-direction); vertices.append(direction)
+        vertices.append(direction + Vector3(0.0, height, 0.0))
+        vertices.append(-direction + Vector3(0.0, height * 0.86, 0.0))
+        for k in range(4): normals.append(Vector3.UP)
+        indices.append_array(PackedInt32Array([start, start+2, start+1, start, start+3, start+2]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.32, 0.43, 0.17)
+    mat.roughness = 1.0
+    mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+    mesh.surface_set_material(0, mat)
+    return mesh
+
+func _make_rock_mesh() -> ArrayMesh:
+    var sphere := SphereMesh.new()
+    sphere.radius = 0.42
+    sphere.height = 0.72
+    sphere.radial_segments = 7
+    sphere.rings = 4
+    var mesh := ArrayMesh.new()
+    var arrays := sphere.get_mesh_arrays()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(0.38, 0.37, 0.33)
+    mat.roughness = 0.96
+    mesh.surface_set_material(0, mat)
+    return mesh
 
 func _make_camera() -> void:
     camera = Camera3D.new()
