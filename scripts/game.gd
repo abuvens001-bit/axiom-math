@@ -4,7 +4,6 @@ const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
 const TERRAIN_SHADER = preload("res://shaders/terrain_pbr.gdshader")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
-const CLOUD_SHADER = preload("res://shaders/cloud_layer.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
 const BUILDING_CATALOG := [
@@ -160,7 +159,6 @@ func _ready() -> void:
     _make_camera()
     _make_lighting()
     _make_water()
-    _make_clouds()
     _make_motion_blur()
     _make_ui()
     _spawn_starting_units()
@@ -314,24 +312,6 @@ func _make_water() -> void:
     material.shader = WATER_SHADER
     water.material_override = material
     add_child(water)
-
-func _make_clouds() -> void:
-    # Layered animated cloud sheets give a volumetric impression at a fraction of raymarching cost.
-    for i in range(3):
-        var cloud_mesh := PlaneMesh.new()
-        cloud_mesh.size = Vector2(105.0 + float(i) * 18.0, 82.0 + float(i) * 14.0)
-        var cloud := MeshInstance3D.new()
-        cloud.name = "CloudLayer_%d" % i
-        cloud.mesh = cloud_mesh
-        cloud.position = Vector3(float(i - 1) * 17.0, 19.0 + float(i) * 2.1, -8.0 - float(i) * 13.0)
-        cloud.rotation_degrees.y = float(i) * 17.0
-        var material := ShaderMaterial.new()
-        material.shader = CLOUD_SHADER
-        material.set_shader_parameter("cloud_tint", Color(0.90, 0.94, 1.0, 0.42 - float(i) * 0.07))
-        material.set_shader_parameter("cloud_scale", 0.075 - float(i) * 0.008)
-        cloud.material_override = material
-        cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(cloud)
 
 func _make_motion_blur() -> void:
     var layer := CanvasLayer.new()
