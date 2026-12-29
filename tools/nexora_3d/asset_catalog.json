@@ -77,7 +77,7 @@
         "collision_capsule",
         "lods"
       ],
-      "status": "not_started"
+      "status": "prototype_pipeline"
     },
     {
       "id": "bosses",
@@ -208,7 +208,7 @@
         "collision",
         "lods"
       ],
-      "status": "not_started"
+      "status": "planned"
     },
     {
       "id": "effects",
@@ -248,7 +248,7 @@
         "root_motion_policy",
         "loop_validation"
       ],
-      "status": "not_started"
+      "status": "prototype_pipeline"
     }
   ],
   "production_rule": "Generate families through reusable systems and parameterized variants. Never mark an asset complete from file export alone. Require visual preview and engine import validation."
