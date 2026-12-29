@@ -100,10 +100,11 @@ func observe_gameplay(state: String, action: String, reward: float, next_state: 
     if persist:
         save_memory()
 
-func choose_gameplay_action(state: String, candidates: Array[String], fallback: String) -> String:
+func choose_gameplay_action(state: String, candidates: Array, fallback: String) -> String:
     var best_action := fallback
     var best_score := -INF
-    for action in candidates:
+    for candidate in candidates:
+        var action := str(candidate)
         var score := float(gameplay_q.get(state + "|" + action, 0.0))
         if score > best_score:
             best_score = score
