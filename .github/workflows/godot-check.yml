@@ -2,7 +2,7 @@ name: Godot project validation
 
 on:
   push:
-    branches: [main, feature/nexora-glb-asset-pipeline]
+    branches: [main]
   pull_request:
 
 jobs:
