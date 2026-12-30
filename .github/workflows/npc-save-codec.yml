@@ -2,9 +2,10 @@ name: NPC save codec validation
 
 on:
   pull_request:
+  # Pull requests already validate feature-branch commits; avoid duplicate runs.
   push:
     branches:
-      - feature/nexora-npc-student-brain
+      - main
 
 jobs:
   npc-save-codec:
