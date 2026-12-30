@@ -595,7 +595,7 @@ func _populate_starting_village() -> void:
         var entry: Dictionary = suitable[index % suitable.size()]
         var rarity: Dictionary = RARITIES[index % RARITIES.size()]
         var building = BUILDING_SCRIPT.new()
-        building.building_name = str(entry["name"])
+        building.building_name = "Village Hall" if index == 4 else str(entry["name"])
         building.terrain_type = terrain
         building.rarity = str(rarity["name"])
         building.rarity_color = rarity["color"]
