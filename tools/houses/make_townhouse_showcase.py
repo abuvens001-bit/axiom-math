@@ -226,6 +226,43 @@ scene.render.resolution_x=1500; scene.render.resolution_y=1200; scene.render.res
 scene.render.image_settings.color_mode="RGBA"
 scene.render.image_settings.file_format="PNG"; scene.render.filepath=os.path.join(OUT,"townhouse_preview.png")
 bpy.ops.render.render(write_still=True)
+# Produce a dedicated cutaway inspection image so interior circulation can be reviewed.
+cutaway_prefixes = (
+    "individual overlapping terracotta roof tile", "concealed roof rafter",
+    "ridge beam", "ridge cap tile", "chimney",
+    "front triangular plaster gable", "rear triangular plaster gable",
+    "side lime plaster wall", "upper side wall", "rear ground wall", "rear upper wall",
+    "front wall left", "front wall right", "front lintel above entry",
+    "upper front wall", "front gable", "rear gable",
+    "oak upright", "front horizontal oak beam", "side timber post",
+    "front facade corner stone", "upper window", "window ", "window.",
+    "side window", "projecting carved stone window sill", "stone window lintel",
+    "heavy oak entrance door", "door cross brace", "iron door",
+    "entry canopy", "entry lantern", "lantern warm glass"
+)
+hidden_for_cutaway = []
+for ob in bpy.data.objects:
+    if ob.name.startswith(cutaway_prefixes):
+        ob.hide_render = True
+        hidden_for_cutaway.append(ob)
+old_cam_location = cam.location.copy()
+old_cam_rotation = cam.rotation_euler.copy()
+cam.location = (10,-13,16)
+target = Vector((0,0,3.5))
+cam.rotation_euler = (target-cam.location).to_track_quat("-Z","Y").to_euler()
+cam.data.lens = 55
+scene.render.resolution_x = 1400
+scene.render.resolution_y = 1100
+scene.render.filepath = os.path.join(OUT,"townhouse_interior_cutaway.png")
+bpy.ops.render.render(write_still=True)
+for ob in hidden_for_cutaway:
+    ob.hide_render = False
+cam.location = old_cam_location
+cam.rotation_euler = old_cam_rotation
+cam.data.lens = 48
+scene.render.resolution_x = 1500
+scene.render.resolution_y = 1200
+scene.render.filepath = os.path.join(OUT,"townhouse_preview.png")
 # export GLB
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"nexora_townhouse_showcase.glb"),export_format="GLB",use_selection=True)
