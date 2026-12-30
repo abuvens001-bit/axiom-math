@@ -82,6 +82,7 @@ func update_relationship(other_id: String, delta: float) -> void:
     relationships[other_id] = clampf(current + delta, -1.0, 1.0)
     trust = clampf(trust + delta * 0.15, 0.0, 1.0)
     remember("relationship_change", {"other": other_id, "delta": delta})
+    save_memory()
 
 func get_relationship(other_id: String) -> float:
     return float(relationships.get(other_id, 0.0))
