@@ -241,9 +241,12 @@ cutaway_prefixes = (
     "side lime plaster wall", "upper side wall", "rear ground wall", "rear upper wall",
     "front wall left", "front wall right", "front lintel above entry",
     "upper front wall", "front gable", "rear gable",
+    "ground partition", "upper partition",
     "oak upright", "front horizontal oak beam", "side timber post",
     "front facade corner stone", "upper window", "window ", "window.",
-    "side window", "projecting carved stone window sill", "stone window lintel",
+    "side window", "old glass pane", "wooden shutter", "shutter slat",
+    "window jamb", "window frame", "window mullion", "window crossbar",
+    "upper window recessed backing", "projecting carved stone window sill", "stone window lintel",
     "heavy oak entrance door", "door cross brace", "iron door",
     "entry canopy", "entry lantern", "lantern warm glass"
 )
