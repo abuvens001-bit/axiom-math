@@ -27,6 +27,7 @@ var _pitch := 0.62
 var _distance := 34.0
 var _focus := DEFAULT_FOCUS
 var _target_id := ""
+var _targets_clock := 0.0
 
 func _ready() -> void:
     if OS.get_environment("SPECTATOR") != "1":
@@ -66,6 +67,12 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     _poll_http()
     _poll_ws()
+    _targets_clock += delta
+    if _targets_clock >= 3.0:
+        _targets_clock = 0.0
+        for client in _clients:
+            if bool(client.get("auth", false)) and client.peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
+                _send_targets(client.peer)
     _timer += delta
     if _timer >= 1.0 / FPS and not _busy and _clients.any(_can_send):
         _timer = 0.0
