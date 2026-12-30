@@ -58,6 +58,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
         run: godot --headless --path . -s res://tests/test_world_asset_display.gd
+      - name: Validate gameplay humanoid preserves imported skeletal scale
+        run: godot --headless --path . -s res://tests/test_unit_visual_scale.gd
       - name: Validate building catalog and generation (headless-safe)
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate main game script parses without errors
