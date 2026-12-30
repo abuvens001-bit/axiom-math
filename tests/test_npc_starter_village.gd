@@ -101,12 +101,31 @@ func _run() -> void:
     _check(sleep_schedule_valid, "all residents return to their own homes for the night")
 
     game.set("village_time_minutes", 18.0 * 60.0)
-    var social_schedule_valid := true
+    var free_time_valid := true
     for npc in units:
         var schedule: Dictionary = game.call("get_npc_schedule", npc)
-        if str(schedule.get("activity")) != "social_time":
-            social_schedule_valid = false
-    _check(social_schedule_valid, "evening schedule switches residents to family/social time")
+        if str(schedule.get("activity")) != "free_roam" or bool(schedule.get("mandatory", true)):
+            free_time_valid = false
+        var goal: Dictionary = game.call("get_npc_autonomous_goal", npc)
+        if str(goal.get("poi_id", "")).is_empty() or goal.get("target", Vector3.ZERO) == Vector3.ZERO:
+            free_time_valid = false
+    _check(free_time_valid, "evening is autonomous free time with optional self-chosen destinations, not forced social routing")
+
+    game.set("village_time_minutes", 10.0 * 60.0)
+    var work_is_mandatory := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if not bool(schedule.get("mandatory", false)) or str(schedule.get("activity")) != "work":
+            work_is_mandatory = false
+    _check(work_is_mandatory, "work shifts remain mandatory only during their scheduled time window")
+
+    game.set("village_time_minutes", 5.5 * 60.0)
+    var morning_is_free := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if bool(schedule.get("mandatory", true)) or str(schedule.get("activity")) != "free_roam":
+            morning_is_free = false
+    _check(morning_is_free, "unscheduled morning hours remain free rather than forcing a waypoint")
 
     var mother: Node = null
     var father: Node = null
