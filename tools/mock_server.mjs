@@ -7,7 +7,7 @@ createServer().on('upgrade', (req, sock) => {
   let seq = 0;
   const t = setInterval(() => {
     const p = Buffer.alloc(12);
-    p.writeUInt32LE(++seq, 0); p.writeUInt32LE(20, 4); p.set([0xff, 0xd8, 0xff, 0xd9], 8);
+    p.writeUInt32LE(++seq, 0); p.writeUInt32LE(20, 4); p.set([0xff, 0xd8, seq & 0xff, 0xd9], 8);
     sock.write(Buffer.concat([Buffer.from([0x82, p.length]), p]));
   }, 1000 / 12);
   sock.on('data', () => {});
