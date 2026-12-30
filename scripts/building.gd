@@ -154,7 +154,8 @@ func _scaled_box(pos: Vector3, size: Vector3) -> Transform3D:
     return Transform3D(Basis.IDENTITY.scaled(size), pos)
 
 func _scaled_rotated_box(pos: Vector3, size: Vector3, rotation_z: float) -> Transform3D:
-    var basis := Basis(Vector3(0, 0, 1), rotation_z).scaled(size)
+    # Scale first, then rotate: Basis.scaled() would shear the tilted tile.
+    var basis := Basis(Vector3(0, 0, 1), rotation_z) * Basis.from_scale(size)
     return Transform3D(basis, pos)
 
 func _make_frame() -> void:
@@ -214,6 +215,7 @@ func _make_special_detail() -> void:
         for i in range(4):
             var sail := _add_box("Mill sail", Vector3(0.18, 1.35, 0.12), Vector3(0, 1.8, -house_depth * 0.5 - 0.78), _mat(_wood_color()))
             sail.rotation.z = float(i) * PI * 0.5
+            sail.name = "Mill sail %d" % i
     else:
         _add_box("Stone chimney", Vector3(0.42, 0.95, 0.46), Vector3(house_width * 0.28, 0.34 + wall_height + roof_height * 0.58, -house_depth * 0.20), stone)
 

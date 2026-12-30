@@ -148,7 +148,9 @@ func _run_tests() -> void:
     if roof_tiles != null and roof_tiles.multimesh != null and roof_tiles.multimesh.instance_count > 0:
         var tile_basis := roof_tiles.multimesh.get_instance_transform(0).basis
         tiles_follow_pitch = absf(tile_basis.x.y) > 0.01
-    _check(tiles_follow_pitch, "roof tile instances are tilted to follow the roof pitch")
+    # The headless dummy renderer keeps no MultiMesh buffer; the software pass checks this.
+    if not headless:
+        _check(tiles_follow_pitch, "roof tile instances are tilted to follow the roof pitch")
     detailed_house.queue_free()
     await process_frame
 
@@ -167,7 +169,7 @@ func _run_tests() -> void:
     await process_frame
     var mill_sails := 0
     for child in mill.get_children():
-        if child.name == "Mill sail":
+        if str(child.name).begins_with("Mill sail"):
             mill_sails += 1
     _check(mill.get_node_or_null("Mill axle") != null and mill_sails == 4, "mill generates axle and four sails")
     mill.queue_free()

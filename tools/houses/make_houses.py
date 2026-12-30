@@ -59,7 +59,7 @@ def texture(name, color):
     os.makedirs(TEX, exist_ok=True)
     albedo, normal = os.path.join(TEX, name + "_albedo.png"), os.path.join(TEX, name + "_normal.png")
     Image.fromarray(rgb).save(albedo)
-    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(normal)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).resize((SIZE // 2, SIZE // 2)).save(normal)
     return albedo, normal
 
 
@@ -476,7 +476,7 @@ def build(name):
     collision = [{"position": [c[0], c[2], -c[1]], "size": [s[0], s[2], s[1]]} for c, s in boxes]
     return {"bytes": os.path.getsize(path), "triangles": triangles, "materials": len(house.parts),
             "draw_calls_estimate": len(house.parts), "textures": 2 * len(house.parts),
-            "texture_size": SIZE, "collision": collision}
+            "texture_size": SIZE, "normal_map_size": SIZE // 2, "collision": collision}
 
 
 def render(name):
