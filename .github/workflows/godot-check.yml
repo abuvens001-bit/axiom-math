@@ -162,6 +162,13 @@ jobs:
           godot --headless --path . --export-debug Android build/nexora-debug.apk
           test -s build/nexora-debug.apk
           ls -l build/nexora-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-android-debug-apk
+          path: build/nexora-debug.apk
+          if-no-files-found: error
+          retention-days: 30
       - name: Build unsigned release APK and check its manifest
         run: |
           godot --headless --path . --export-release "Android Release" build/nexora-release-unsigned.apk
@@ -181,10 +188,3 @@ jobs:
           path: build/nexora-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexora-android-debug-apk
-          path: build/nexora-debug.apk
-          if-no-files-found: error
-          retention-days: 30

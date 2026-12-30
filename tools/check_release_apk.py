@@ -39,6 +39,6 @@ print(*[l for l in badging.splitlines() if l.startswith(("package:", "sdkVersion
 print("permissions:", permissions)
 print("exported:", exported)
 if any(t == "profileable" and true(a.get("shell")) for t, a in elements):
-    print("::warning::NOT MET: release APK is profileable by adb shell (Godot prebuilt template)")
-print("RELEASE MANIFEST:", "FAIL " + "; ".join(errors) if errors else "PASS (profileable reported separately)")
+    errors.append("profileable by adb shell (from the Godot prebuilt template)")
+print("RELEASE MANIFEST:", "FAIL " + "; ".join(errors) if errors else "PASS")
 sys.exit(1 if errors else 0)
