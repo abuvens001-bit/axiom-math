@@ -260,6 +260,17 @@ scene.render.resolution_x=1500; scene.render.resolution_y=1200; scene.render.res
 scene.render.image_settings.color_mode="RGBA"
 scene.render.image_settings.file_format="PNG"; scene.render.filepath=os.path.join(OUT,"townhouse_preview.png")
 bpy.ops.render.render(write_still=True)
+# Diagnostic render: hide only the concealed rafters to identify the source of
+# the diagonal light strip without changing the exported model.
+hidden_rafters = []
+for ob in bpy.data.objects:
+    if ob.name.startswith("concealed roof rafter"):
+        ob.hide_render = True
+        hidden_rafters.append(ob)
+scene.render.filepath=os.path.join(OUT,"townhouse_roof_without_rafters.png")
+bpy.ops.render.render(write_still=True)
+for ob in hidden_rafters:
+    ob.hide_render = False
 # Produce a dedicated cutaway inspection image so interior circulation can be reviewed.
 cutaway_prefixes = (
     "individual overlapping terracotta roof tile", "concealed roof rafter",
