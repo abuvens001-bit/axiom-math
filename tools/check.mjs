@@ -1,6 +1,8 @@
 // node --experimental-websocket tools/check.mjs ws://HOST:8081 [token] [секунды]
 // MIN_FPS меняет порог; SAVE_FRAME=путь сохраняет последний кадр.
 import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const hashes = new Set();
 const minFps = Number(process.env.MIN_FPS || 8);
 let last;
 const [url = 'ws://127.0.0.1:8081', token = '', secs = '10'] = process.argv.slice(2);
@@ -14,6 +16,7 @@ ws.onmessage = e => {
   if (b[8] !== 0xff || b[9] !== 0xd8) bad++;
   frames++;
   last = b.subarray(8);
+  hashes.add(createHash('sha1').update(last).digest('hex'));
   if (v.getUint32(4, true)) lat.push(v.getUint32(4, true));
   ws.send('ack:' + v.getUint32(0, true));
 };
@@ -23,8 +26,8 @@ function done() {
   const fps = frames / ((Date.now() - start) / 1000);
   lat.sort((a, b) => a - b);
   const p95 = lat[Math.floor(lat.length * 0.95)];
-  const ok = fps >= minFps && bad === 0 && p95 !== undefined && p95 < 500;
+  const ok = fps >= minFps && bad === 0 && hashes.size > 1 && p95 !== undefined && p95 < 500;
   if (process.env.SAVE_FRAME && last) writeFileSync(process.env.SAVE_FRAME, last);
-  console.log({ lastFrameBytes: last?.length, frames, fps: +fps.toFixed(1), badJpeg: bad, latencyP95ms: p95, result: ok ? 'PASS' : 'FAIL' });
+  console.log({ lastFrameBytes: last?.length, frames, fps: +fps.toFixed(1), badJpeg: bad, distinctFrames: hashes.size, latencyP95ms: p95, result: ok ? 'PASS' : 'FAIL' });
   process.exit(ok ? 0 : 1);
 }
