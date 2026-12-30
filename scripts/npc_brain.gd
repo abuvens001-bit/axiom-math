@@ -114,6 +114,23 @@ func choose_autonomous_candidate(candidates: Array) -> Dictionary:
             "duty": score += float(personality.get("discipline", 0.5)) * 0.8
             "calm": score += stress * 0.7
         score += float(candidate.get("personality_bonus", 0.0))
+        match life_goal:
+            "support_family":
+                if poi_id.begins_with("home_") or action == "socialize": score += 0.32
+            "become_skilled_crafter":
+                if action in ["help_garden", "practice_optional"]: score += 0.38
+            "help_neighbors":
+                if action in ["socialize", "talk_to_residents", "help_garden"]: score += 0.36
+            "explore_the_world":
+                if str(candidate.get("need", "")) == "curiosity": score += 0.38
+            "protect_the_village":
+                if action == "check_watch": score += 0.42
+            "train_the_guard", "master_combat_training":
+                if action in ["practice_optional", "observe_training"]: score += 0.42
+            "protect_companions":
+                if action in ["socialize", "check_watch"]: score += 0.30
+            "earn_honor", "earn_respect":
+                if str(candidate.get("need", "")) == "duty": score += 0.30
         if recent_decisions.size() > 0 and recent_decisions.back() == action:
             score -= 0.55
         score += float(hash(npc_id + "|" + action + "|" + str(experience_points % 17)) % 100) / 1000.0
