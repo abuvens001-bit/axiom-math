@@ -149,6 +149,8 @@ var chat_input: LineEdit
 var village_event := "daily_routine"
 var village_event_clock := 0.0
 var village_event_index := 0
+var village_time_minutes := 6.0 * 60.0
+var village_pois: Dictionary = {}
 var erosion_noise := FastNoiseLite.new()
 var motion_blur_material: ShaderMaterial
 var previous_camera_position := Vector3.ZERO
@@ -169,11 +171,14 @@ func _ready() -> void:
     _make_motion_blur()
     _make_ui()
     _populate_starting_village()
+    _create_village_pois()
     _spawn_starting_units()
     _update_hud()
 
 func _process(delta: float) -> void:
     _update_motion_blur(delta)
+    # One real second advances ten in-game minutes; a full day lasts 144 real seconds.
+    village_time_minutes = fposmod(village_time_minutes + delta * 10.0, 24.0 * 60.0)
     village_event_clock += delta
     if village_event_clock >= 12.0:
         village_event_clock = 0.0
@@ -581,6 +586,126 @@ func _populate_starting_village() -> void:
         buildings.append(building)
     if hint_label != null:
         hint_label.text = "Starter village ready • 12 buildings • 5 residents"
+
+
+func _create_village_pois() -> void:
+    # Named, persistent navigation destinations used by the residents' daily schedules.
+    var specs := {
+        "home_mother": {"position": Vector3(-12.0, 0.0, 6.0), "kind": "home"},
+        "home_father": {"position": Vector3(-8.0, 0.0, 6.0), "kind": "home"},
+        "home_child": {"position": Vector3(-4.0, 0.0, 6.0), "kind": "home"},
+        "home_commander": {"position": Vector3(12.0, 0.0, 6.0), "kind": "home"},
+        "home_knight": {"position": Vector3(8.0, 0.0, 6.0), "kind": "home"},
+        "work_garden": {"position": Vector3(-7.0, 0.0, 17.5), "kind": "work"},
+        "work_woodyard": {"position": Vector3(-12.0, 0.0, 17.5), "kind": "work"},
+        "work_schoolyard": {"position": Vector3(-1.0, 0.0, 17.5), "kind": "work"},
+        "work_watchtower": {"position": Vector3(12.0, 0.0, 23.5), "kind": "work"},
+        "work_training_yard": {"position": Vector3(8.0, 0.0, 23.5), "kind": "work"},
+        "meal_hall": {"position": Vector3(0.0, 0.0, 5.0), "kind": "meal"},
+        "village_square": {"position": Vector3(4.5, 0.0, 5.0), "kind": "social"},
+        "family_shelter": {"position": Vector3(-10.0, 0.0, 10.5), "kind": "shelter"}
+    }
+    for poi_id in specs:
+        var spec: Dictionary = specs[poi_id]
+        var marker := Marker3D.new()
+        marker.name = "POI_" + str(poi_id)
+        var point: Vector3 = spec["position"]
+        marker.position = Vector3(point.x, _height_at(point.x, point.z) + 0.12, point.z)
+        marker.set_meta("poi_id", str(poi_id))
+        marker.set_meta("poi_kind", str(spec["kind"]))
+        marker.add_to_group("village_poi")
+        var visual := MeshInstance3D.new()
+        var sphere := SphereMesh.new()
+        sphere.radius = 0.22
+        sphere.height = 0.44
+        visual.mesh = sphere
+        var material := StandardMaterial3D.new()
+        material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+        material.albedo_color = Color(0.25, 0.9, 0.45) if str(spec["kind"]) == "work" else (Color(0.95, 0.75, 0.2) if str(spec["kind"]) == "meal" else Color(0.3, 0.7, 1.0))
+        visual.material_override = material
+        marker.add_child(visual)
+        add_child(marker)
+        village_pois[str(poi_id)] = marker
+
+func get_village_poi_position(poi_id: String) -> Vector3:
+    var marker: Node3D = village_pois.get(poi_id)
+    return marker.global_position if marker != null and is_instance_valid(marker) else Vector3.ZERO
+
+func get_village_schedule_time() -> Dictionary:
+    var total_minutes := int(floor(village_time_minutes)) % (24 * 60)
+    return {"hour": total_minutes / 60, "minute": total_minutes % 60, "total_minutes": total_minutes}
+
+func get_npc_schedule(npc: Node) -> Dictionary:
+    var clock := get_village_schedule_time()
+    var hour := int(clock["hour"])
+    var role := str(npc.get("npc_role"))
+    var npc_id := str(npc.get("npc_id"))
+    var home_by_id := {
+        "family_parent_a": "home_mother",
+        "family_parent_b": "home_father",
+        "family_child": "home_child",
+        "commander_01": "home_commander",
+        "knight_01": "home_knight"
+    }
+    var home := str(home_by_id.get(npc_id, "village_square"))
+    var work := "work_schoolyard"
+    var work_action := "study_and_play"
+    if npc_id == "family_parent_a":
+        work = "work_garden"
+        work_action = "tend_crops"
+    elif npc_id == "family_parent_b":
+        work = "work_woodyard"
+        work_action = "gather_and_cut_wood"
+    elif npc_id == "commander_01":
+        work = "work_watchtower"
+        work_action = "patrol_and_command"
+    elif npc_id == "knight_01":
+        work = "work_training_yard"
+        work_action = "train_and_guard"
+    elif role == "village_family":
+        work = "work_schoolyard"
+        work_action = "study_and_play"
+
+    var activity := "sleep"
+    var poi_id := home
+    var action := "sleep"
+    if hour >= 5 and hour < 6:
+        activity = "morning_routine"
+        action = "wash_and_prepare"
+    elif hour >= 6 and hour < 7:
+        activity = "breakfast"
+        poi_id = "meal_hall"
+        action = "eat_breakfast"
+    elif (hour >= 7 and hour < 12) or (hour >= 13 and hour < 17):
+        activity = "work"
+        poi_id = work
+        action = work_action
+    elif hour >= 12 and hour < 13:
+        activity = "lunch"
+        poi_id = "meal_hall"
+        action = "eat_lunch"
+    elif hour >= 17 and hour < 19:
+        activity = "social_time"
+        poi_id = "village_square" if role != "village_family" else home
+        action = "talk_and_rest"
+    elif hour >= 19 and hour < 20:
+        activity = "dinner"
+        poi_id = "meal_hall"
+        action = "eat_dinner"
+    elif hour >= 20 and hour < 21:
+        activity = "family_time"
+        poi_id = home
+        action = "spend_time_at_home"
+    return {
+        "npc_id": npc_id,
+        "role": role,
+        "hour": hour,
+        "minute": int(clock["minute"]),
+        "activity": activity,
+        "action": action,
+        "poi_id": poi_id,
+        "target": get_village_poi_position(poi_id)
+    }
 
 func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
