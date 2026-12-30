@@ -56,9 +56,9 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
-      - name: Validate imported GLB models in the actual gameplay scene
+      - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
         run: godot --headless --path . -s res://tests/test_world_asset_display.gd
-      - name: Validate building catalog and generation
+      - name: Validate building catalog and generation (headless-safe)
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
@@ -81,6 +81,10 @@ jobs:
         run: |
           apt-get update
           apt-get install -y xvfb libgl1-mesa-dri zip
+      - name: Validate imported GLB models with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_asset_display.gd
+      - name: Validate building mesh surfaces with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_buildings.gd
       - name: Capture current NEXORA world screenshot
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
       - name: Upload current NEXORA world screenshot
