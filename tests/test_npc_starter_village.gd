@@ -135,6 +135,43 @@ func _run() -> void:
             "family_parent_a": mother = npc
             "family_parent_b": father = npc
             "family_child": child = npc
+
+    var needs_valid := mother != null and mother.get("brain") != null
+    if needs_valid:
+        var mother_brain: Variant = mother.get("brain")
+        needs_valid = mother_brain.hunger >= 0.0 and mother_brain.hunger <= 1.0 and mother_brain.energy >= 0.0 and mother_brain.energy <= 1.0
+        var previous_hunger := mother_brain.hunger
+        mother_brain.advance_needs(120.0, true)
+        needs_valid = needs_valid and mother_brain.hunger > previous_hunger
+        mother_brain.satisfy_need("hunger", 0.25)
+        needs_valid = needs_valid and mother_brain.hunger < previous_hunger + 0.05
+    _check(needs_valid, "NPC needs evolve over time and can be satisfied by activities")
+
+    var personality_valid := true
+    for npc in units:
+        var npc_brain: Variant = npc.get("brain")
+        if npc_brain == null or not npc_brain.personality.has("sociability") or not npc_brain.personality.has("curiosity"):
+            personality_valid = false
+    _check(personality_valid, "every NPC has an individual personality profile")
+
+    if mother != null:
+        var mother_brain: Variant = mother.get("brain")
+        mother_brain.hunger = 0.95
+        mother_brain.energy = 1.0
+        mother_brain.social_need = 0.0
+        var need_choice: Dictionary = mother_brain.choose_autonomous_candidate([
+            {"poi_id":"meal_hall","action":"eat","need":"hunger"},
+            {"poi_id":"home_mother","action":"sleep","need":"energy"}
+        ])
+        _check(str(need_choice.get("action")) == "eat", "urgent hunger influences autonomous destination selection")
+
+    if mother != null and father != null:
+        game.call("resolve_npc_social_encounter", mother)
+        var mother_brain: Variant = mother.get("brain")
+        var father_brain: Variant = father.get("brain")
+        _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
+    else:
+        _check(false, "nearby NPC encounter test has both family members")
     var food_before := int(game.get("food"))
     var wood_before := int(game.get("wood"))
     var child_xp_before := int(child.get("brain").experience_points) if child != null else -1
