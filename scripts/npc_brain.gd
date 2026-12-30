@@ -50,7 +50,7 @@ var recent_decisions: Array[String] = []
 var life_goal := "help_the_village"
 
 func initialize_personality() -> void:
-    var seed_value := abs(hash(npc_id))
+    var seed_value: int = absi(hash(npc_id))
     var local_rng := RandomNumberGenerator.new()
     local_rng.seed = seed_value
     personality = {
