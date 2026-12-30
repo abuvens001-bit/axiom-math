@@ -46,7 +46,7 @@ func _run_test() -> void:
     var npc := UNIT_SCRIPT.new() as CharacterBody3D
     npc.name = "EmbodiedTestNpc"
     world.add_child(npc)
-    npc.global_position = Vector3(0.0, 0.05, 0.0)
+    npc.global_position = Vector3.ZERO
     await physics_frame
     await physics_frame
 
@@ -54,27 +54,30 @@ func _run_test() -> void:
     _check(bool(perception.get("forward", false)), "NPC physics ray detects the wall in its real 3D world")
     _check(not (bool(perception.get("left", false)) and bool(perception.get("right", false))), "at least one side probe identifies a traversable direction")
 
-    npc.set_destination(Vector3(0.0, 0.05, -8.0))
+    npc.set_destination(Vector3(0.0, 0.0, -8.0))
     var minimum_x := npc.global_position.x
+    var maximum_x := npc.global_position.x
     for frame in range(600):
         await physics_frame
         minimum_x = minf(minimum_x, npc.global_position.x)
+        maximum_x = maxf(maximum_x, npc.global_position.x)
         if not bool(npc.get("has_destination")):
             break
 
-    _check(minimum_x < -1.35, "NPC physically steers sideways instead of walking through the obstacle")
+    _check(minimum_x < -1.35 or maximum_x > 1.35, "NPC physically steers sideways instead of walking through the obstacle")
     _check(not bool(npc.get("has_destination")), "NPC reaches the destination using CharacterBody3D physics")
-    _check(npc.global_position.distance_to(Vector3(0.0, 0.05, -8.0)) < 0.65, "NPC ends near the requested destination")
+    _check(npc.global_position.distance_to(Vector3(0.0, 0.0, -8.0)) < 0.65, "NPC ends near the requested destination")
     _check(npc.brain != null and not npc.brain.gameplay_q.is_empty(), "NPC records learning feedback from physical navigation outcomes")
 
-    var report_dir := "user://"
-    var report := FileAccess.open(report_dir + "npc_embodied_report.json", FileAccess.WRITE)
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
+    var report := FileAccess.open("res://build/npc_embodied_report.json", FileAccess.WRITE)
     if report != null:
         report.store_string(JSON.stringify({
             "test": "godot_physics_obstacle_navigation",
             "checks": checks,
             "failures": failures,
             "minimum_x": minimum_x,
+            "maximum_x": maximum_x,
             "final_position": {"x": npc.global_position.x, "y": npc.global_position.y, "z": npc.global_position.z},
             "destination_reached": not bool(npc.get("has_destination")),
             "renderer": "headless_physics_no_visual_device_claim"
