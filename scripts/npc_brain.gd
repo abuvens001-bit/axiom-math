@@ -5,6 +5,7 @@ const MAX_SKILL_LEVEL := 2.0
 const LEARNING_RATE := 0.18
 const DISCOUNT := 0.85
 const MEMORY_DIR := "user://npc_memory"
+const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
 
 const PROFILES := {
     "common_knight": {
@@ -271,44 +272,116 @@ func _memory_file_path() -> String:
     var safe_id := npc_id.to_utf8_buffer().hex_encode()
     return MEMORY_DIR + "/" + safe_id + ".json"
 
-func save_memory() -> void:
-    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MEMORY_DIR))
-    var file := FileAccess.open(_memory_file_path(), FileAccess.WRITE)
-    if file == null:
-        push_warning("NPC memory could not be saved for " + npc_id)
-        return
-    file.store_string(JSON.stringify({
-        "npc_id": npc_id, "role": role, "experience_points": experience_points,
-        "skill_level": skill_level, "trust": trust, "mood": mood,
-        "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history,
-        "needs": {"hunger": hunger, "energy": energy, "social_need": social_need, "curiosity": curiosity, "stress": stress},
-        "personality": personality, "relationships": relationships, "life_goal": life_goal,
+func _get_persistent_state() -> Dictionary:
+    return {
+        "experience_points": experience_points,
+        "skill_level": skill_level,
+        "morale": morale,
+        "trust": trust,
+        "mood": mood,
+        "memories": memories,
+        "gameplay_q": gameplay_q,
+        "learned_policy": learned_policy,
+        "chat_history": chat_history,
+        "needs": {
+            "hunger": hunger,
+            "energy": energy,
+            "social_need": social_need,
+            "curiosity": curiosity,
+            "stress": stress
+        },
+        "personality": personality,
+        "relationships": relationships,
+        "recent_decisions": recent_decisions,
+        "life_goal": life_goal,
+        "last_state": last_state,
         "social_cooldown_remaining": social_cooldown_remaining
-    }, "\t"))
+    }
+
+func save_memory() -> void:
+    if not SAVE_CODEC.save(npc_id, role, _get_persistent_state()):
+        push_warning("NPC memory could not be saved for " + npc_id)
+
+func _apply_persistent_state(saved: Dictionary) -> void:
+    experience_points = maxi(0, int(saved.get("experience_points", experience_points)))
+    skill_level = clampf(float(saved.get("skill_level", skill_level)), 1.0, MAX_SKILL_LEVEL)
+    morale = clampf(float(saved.get("morale", morale)), 0.0, 1.0)
+    trust = clampf(float(saved.get("trust", trust)), 0.0, 1.0)
+    mood = str(saved.get("mood", mood))
+
+    memories.clear()
+    var saved_memories = saved.get("memories", [])
+    if saved_memories is Array:
+        for entry in saved_memories:
+            if entry is Dictionary:
+                memories.append(entry.duplicate(true))
+    var memory_limit: int = int(PROFILES[role]["memory_capacity"])
+    while memories.size() > memory_limit:
+        memories.pop_front()
+
+    var saved_gameplay_q = saved.get("gameplay_q", {})
+    if saved_gameplay_q is Dictionary:
+        gameplay_q = saved_gameplay_q.duplicate(true)
+    var saved_policy = saved.get("learned_policy", {})
+    if saved_policy is Dictionary:
+        learned_policy = saved_policy.duplicate(true)
+
+    chat_history.clear()
+    var saved_chat = saved.get("chat_history", [])
+    if saved_chat is Array:
+        for entry in saved_chat:
+            if entry is Dictionary:
+                chat_history.append(entry.duplicate(true))
+    while chat_history.size() > 12:
+        chat_history.pop_front()
+
+    var saved_needs = saved.get("needs", {})
+    if saved_needs is Dictionary:
+        hunger = clampf(float(saved_needs.get("hunger", hunger)), 0.0, 1.0)
+        energy = clampf(float(saved_needs.get("energy", energy)), 0.0, 1.0)
+        social_need = clampf(float(saved_needs.get("social_need", social_need)), 0.0, 1.0)
+        curiosity = clampf(float(saved_needs.get("curiosity", curiosity)), 0.0, 1.0)
+        stress = clampf(float(saved_needs.get("stress", stress)), 0.0, 1.0)
+
+    var saved_personality = saved.get("personality", {})
+    if saved_personality is Dictionary:
+        for key in ["sociability", "curiosity", "discipline", "bravery"]:
+            if saved_personality.has(key):
+                personality[key] = clampf(float(saved_personality[key]), 0.0, 1.0)
+
+    var saved_relationships = saved.get("relationships", {})
+    if saved_relationships is Dictionary:
+        relationships = saved_relationships.duplicate(true)
+    var saved_decisions = saved.get("recent_decisions", [])
+    if saved_decisions is Array:
+        recent_decisions.clear()
+        for decision in saved_decisions:
+            recent_decisions.append(str(decision))
+        while recent_decisions.size() > 5:
+            recent_decisions.pop_front()
+
+    life_goal = str(saved.get("life_goal", life_goal))
+    last_state = str(saved.get("last_state", last_state))
+    social_cooldown_remaining = maxf(0.0, float(saved.get("social_cooldown_remaining", 0.0)))
 
 func load_memory() -> void:
-    var path := _memory_file_path()
-    if not FileAccess.file_exists(path):
+    var saved := SAVE_CODEC.load(npc_id, role)
+    if not saved.is_empty():
+        _apply_persistent_state(saved)
         return
-    var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-    if not parsed is Dictionary or str(parsed.get("role", "")) != role:
+
+    # One-time compatibility path for memory files written by the previous format.
+    var legacy_path := _memory_file_path()
+    if not FileAccess.file_exists(legacy_path):
         return
-    experience_points = int(parsed.get("experience_points", 0))
-    skill_level = float(parsed.get("skill_level", 1.0))
-    trust = float(parsed.get("trust", 0.5))
-    mood = str(parsed.get("mood", "calm"))
-    memories.assign(parsed.get("memories", []))
-    gameplay_q = parsed.get("gameplay_q", {})
-    chat_history.assign(parsed.get("chat_history", []))
-    var saved_needs: Dictionary = parsed.get("needs", {})
-    hunger = float(saved_needs.get("hunger", hunger))
-    energy = float(saved_needs.get("energy", energy))
-    social_need = float(saved_needs.get("social_need", social_need))
-    curiosity = float(saved_needs.get("curiosity", curiosity))
-    stress = float(saved_needs.get("stress", stress))
-    relationships = parsed.get("relationships", {})
-    life_goal = str(parsed.get("life_goal", life_goal))
-    social_cooldown_remaining = maxf(0.0, float(parsed.get("social_cooldown_remaining", 0.0)))
-    var saved_personality: Dictionary = parsed.get("personality", {})
-    if not saved_personality.is_empty():
-        personality = saved_personality
+    var legacy = JSON.parse_string(FileAccess.get_file_as_string(legacy_path))
+    if not legacy is Dictionary:
+        push_warning("Legacy NPC memory rejected: invalid JSON for " + npc_id)
+        return
+    if str(legacy.get("npc_id", "")) != npc_id or str(legacy.get("role", "")) != role:
+        push_warning("Legacy NPC memory rejected: identity or role mismatch for " + npc_id)
+        return
+
+    _apply_persistent_state(legacy)
+    # Keep the old file as a recoverable backup; the new save is written separately.
+    save_memory()
