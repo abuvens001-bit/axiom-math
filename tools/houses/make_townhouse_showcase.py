@@ -267,6 +267,22 @@ scene.render.filepath = os.path.join(OUT,"townhouse_interior_cutaway.png")
 bpy.ops.render.render(write_still=True)
 for ob in hidden_for_cutaway:
     ob.hide_render = False
+# Side elevation isolates the stair flight and verifies that the final tread meets the landing.
+hidden_for_stair_view = []
+for ob in bpy.data.objects:
+    if ob.name.startswith(("upper floor deck ", "upper floorboard seam")):
+        ob.hide_render = True
+        hidden_for_stair_view.append(ob)
+cam.location = (0,-12,6)
+target = Vector((-1.45,-1.35,2.55))
+cam.rotation_euler = (target-cam.location).to_track_quat("-Z","Y").to_euler()
+cam.data.lens = 58
+scene.render.resolution_x = 1400
+scene.render.resolution_y = 900
+scene.render.filepath = os.path.join(OUT,"townhouse_stairwell_side.png")
+bpy.ops.render.render(write_still=True)
+for ob in hidden_for_stair_view:
+    ob.hide_render = False
 cam.location = old_cam_location
 cam.rotation_euler = old_cam_rotation
 cam.data.lens = 48
