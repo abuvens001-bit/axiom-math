@@ -55,7 +55,14 @@ for y in [i*.42-3.65 for i in range(18)]:
 # walls segmented to preserve windows/door opening; front y=-4
 for x in [-3.28,3.28]:
  cube("side lime plaster wall",(x,0,2.45),(.22,7.7,3.0),plaster)
- cube("upper side wall",(x,0,5.45),(.22,7.7,2.8),plaster)
+ if x < 0:
+  cube("upper side wall",(x,0,5.45),(.22,7.7,2.8),plaster)
+ else:
+  # Right upper side wall is segmented around two genuine window openings.
+  cube("right upper side wall lower band",(x,0,4.4375),(.22,7.7,.775),plaster)
+  cube("right upper side wall upper band",(x,0,6.4125),(.22,7.7,.875),plaster)
+  for cy,length in [(-3.0625,1.575),(-.15,2.35),(2.9125,1.875)]:
+   cube("right upper side wall window pier",(x,cy,5.4),(.22,length,1.15),plaster)
 cube("rear ground wall",(0,3.82,2.45),(6.55,.22,3.0),plaster)
 cube("rear upper wall",(0,3.82,5.45),(6.55,.22,2.8),plaster)
 # Front lower storey: preserve a centered doorway opening.
