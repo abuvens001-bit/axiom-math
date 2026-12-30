@@ -53,13 +53,20 @@ func _run() -> void:
         central_hall_valid = (
             str(hall.get("building_name")) == "Village Hall"
             and str(hall.get("model_id")).is_empty()
-            and Vector2(hall.global_position.x, hall.global_position.z).distance_to(Vector2.ZERO + Vector2(0.0, 12.0)) < 0.1
+            and Vector2(hall.global_position.x, hall.global_position.z).distance_to(Vector2(0.0, 0.0)) < 0.1
         )
     _check(central_hall_valid, "central plot is a real procedural Village Hall at the heart of the settlement, not a cottage GLB")
 
     var square_poi: Node3D = (game.get("village_pois") as Dictionary).get("village_square")
-    var square_valid := square_poi != null and Vector2(square_poi.global_position.x, square_poi.global_position.z).distance_to(Vector2(0.0, 5.0)) < 0.1
+    var square_valid := square_poi != null and Vector2(square_poi.global_position.x, square_poi.global_position.z).distance_to(Vector2(0.0, 8.0)) < 0.1
     _check(square_valid, "open village square is placed directly in front of the central hall")
+
+    var road_root := game.get_node_or_null("VillageRoadNetwork")
+    var plaza_mesh: MeshInstance3D = game.get_node_or_null("VillageRoadNetwork/CentralMarketSquare")
+    var roads_valid := road_root != null and plaza_mesh != null and plaza_mesh.mesh != null and plaza_mesh.mesh.get_surface_count() > 0
+    if roads_valid:
+        roads_valid = road_root.get_node_or_null("MainStreet") != null and road_root.get_node_or_null("WestLane") != null and road_root.get_node_or_null("EastMarketLane") != null
+    _check(roads_valid, "central paved square and connected main, west and market lanes are real rendered meshes")
 
     var spacing_ok := true
     for i in range(positions.size()):
