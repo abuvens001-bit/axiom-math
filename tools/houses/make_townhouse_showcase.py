@@ -107,13 +107,14 @@ def gable_infill(name, y, outward):
     return obj
 gable_infill("front triangular plaster gable",-3.82,-1)
 gable_infill("rear triangular plaster gable",3.82,1)
-# Decorative exposed half-timbering in the front gable.
-beam("front gable tie beam",(-3.25,-3.99,6.78),(3.25,-3.99,6.78),.16,.16,timber)
-beam("front gable left brace",(-3.0,-3.99,6.82),(0,-3.99,8.38),.13,.14,timber)
-beam("front gable right brace",(3.0,-3.99,6.82),(0,-3.99,8.38),.13,.14,timber)
-beam("rear gable tie beam",(-3.25,3.99,6.78),(3.25,3.99,6.78),.16,.16,timber)
-beam("rear gable left brace",(-3.0,3.99,6.82),(0,3.99,8.38),.13,.14,timber)
-beam("rear gable right brace",(3.0,3.99,6.82),(0,3.99,8.38),.13,.14,timber)
+# Decorative exposed half-timbering sits on the recessed gable face, below the roof plane.
+# The previous brace endpoints rose above the roof slope and showed through tile gaps.
+beam("front gable tie beam",(-3.25,-3.99,6.55),(3.25,-3.99,6.55),.16,.16,timber)
+beam("front gable left brace",(-3.0,-3.99,6.48),(0,-3.99,8.10),.13,.14,timber)
+beam("front gable right brace",(3.0,-3.99,6.48),(0,-3.99,8.10),.13,.14,timber)
+beam("rear gable tie beam",(-3.25,3.99,6.55),(3.25,3.99,6.55),.16,.16,timber)
+beam("rear gable left brace",(-3.0,3.99,6.48),(0,3.99,8.10),.13,.14,timber)
+beam("rear gable right brace",(3.0,3.99,6.48),(0,3.99,8.10),.13,.14,timber)
 # Stone quoins and projecting sills make the street facade less flat.
 for side_x in [-3.30,3.30]:
     for z in [1.25,1.62,1.99,2.36,2.73,3.10,3.47,4.30,4.67,5.04,5.41,5.78,6.15,6.52]:
