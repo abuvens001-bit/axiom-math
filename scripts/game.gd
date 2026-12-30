@@ -643,8 +643,9 @@ func _make_village_roads() -> void:
             var b := Vector3(x1, _height_at(x1, z0) + 0.045, z0)
             var c := Vector3(x1, _height_at(x1, z1) + 0.045, z1)
             var d := Vector3(x0, _height_at(x0, z1) + 0.045, z1)
-            plaza_st.add_vertex(a); plaza_st.add_vertex(b); plaza_st.add_vertex(c)
-            plaza_st.add_vertex(a); plaza_st.add_vertex(c); plaza_st.add_vertex(d)
+            # Reverse the terrain quad winding so the plaza faces upward.
+            plaza_st.add_vertex(a); plaza_st.add_vertex(c); plaza_st.add_vertex(b)
+            plaza_st.add_vertex(a); plaza_st.add_vertex(d); plaza_st.add_vertex(c)
     plaza_st.generate_normals()
     var plaza := MeshInstance3D.new()
     plaza.name = "CentralMarketSquare"
