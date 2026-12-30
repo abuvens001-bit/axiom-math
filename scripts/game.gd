@@ -394,7 +394,7 @@ func _make_rock_mesh() -> ArrayMesh:
 func _make_camera() -> void:
     camera = Camera3D.new()
     camera.position = Vector3(0, 29, 25)
-    camera.rotation_degrees = Vector3(48, 0, 0)
+    camera.rotation_degrees = Vector3(-48, 0, 0)
     camera.current = true
     camera.fov = 55
     add_child(camera)
