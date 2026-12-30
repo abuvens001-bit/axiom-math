@@ -184,7 +184,12 @@ beam("ridge beam",(0,-4.45,8.55),(0,4.2,8.55),.24,.24,timber)
 for side in [-1,1]:
  verts=[(0,-4.45,8.34),(0,4.2,8.34),(side*3.85,4.2,6.14),(side*3.85,-4.45,6.14)]
  mesh=bpy.data.meshes.new("roof underlay mesh")
- mesh.from_pydata(verts,[],[(0,1,2,3)])
+ # Reverse the face winding so the roof surface normal points outwards/upwards.
+ # The old winding pointed down, making the underlay invisible from above and
+ # allowing the concealed rafters to show through the tile courses.
+ mesh.from_pydata(verts,[],[(0,3,2,1)])
+ mesh.update()
+ assert len(mesh.polygons)==1 and mesh.polygons[0].normal.z > 0.0, "roof underlay normal must face upward"
  mesh.materials.append(roof_underlay)
  underlay=bpy.data.objects.new("roof underlay plane",mesh)
  bpy.context.collection.objects.link(underlay)
