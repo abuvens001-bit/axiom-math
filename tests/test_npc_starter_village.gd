@@ -28,6 +28,13 @@ func _run() -> void:
     _check(units.size() == 5, "all five starter NPCs still spawn alongside the village")
     _check(int(game.get("wood")) == 180, "starter village does not consume player construction resources")
     _check(int(game.get("gold")) == 250 and int(game.get("food")) == 120 and int(game.get("stone")) == 100, "all other starting resources remain unchanged")
+    # Snapshot the initial economy before NPC work intentionally produces resources.
+    var starter_resources_preserved := (
+        int(game.get("gold")) == 250
+        and int(game.get("wood")) == 180
+        and int(game.get("food")) == 120
+        and int(game.get("stone")) == 100
+    )
 
     var valid_buildings := true
     var positions: Array[Vector3] = []
@@ -222,7 +229,7 @@ func _run() -> void:
             "failures": failures,
             "building_count": buildings.size(),
             "npc_count": units.size(),
-            "resources_preserved": int(game.get("wood")) == 180,
+            "resources_preserved": starter_resources_preserved,
             "renderer": "headless_gameplay_scene_not_visual_device_test"
         }, "\t"))
         report.close()
