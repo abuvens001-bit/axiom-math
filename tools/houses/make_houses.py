@@ -632,6 +632,10 @@ def townhouse(h):
     h.table(-1.15, -0.45, 0.8, 0.55, z=2.8)
     h.stool(-1.15, -1.0, z=2.8)
     h.shelf(-0.95, 0.45, 0.8, z=2.8)
+    h.railing(-1.1, 1.78, 0.66, 2.8)  # guard along the open stairwell
+    h.block((0.34, 0.66, 3.2), (2.88, 0.08, 0.85))
+    h.rug(1.15, -1.3, 0.8, 0.6, z=2.8)
+    h.rug(-0.6, -0.9, 1.0, 0.8, z=2.8)
     h.light(-0.6, -0.5, 4.45, 3.0)
     h.light(1.15, -0.6, 4.45, 2.6)
     h.box("wood_light", (0, -2.25, 2.74), (1.7, 0.62, 0.1), bevel=0.02)
@@ -747,6 +751,8 @@ def merchant(h):
     h.stool(-1.0, 0.25, z=2.95)
     h.chest(-2.15, -0.2, z=2.95)
     h.rug(-0.1, -0.9, 1.2, 0.9, z=2.95)
+    h.railing(-1.15, 2.42, 0.71, 2.95)  # guard along the open stairwell
+    h.block((0.635, 0.71, 3.35), (3.57, 0.08, 0.85))
     h.light(-0.7, -0.5, 4.5, 3.4)
     h.light(1.75, -0.4, 4.5, 2.6)
     h.group = "Roof"
