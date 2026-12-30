@@ -86,10 +86,22 @@ func _attach_humanoid_body() -> void:
         character_body = null
         push_warning("Rigged humanoid has no measurable mesh bounds; keeping capsule fallback.")
         return
-    var target_height := 1.85
-    var factor := target_height / bounds.size.y
-    character_body.scale = Vector3.ONE * factor
-    character_body.position = Vector3(0.0, -bounds.position.y * factor, 0.0)
+
+    # Skinned GLBs must keep their authored armature scale. Mesh AABBs describe
+    # undeformed vertex data and can be much smaller than the final skeletal pose.
+    var has_skinned_mesh := false
+    for node in character_body.find_children("*", "MeshInstance3D", true, false):
+        if (node as MeshInstance3D).skin != null:
+            has_skinned_mesh = true
+            break
+    if has_skinned_mesh:
+        character_body.scale = Vector3.ONE
+        character_body.position = Vector3.ZERO
+    else:
+        var target_height := 1.85
+        var factor := target_height / bounds.size.y
+        character_body.scale = Vector3.ONE * factor
+        character_body.position = Vector3(0.0, -bounds.position.y * factor, 0.0)
     add_child(character_body)
     body_mesh.visible = false
     var players := character_body.find_children("*", "AnimationPlayer", true, false)
