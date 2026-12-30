@@ -573,18 +573,18 @@ func _populate_starting_village() -> void:
     # Keep specialist indices 2, 5, 6 and 7 aligned with HERO_HOUSES/model_id.
     # Index 4 intentionally stays procedural so it uses the larger hall profile.
     var layout := [
-        Vector3(-10.0, 0.0, 4.0),   # west family cottage
-        Vector3(-15.0, 0.0, 10.0),  # west residential plot
-        Vector3(-15.0, 0.0, 18.0),  # smithy, downwind on village edge
-        Vector3(15.0, 0.0, 5.0),    # east residential plot
-        Vector3(0.0, 0.0, 12.0),    # central Village Hall
-        Vector3(7.0, 0.0, 12.0),    # market townhouse beside the square
-        Vector3(10.0, 0.0, -2.0),   # merchant house by the eastern approach
-        Vector3(0.0, 0.0, 21.0),    # lodge on the southern road
-        Vector3(-9.0, 0.0, 22.0),   # west outer home
-        Vector3(15.0, 0.0, 20.0),   # east outer home
-        Vector3(-16.0, 0.0, 27.0),  # west farm/work plot
-        Vector3(16.0, 0.0, 27.0)    # east farm/work plot
+        Vector3(-10.0, 0.0, -8.0),  # west family cottage
+        Vector3(-15.0, 0.0, 0.0),   # west residential plot
+        Vector3(-18.0, 0.0, 12.0),  # smithy on the outer western edge
+        Vector3(15.0, 0.0, -8.0),   # east residential plot
+        Vector3(0.0, 0.0, 0.0),     # central Village Hall
+        Vector3(8.0, 0.0, 0.0),     # market townhouse beside the square
+        Vector3(13.0, 0.0, 10.0),   # merchant beside the eastern market lane
+        Vector3(0.0, 0.0, 30.0),    # lodge at the far end of the main street
+        Vector3(-10.0, 0.0, 22.0),  # west outer home
+        Vector3(15.0, 0.0, 22.0),   # east outer home
+        Vector3(-18.0, 0.0, 32.0),  # west farm/work plot
+        Vector3(18.0, 0.0, 32.0)    # east farm/work plot
     ]
     for index in range(layout.size()):
         var spot: Vector3 = layout[index]
@@ -620,19 +620,19 @@ func _populate_starting_village() -> void:
 func _create_village_pois() -> void:
     # Named, persistent navigation destinations used by the residents' daily schedules.
     var specs := {
-        "home_mother": {"position": Vector3(-10.0, 0.0, 4.0), "kind": "home"},
-        "home_father": {"position": Vector3(-15.0, 0.0, 10.0), "kind": "home"},
-        "home_child": {"position": Vector3(-10.0, 0.0, 8.0), "kind": "home"},
-        "home_commander": {"position": Vector3(15.0, 0.0, 20.0), "kind": "home"},
-        "home_knight": {"position": Vector3(15.0, 0.0, 5.0), "kind": "home"},
-        "work_garden": {"position": Vector3(-16.0, 0.0, 27.0), "kind": "work"},
-        "work_woodyard": {"position": Vector3(-21.0, 0.0, 18.0), "kind": "work"},
-        "work_schoolyard": {"position": Vector3(-5.0, 0.0, 5.0), "kind": "work"},
-        "work_watchtower": {"position": Vector3(21.0, 0.0, 20.0), "kind": "work"},
-        "work_training_yard": {"position": Vector3(21.0, 0.0, 27.0), "kind": "work"},
-        "meal_hall": {"position": Vector3(5.0, 0.0, 18.0), "kind": "meal"},
-        "village_square": {"position": Vector3(0.0, 0.0, 5.0), "kind": "social"},
-        "family_shelter": {"position": Vector3(-20.0, 0.0, 4.0), "kind": "shelter"}
+        "home_mother": {"position": Vector3(-10.0, 0.0, -8.0), "kind": "home"},
+        "home_father": {"position": Vector3(-15.0, 0.0, 0.0), "kind": "home"},
+        "home_child": {"position": Vector3(-10.0, 0.0, -4.0), "kind": "home"},
+        "home_commander": {"position": Vector3(15.0, 0.0, 22.0), "kind": "home"},
+        "home_knight": {"position": Vector3(15.0, 0.0, -8.0), "kind": "home"},
+        "work_garden": {"position": Vector3(-18.0, 0.0, 32.0), "kind": "work"},
+        "work_woodyard": {"position": Vector3(-23.0, 0.0, 12.0), "kind": "work"},
+        "work_schoolyard": {"position": Vector3(-5.0, 0.0, 8.0), "kind": "work"},
+        "work_watchtower": {"position": Vector3(23.0, 0.0, 22.0), "kind": "work"},
+        "work_training_yard": {"position": Vector3(23.0, 0.0, 30.0), "kind": "work"},
+        "meal_hall": {"position": Vector3(5.0, 0.0, 14.0), "kind": "meal"},
+        "village_square": {"position": Vector3(0.0, 0.0, 8.0), "kind": "social"},
+        "family_shelter": {"position": Vector3(-20.0, 0.0, -8.0), "kind": "shelter"}
     }
     for poi_id in specs:
         var spec: Dictionary = specs[poi_id]
@@ -890,7 +890,7 @@ func _spawn_starting_units() -> void:
     var commander := NPC_FACTORY.spawn(self, {
         "role": "elite_commander",
         "npc_id": "commander_01",
-        "position": Vector3(-1.5, _height_at(-1.5, 5.0), 5.0)
+        "position": Vector3(-1.5, _height_at(-1.5, -4.0), -4.0)
     })
     if commander == null:
         push_error("Could not create starter commander.")
@@ -900,7 +900,7 @@ func _spawn_starting_units() -> void:
     var knight := NPC_FACTORY.spawn(self, {
         "role": "common_knight",
         "npc_id": "knight_01",
-        "position": Vector3(1.5, _height_at(1.5, 5.0), 5.0),
+        "position": Vector3(1.5, _height_at(1.5, -4.0), -4.0),
         "leader": commander
     })
     if knight == null:
@@ -909,9 +909,9 @@ func _spawn_starting_units() -> void:
     units.append(knight)
 
     var family_spawns := [
-        {"id": "family_parent_a", "kinship_role": "mother", "position": Vector3(-5.0, 0.0, 5.0)},
-        {"id": "family_parent_b", "kinship_role": "father", "position": Vector3(-6.5, 0.0, 6.5)},
-        {"id": "family_child", "kinship_role": "child", "position": Vector3(-3.5, 0.0, 6.0)}
+        {"id": "family_parent_a", "kinship_role": "mother", "position": Vector3(-7.0, 0.0, -5.0)},
+        {"id": "family_parent_b", "kinship_role": "father", "position": Vector3(-8.5, 0.0, -6.5)},
+        {"id": "family_child", "kinship_role": "child", "position": Vector3(-5.5, 0.0, -6.0)}
     ]
     for member in family_spawns:
         var spawn: Vector3 = member["position"]
@@ -924,7 +924,7 @@ func _spawn_starting_units() -> void:
         if villager == null:
             push_error("Could not create starter villager: " + str(member["id"]))
             continue
-        villager.set("family_home_position", Vector3(-10.0, _height_at(-10.0, 4.0), 4.0))
+        villager.set("family_home_position", Vector3(-10.0, _height_at(-10.0, -8.0), -8.0))
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
