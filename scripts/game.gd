@@ -177,6 +177,7 @@ func _ready() -> void:
     _make_motion_blur()
     _make_ui()
     _populate_starting_village()
+    _make_village_roads()
     _create_village_pois()
     _load_world_state()
     _spawn_starting_units()
@@ -564,6 +565,11 @@ func _on_send_chat(_submitted_text: String = "") -> void:
 # The central hall uses the dedicated procedural "Village Hall" profile.
 # The four specialist GLBs remain assigned to their matching plots.
 const HERO_HOUSES := {5: "townhouse", 2: "smithy", 6: "merchant", 7: "lodge"}
+const STARTER_BUILDING_NAMES := [
+    "Thatched Cottage", "Stone Cottage", "Blacksmith Forge", "Timber House",
+    "Village Hall", "Market Hall", "Merchant House", "Village Inn",
+    "Longhouse", "Stable", "Vegetable Farm", "Granary"
+]
 
 func _populate_starting_village() -> void:
     # Deterministic starter settlement: buildings are real gameplay nodes with collision,
@@ -598,7 +604,7 @@ func _populate_starting_village() -> void:
         var entry: Dictionary = suitable[index % suitable.size()]
         var rarity: Dictionary = RARITIES[index % RARITIES.size()]
         var building = BUILDING_SCRIPT.new()
-        building.building_name = "Village Hall" if index == 4 else str(entry["name"])
+        building.building_name = STARTER_BUILDING_NAMES[index]
         building.terrain_type = terrain
         building.rarity = str(rarity["name"])
         building.rarity_color = rarity["color"]
@@ -615,6 +621,78 @@ func _populate_starting_village() -> void:
         buildings.append(building)
     if hint_label != null:
         hint_label.text = "Starter village ready • 12 buildings • 5 residents"
+
+
+func _make_village_roads() -> void:
+    # A small cobbled market square sits directly in front of the hall entrance.
+    # Dirt lanes branch organically from the square to the residential and work plots.
+    var road_root := Node3D.new()
+    road_root.name = "VillageRoadNetwork"
+    add_child(road_root)
+
+    var plaza_st := SurfaceTool.new()
+    plaza_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for z in range(8):
+        for x in range(12):
+            var x0 := -6.0 + float(x)
+            var x1 := x0 + 1.0
+            var z0 := 4.0 + float(z)
+            var z1 := z0 + 1.0
+            var a := Vector3(x0, _height_at(x0, z0) + 0.045, z0)
+            var b := Vector3(x1, _height_at(x1, z0) + 0.045, z0)
+            var c := Vector3(x1, _height_at(x1, z1) + 0.045, z1)
+            var d := Vector3(x0, _height_at(x0, z1) + 0.045, z1)
+            plaza_st.add_vertex(a); plaza_st.add_vertex(b); plaza_st.add_vertex(c)
+            plaza_st.add_vertex(a); plaza_st.add_vertex(c); plaza_st.add_vertex(d)
+    plaza_st.generate_normals()
+    var plaza := MeshInstance3D.new()
+    plaza.name = "CentralMarketSquare"
+    plaza.mesh = plaza_st.commit()
+    var plaza_material := StandardMaterial3D.new()
+    plaza_material.albedo_color = Color(0.48, 0.40, 0.29)
+    plaza_material.roughness = 1.0
+    plaza.material_override = plaza_material
+    road_root.add_child(plaza)
+
+    var lane_material := StandardMaterial3D.new()
+    lane_material.albedo_color = Color(0.36, 0.29, 0.20)
+    lane_material.roughness = 1.0
+    _make_road_strip(road_root, "HallApproach", PackedVector2Array([Vector2(0, 2.0), Vector2(0, 4.0)]), 2.2, lane_material)
+    _make_road_strip(road_root, "MainStreet", PackedVector2Array([Vector2(0, 12.0), Vector2(0, 18.0), Vector2(0, 26.0)]), 2.8, lane_material)
+    _make_road_strip(road_root, "WestLane", PackedVector2Array([Vector2(-6.0, 8.0), Vector2(-12.0, 8.0), Vector2(-16.0, 12.0)]), 2.0, lane_material)
+    _make_road_strip(road_root, "EastMarketLane", PackedVector2Array([Vector2(6.0, 8.0), Vector2(11.0, 8.0), Vector2(13.0, 10.0)]), 2.0, lane_material)
+    _make_road_strip(road_root, "EastResidentialLane", PackedVector2Array([Vector2(11.0, 8.0), Vector2(15.0, 1.0), Vector2(15.0, -5.0)]), 1.8, lane_material)
+    _make_road_strip(road_root, "WestWorkLane", PackedVector2Array([Vector2(-12.0, 8.0), Vector2(-18.0, 18.0), Vector2(-18.0, 27.0)]), 1.8, lane_material)
+    _make_road_strip(road_root, "FarmLane", PackedVector2Array([Vector2(0.0, 26.0), Vector2(-8.0, 31.0), Vector2(-18.0, 32.0)]), 1.8, lane_material)
+    _make_road_strip(road_root, "EastFarmLane", PackedVector2Array([Vector2(0.0, 26.0), Vector2(9.0, 31.0), Vector2(18.0, 32.0)]), 1.8, lane_material)
+
+
+func _make_road_strip(parent: Node3D, road_name: String, points: PackedVector2Array, width: float, material: Material) -> void:
+    if points.size() < 2:
+        return
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for i in range(points.size() - 1):
+        var start := points[i]
+        var finish := points[i + 1]
+        var direction := (finish - start).normalized()
+        var side := Vector2(-direction.y, direction.x) * width * 0.5
+        var left_start := start + side
+        var right_start := start - side
+        var left_end := finish + side
+        var right_end := finish - side
+        var a := Vector3(left_start.x, _height_at(left_start.x, left_start.y) + 0.04, left_start.y)
+        var b := Vector3(left_end.x, _height_at(left_end.x, left_end.y) + 0.04, left_end.y)
+        var c := Vector3(right_end.x, _height_at(right_end.x, right_end.y) + 0.04, right_end.y)
+        var d := Vector3(right_start.x, _height_at(right_start.x, right_start.y) + 0.04, right_start.y)
+        st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+        st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
+    st.generate_normals()
+    var road := MeshInstance3D.new()
+    road.name = road_name
+    road.mesh = st.commit()
+    road.material_override = material
+    parent.add_child(road)
 
 
 func _create_village_pois() -> void:
