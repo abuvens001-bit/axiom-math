@@ -47,8 +47,10 @@ jobs:
           assert count('chimney dark flue opening') == 1, 'chimney flue opening missing'
           assert count('chimney stone crown') == 1, 'chimney crown missing'
           preview='/tmp/nexora-townhouse/townhouse_preview.png'
-          assert os.path.getsize(preview)>50000, 'rendered preview missing or too small'
-          print('GLB structure, stairwell, guardrails, roof, chimney and render PASS',len(b),len(names))
+          cutaway='/tmp/nexora-townhouse/townhouse_interior_cutaway.png'
+          assert os.path.getsize(preview)>50000, 'exterior preview missing or too small'
+          assert os.path.getsize(cutaway)>50000, 'interior cutaway preview missing or too small'
+          print('GLB structure, stairwell, guardrails, roof, chimney, exterior and interior previews PASS',len(b),len(names))
           PY
       - uses: actions/upload-artifact@v4
         with:
