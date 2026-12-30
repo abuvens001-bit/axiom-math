@@ -28,6 +28,21 @@ func _run() -> void:
     elif terrain_material.get_shader_parameter("terrain_control_map") == null:
         push_error("Runtime terrain control texture cache was not assigned.")
         failures += 1
+    # Front faces are clockwise seen from above, so the XZ cross product points down.
+    var faces := PackedVector3Array()
+    for node in world.find_children("*", "CollisionShape3D", true, false):
+        var shape := (node as CollisionShape3D).shape
+        if shape is ConcavePolygonShape3D:
+            faces = (shape as ConcavePolygonShape3D).get_faces()
+            break
+    var wrong := 0
+    for i in range(0, faces.size(), 3):
+        if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).y >= 0.0:
+            wrong += 1
+    print("TERRAIN WINDING: triangles=%d wrong=%d" % [faces.size() / 3, wrong])
+    if faces.is_empty() or wrong > 0:
+        push_error("Terrain triangles are missing or face downwards.")
+        failures += 1
     var grass := world.get_node_or_null("GPU_Instanced_Grass") as MultiMeshInstance3D
     var rocks := world.get_node_or_null("GPU_Instanced_Rocks") as MultiMeshInstance3D
     if grass == null or grass.multimesh == null or grass.multimesh.instance_count != 1250:

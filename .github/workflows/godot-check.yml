@@ -64,6 +64,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_model_bounds.gd
       - name: Validate touch controls and ground clicks
         run: godot --headless --path . -s res://tests/test_touch_controls.gd
+      - name: Validate terrain winding and population
+        run: godot --headless --path . -s res://tests/test_terrain_rendering.gd
       - name: Validate building catalog and generation (headless-safe)
         run: godot --headless --path . -s res://tests/test_buildings.gd
       - name: Validate main game script parses without errors
