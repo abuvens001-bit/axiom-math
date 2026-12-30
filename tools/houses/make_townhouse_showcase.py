@@ -159,7 +159,7 @@ for side in [-1,1]:
    tile.rotation_euler[1]=side*math.radians(30)
  # Rafters run from the ridge to the eaves, spaced along the ridge.
  for y in [-4.0,-2.85,-1.7,-.55,.6,1.75,2.9,4.05]:
-  beam("exposed roof rafter",(0,y,8.5),(side*3.62,y,6.34),.13,.16,timber)
+  beam("concealed roof rafter",(0,y,8.34),(side*3.62,y,6.20),.13,.16,timber)
 # ridge cap tiles follow the full ridge line
 for y in [i*.42-4.2 for i in range(21)]:
  cube("ridge cap tile",(0,y,8.64),(.38,.48,.16),roof2,.06)
@@ -190,10 +190,7 @@ for x,y,z in [(-2.5,-.4,1.12),(-1.0,-.4,1.12),(1.1,-.4,4.28),(2.5,-.4,4.28)]:
   for dy in [-.2,.2]: cube("stool leg",(x+dx,y+dy,z+.25),(.07,.07,.5),timber)
 cube("storage chest",(2.25,-2.5,1.55),(.95,.72,.72),wood,.06)
 cube("iron chest lock",(2.25,-2.88,1.62),(.13,.06,.22),iron)
-# beams, eaves, gable infill
-for x in [-3.4,3.4]:
- beam("gable diagonal timber",(x,-4.3,6.8),(x,0,8.45),.16,.18,timber)
- beam("gable diagonal timber",(x,0,8.45),(x,4.3,6.8),.16,.18,timber)
+# Clean eaves: structural rafters are concealed beneath the tile courses.
 # lighting/camera/render
 world=bpy.context.scene.world or bpy.data.worlds.new("overcast village sky"); bpy.context.scene.world=world; world.color=(.22,.22,.22)
 bpy.ops.object.light_add(type="AREA",location=(2,-8,12)); bpy.context.object.data.energy=1800; bpy.context.object.data.shape="DISK"; bpy.context.object.data.size=8
