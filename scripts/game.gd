@@ -1059,6 +1059,7 @@ func _build_random() -> void:
         rarity["name"], entry["name"], trait_name, terrain, ROOF_NAMES[roof_index], bonus
     ]
     _update_hud()
+    _save_world_state()
 
 func _find_random_build_spot() -> Vector3:
     for attempt in range(60):
@@ -1184,4 +1185,7 @@ func _save_world_state(force: bool = false) -> void:
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+        for npc in units:
+            if is_instance_valid(npc) and npc.has_method("_save_runtime_state"):
+                npc.call("_save_runtime_state", true)
         _save_world_state(true)
