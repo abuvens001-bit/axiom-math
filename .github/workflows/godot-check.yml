@@ -132,3 +132,36 @@ jobs:
           retention-days: 30
       - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
+
+  android-apk:
+    runs-on: ubuntu-latest
+    needs: rust-motion
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Download generated and base character GLBs
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-character-motion-assets
+          path: assets/3d
+      - name: Use the image's export templates and Android settings
+        run: |
+          mkdir -p "$HOME/.local/share/godot" "$HOME/.config/godot"
+          cp -r /root/.local/share/godot/. "$HOME/.local/share/godot/"
+          cp -r /root/.config/godot/. "$HOME/.config/godot/"
+      - name: Build debug APK
+        run: |
+          mkdir -p build
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug Android build/nexora-debug.apk
+          test -s build/nexora-debug.apk
+          ls -l build/nexora-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-android-debug-apk
+          path: build/nexora-debug.apk
+          if-no-files-found: error
+          retention-days: 30
