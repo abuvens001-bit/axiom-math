@@ -50,9 +50,45 @@ func _run() -> void:
 
     var invalid_id_result := SAVE_CODEC.save("", role, state)
     _check(not invalid_id_result, "empty NPC identity is rejected")
+
+    var corrupt_id := "corrupt_save_test"
+    var corrupt_path := SAVE_CODEC._path_for(corrupt_id)
+    var corrupt_file := FileAccess.open(corrupt_path, FileAccess.WRITE)
+    if corrupt_file != null:
+        corrupt_file.store_string("{invalid json")
+        corrupt_file.close()
+    _check(SAVE_CODEC.load(corrupt_id, role).is_empty(), "corrupt JSON save is rejected safely")
+
+    var unsupported_id := "unsupported_version_test"
+    _check(SAVE_CODEC.save(unsupported_id, role, state), "unsupported-version fixture is created")
+    var unsupported_path := SAVE_CODEC._path_for(unsupported_id)
+    var unsupported_data = JSON.parse_string(FileAccess.get_file_as_string(unsupported_path))
+    unsupported_data["format_version"] = SAVE_CODEC.FORMAT_VERSION + 1
+    var unsupported_file := FileAccess.open(unsupported_path, FileAccess.WRITE)
+    if unsupported_file != null:
+        unsupported_file.store_string(JSON.stringify(unsupported_data))
+        unsupported_file.close()
+    _check(SAVE_CODEC.load(unsupported_id, role).is_empty(), "future save format is rejected without applying partial state")
+
+    var malformed_id := "malformed_payload_test"
+    var malformed_path := SAVE_CODEC._path_for(malformed_id)
+    var malformed_file := FileAccess.open(malformed_path, FileAccess.WRITE)
+    if malformed_file != null:
+        malformed_file.store_string(JSON.stringify({
+            "format_version": SAVE_CODEC.FORMAT_VERSION,
+            "npc_id": malformed_id,
+            "role": role,
+            "state": ["not", "a", "dictionary"]
+        }))
+        malformed_file.close()
+    _check(SAVE_CODEC.load(malformed_id, role).is_empty(), "non-object state payload is rejected")
+
     var save_path := ProjectSettings.globalize_path(SAVE_CODEC._path_for(npc_id))
     DirAccess.remove_absolute(save_path)
     DirAccess.remove_absolute(unsafe_path)
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_path))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(unsupported_path))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(malformed_path))
 
     print("NPC SAVE CODEC TEST: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
