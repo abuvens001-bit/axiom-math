@@ -7,6 +7,29 @@ on:
   pull_request:
 
 jobs:
+  houses:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender (free, distribution package)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy python3-pil
+          blender --version | head -1
+      - name: Build and render the five houses
+        run: |
+          blender -b --python-exit-code 1 --python tools/houses/make_houses.py -- "$PWD/assets/3d/houses"
+          echo "SHEET_BASE64:$(base64 -w0 assets/3d/houses/preview/sheet.jpg)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexora-houses
+          path: |
+            assets/3d/houses/*.glb
+            assets/3d/houses/houses.json
+            assets/3d/houses/preview/*
+          if-no-files-found: error
+          retention-days: 30
+
   rust-motion:
     runs-on: ubuntu-latest
     steps:
@@ -42,7 +65,7 @@ jobs:
 
   godot-validation:
     runs-on: ubuntu-latest
-    needs: rust-motion
+    needs: [rust-motion, houses]
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -53,6 +76,11 @@ jobs:
         with:
           name: nexora-character-motion-assets
           path: assets/3d
+      - name: Download house models
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-houses
+          path: assets/3d/houses
       - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
       - name: Validate NPC brain and embodied unit scripts before scene tests
@@ -178,7 +206,7 @@ jobs:
 
   android-apk:
     runs-on: ubuntu-latest
-    needs: rust-motion
+    needs: [rust-motion, houses]
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -189,6 +217,11 @@ jobs:
         with:
           name: nexora-character-motion-assets
           path: assets/3d
+      - name: Download house models
+        uses: actions/download-artifact@v4
+        with:
+          name: nexora-houses
+          path: assets/3d/houses
       - name: Use the image's export templates and Android settings
         run: |
           mkdir -p "$HOME/.local/share/godot" "$HOME/.config/godot"
