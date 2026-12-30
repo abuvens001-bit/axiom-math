@@ -1,36 +1,46 @@
-# Spectator Live View (прототип, Godot 4.3)
+# NEXORA Live Observer (Godot 4.3)
 
-Статус: GDScript ещё не запускался в Godot. Проверены только тестовый клиент (на имитации сервера) и синтаксис JS страницы.
+Live spectator stream for the currently running 3D game. The viewer is a separate mobile-friendly web page; its camera does not move the player's camera or issue gameplay commands.
 
-## Подключение
-1. Скопировать папку `spectator/` в корень проекта (рядом с `project.godot`).
-2. В `project.godot`:
+## Enable
 
-       [autoload]
-       SpectatorLiveView="*res://spectator/spectator_live_view.gd"
+The autoload is already registered in `project.godot`. Start the game process with the observer enabled:
 
-3. По желанию добавить NPC в группу `spectator_target`, чтобы камера следила за ним.
+```bash
+SPECTATOR=1 SPECTATOR_BIND=0.0.0.0 SPECTATOR_TOKEN='replace-with-a-random-token-at-least-16-chars' godot --path .
+```
 
-## Запуск (телефон в той же Wi-Fi сети)
+Keep the game process running. Find the host computer's LAN IP address, then open this on a phone connected to the same Wi-Fi:
 
-    SPECTATOR=1 SPECTATOR_BIND=0.0.0.0 SPECTATOR_TOKEN=секрет godot --path .
+```
+http://HOST_LAN_IP:8080/#YOUR_TOKEN
+```
 
-На телефоне: `http://IP_компьютера:8080/#секрет`
+Ports TCP 8080 and 8081 must be reachable on the local network. The token is checked by the WebSocket endpoint. Use a long random token; do not share the URL publicly.
 
-## Проверка
+## Viewer controls
 
-    node tools/check.mjs ws://127.0.0.1:8081 секрет 30
+- **Общий вид** returns to the village overview.
+- **Свободная камера** unlocks manual camera movement.
+- Drag on the image to orbit; mouse wheel or +/- changes distance.
+- Choose an NPC in the list to follow it.
+- **Сброс камеры** returns to the default overview.
+- The page displays live FPS and frame acknowledgement latency.
 
-PASS: не меньше 8 FPS, все кадры JPEG, p95 задержки меньше 500 мс (от захвата до подтверждения клиентом).
+The stream is limited to two authenticated viewers and 12 captured frames per second. It uses a separate SubViewport camera and does not change the in-game camera.
 
-## Ограничения
-- `--headless` не рисует кадры. На сервере нужен виртуальный дисплей, например
-  `xvfb-run godot --path . --rendering-driver opengl3` (не проверено).
-- Трафик не шифруется (http/ws). Для интернета нужен TLS-прокси, а странице `wss://`.
-- HUD в CanvasLayer в кадр не попадает. Если игра рисует мир в своём SubViewport, `_follow()` надо доработать.
-- При экспорте добавить `*.html` в фильтр включаемых файлов.
+## Automated checks
 
-## Проверка в CI (ещё не запускалась)
-`bash tools/smoke.sh` поднимает игру под Xvfb и проверяет страницу и поток.
-Порог 2 FPS и p95 < 500 мс: программный рендеринг медленный, это не оценка реальной скорости.
-Сохраните `spectator_frame.jpg` как артефакт и посмотрите глазами: пустой кадр тоже проходит автоматическую проверку.
+```bash
+bash tools/smoke.sh
+```
+
+The smoke test checks the HTTP page, token rejection, target discovery, camera-control messages, JPEG frames, changing frames, and acknowledgement latency. Software-rendered CI FPS is not representative of a real GPU.
+
+## Important limits
+
+- This is a LAN observer, not a hosted public service. A computer (or other device) must be running the game and this observer continuously; the GitHub Actions runner is temporary and cannot serve as a permanent host.
+- HTTP and WebSocket traffic are unencrypted. Keep it on a trusted local network; do not expose ports 8080/8081 directly to the public internet. Remote access needs a properly configured HTTPS/WSS reverse proxy.
+- The Godot script still needs a successful runtime smoke test and visual inspection of the captured frame before this feature can be called verified.
+- The spectator SubViewport captures the 3D world, not CanvasLayer HUD elements.
+- Exported builds must include `spectator/spectator.html`.
