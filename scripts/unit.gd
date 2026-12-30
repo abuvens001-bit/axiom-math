@@ -374,6 +374,35 @@ func _think() -> void:
         current_activity_action = ""
         current_poi_id = ""
         activity_elapsed_seconds = 0.0
+        # Urgent world events and squad safety outrank leisure choices.
+        if npc_role == "village_family" and village_world.has_method("get_village_context"):
+            var event_context: Dictionary = village_world.call("get_village_context")
+            var event_decision: Dictionary = brain.decide(event_context)
+            var event_action := str(event_decision.get("action", "return_home"))
+            if event_action != "return_home":
+                var event_targets := {
+                    "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
+                    "seek_shelter": home_position + Vector3(-2.0, 0.0, -2.0),
+                    "regroup_family": family_home_position if family_home_position != Vector3.ZERO else home_position,
+                    "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
+                }
+                _set_ai_destination(event_targets.get(event_action, home_position))
+                brain.remember("urgent_autonomous_response", {"action": event_action})
+                return
+        elif npc_role == "elite_commander":
+            if brain.morale < 0.35 or _squad_is_spread():
+                var urgent_decision: Dictionary = brain.decide({
+                    "squad_morale": brain.morale,
+                    "squad_spread": _squad_is_spread(),
+                    "supplies_low": false
+                })
+                if str(urgent_decision.get("action", "")) in ["rally_squad", "regroup_squad"]:
+                    _issue_guard_order()
+                    return
+        elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
+            _set_ai_destination(commander.global_position + Vector3(2.0, 0.0, 2.0))
+            return
+
         if village_world.has_method("get_npc_autonomous_goal"):
             var autonomous_goal: Dictionary = village_world.call("get_npc_autonomous_goal", self)
             var autonomous_target: Vector3 = autonomous_goal.get("target", Vector3.ZERO)
