@@ -92,9 +92,14 @@ cube("upper partition right pier",(-.8,1.5875,5.35),(.14,4.325,2.45),plaster)
 cube("upper partition stair passage lintel",(-.8,-1.35,6.375),(.16,1.55,.4),plaster)
 # Close the two upper gable ends with real triangular plaster geometry.
 def gable_infill(name, y, outward):
-    verts=[(-3.28,y,6.72),(3.28,y,6.72),(0,y,8.48)]
+    # Match the roof plane at the gable edge: z=8.34-(2.20/3.85)*3.28 ~= 6.465.
+    # The old taller triangle protruded through the roof and created the bright diagonal stripe.
+    verts=[(-3.28,y,6.465),(3.28,y,6.465),(0,y,8.34)]
     mesh=bpy.data.meshes.new(name+" mesh")
-    mesh.from_pydata(verts,[],[(0,1,2)])
+    face=(0,1,2) if outward < 0 else (0,2,1)
+    mesh.from_pydata(verts,[],[face])
+    mesh.update()
+    assert len(mesh.polygons)==1 and mesh.polygons[0].normal.y * outward > 0.0, "gable face must point outward"
     mesh.materials.append(plaster)
     obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
     solid=obj.modifiers.new("gable wall thickness","SOLIDIFY"); solid.thickness=.20
