@@ -203,6 +203,7 @@ jobs:
       - name: Prepare hardened Android Gradle template for Release
         run: |
           set -eu
+          command -v python3 || { apt-get update && apt-get install -y python3; }
           command -v unzip || { apt-get update && apt-get install -y unzip; }
           template="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
           test -n "$template"
