@@ -9,6 +9,9 @@ var rarity_color := Color(0.8, 0.8, 0.8)
 var special_trait := "Standard"
 var roof_variant := 0
 var variant_seed := 1
+# Optional authored GLB from assets/3d/houses; the procedural kit is the fallback.
+var model_id := ""
+const HOUSE_DIR := "res://assets/3d/houses/"
 var rng := RandomNumberGenerator.new()
 var house_width := 3.0
 var house_depth := 3.0
@@ -18,6 +21,8 @@ var roof_height := 1.55
 func _ready() -> void:
     rng.seed = variant_seed
     add_to_group("buildings")
+    if _load_model():
+        return
     _select_profile()
     _make_collision()
     _make_foundation()
@@ -27,6 +32,28 @@ func _ready() -> void:
     _make_windows_and_door()
     _make_roof_tiles()
     _make_special_detail()
+
+func _load_model() -> bool:
+    if model_id.is_empty() or not ResourceLoader.exists(HOUSE_DIR + model_id + ".glb"):
+        return false
+    var report = JSON.parse_string(FileAccess.get_file_as_string(HOUSE_DIR + "houses.json"))
+    if not report is Dictionary or not report.has(model_id):
+        push_warning("House collision data is missing for " + model_id)
+        return false
+    var model: Node3D = (load(HOUSE_DIR + model_id + ".glb") as PackedScene).instantiate()
+    model.name = "HouseModel"
+    add_child(model)
+    var index := 0
+    for box in report[model_id]["collision"]:
+        var collision := CollisionShape3D.new()
+        collision.name = "CollisionShape3D" if index == 0 else "CollisionShape3D%d" % index
+        var shape := BoxShape3D.new()
+        shape.size = Vector3(box["size"][0], box["size"][1], box["size"][2])
+        collision.shape = shape
+        collision.position = Vector3(box["position"][0], box["position"][1], box["position"][2])
+        add_child(collision)
+        index += 1
+    return true
 
 func _select_profile() -> void:
     var n := building_name.to_lower()

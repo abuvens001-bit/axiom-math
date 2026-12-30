@@ -560,6 +560,9 @@ func _on_send_chat(_submitted_text: String = "") -> void:
     chat_input.clear()
 
 
+# Layout slot -> authored house model. Their fronts face +Z, towards the camera.
+const HERO_HOUSES := {4: "cottage", 5: "townhouse", 2: "smithy", 6: "merchant", 7: "lodge"}
+
 func _populate_starting_village() -> void:
     # Deterministic starter settlement: buildings are real gameplay nodes with collision,
     # terrain-matched catalog entries, and no deduction from the player's starting resources.
@@ -593,6 +596,9 @@ func _populate_starting_village() -> void:
         building.position = Vector3(spot.x, _height_at(spot.x, spot.z), spot.z)
         building.rotation.y = float(index % 4) * PI * 0.5
         building.scale = Vector3.ONE * 1.08
+        if HERO_HOUSES.has(index):
+            building.model_id = HERO_HOUSES[index]
+            building.rotation.y = float(index % 3 - 1) * 0.22
         add_child(building)
         buildings.append(building)
     if hint_label != null:
