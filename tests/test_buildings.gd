@@ -78,12 +78,14 @@ func _run_tests() -> void:
     _check(rarity_results_valid, "rarity picker only returns declared rarity levels")
 
     var initial_wood: int = game.wood
+    var initial_buildings: int = game.buildings.size()
     game._build_random()
     await process_frame
-    _check(game.buildings.size() == 1, "random build creates exactly one building")
+    _check(initial_buildings == 12, "game starts with the twelve-building starter village")
+    _check(game.buildings.size() == initial_buildings + 1, "random build appends exactly one building to the starter village")
     _check(game.wood == initial_wood - 50, "random build spends exactly 50 wood")
-    if game.buildings.size() == 1:
-        var built = game.buildings[0]
+    if game.buildings.size() == initial_buildings + 1:
+        var built = game.buildings.back()
         _check(terrain_counts.has(built.terrain_type), "built structure uses a supported terrain family")
         var matching_entry_found := false
         for entry in GAME_SCRIPT.BUILDING_CATALOG:
