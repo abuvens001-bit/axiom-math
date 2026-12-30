@@ -3,7 +3,7 @@ name: Godot project validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/nexora-npc-student-brain]
   pull_request:
 
 jobs:
