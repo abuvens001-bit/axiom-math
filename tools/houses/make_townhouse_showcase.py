@@ -1,0 +1,167 @@
+"""Standalone high-detail NEXORA medieval townhouse prototype.
+Run: blender -b --python tools/houses/make_townhouse_showcase.py -- OUT_DIR
+Blender Z-up. Exports a textured-ready GLB and a camera render for review.
+"""
+import bpy, math, os, sys
+from mathutils import Vector
+OUT=os.path.abspath(sys.argv[sys.argv.index("--")+1])
+os.makedirs(OUT,exist_ok=True)
+def mat(n,c,rough=.8,metal=0):
+ m=bpy.data.materials.new(n); m.diffuse_color=(*c,1); m.use_nodes=True
+ p=m.node_tree.nodes.get("Principled BSDF"); p.inputs["Base Color"].default_value=(*c,1); p.inputs["Roughness"].default_value=rough; p.inputs["Metallic"].default_value=metal
+ return m
+stone=mat("weathered limestone",(0.34,.32,.28)); stone2=mat("varied stone",(0.43,.40,.34)); mortar=mat("mortar",(0.20,.19,.17))
+plaster=mat("warm lime plaster",(.72,.62,.46)); timber=mat("dark oak frame",(.16,.085,.038)); wood=mat("aged oak",(.34,.19,.085)); wood2=mat("oak highlights",(.48,.29,.13))
+roof=mat("terracotta roof tile",(.32,.095,.055)); roof2=mat("sunlit tile",(.48,.17,.09)); glass=mat("old glass",(.12,.22,.25),.18); iron=mat("forged iron",(.075,.08,.075),.35,.65); linen=mat("linen",(.68,.58,.40)); red=mat("deep red cloth",(.34,.055,.035)); fire=mat("fire glow",(1,.22,.025),.3)
+def cube(n,loc,scale,ma,bevel=.025):
+ bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object; o.name=n; o.dimensions=scale; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+ if ma:o.data.materials.append(ma)
+ if bevel:
+  mod=o.modifiers.new("worn softened edges","BEVEL"); mod.width=bevel; mod.segments=2
+  o.modifiers.new("weighted corner normals","WEIGHTED_NORMAL")
+ return o
+def beam(n,a,b,w,d,ma):
+ mid=(Vector(a)+Vector(b))/2; v=Vector(b)-Vector(a)
+ o=cube(n,mid,(w,d,v.length),ma,.018); o.rotation_mode="QUATERNION"; o.rotation_quaternion=Vector((0,0,1)).rotation_difference(v.normalized()); return o
+def sphere(n,loc,scale,ma):
+ bpy.ops.mesh.primitive_uv_sphere_add(segments=12,ring_count=8,location=loc);o=bpy.context.object;o.name=n;o.scale=scale;o.data.materials.append(ma);return o
+# footprint 6.8 x 8.0, two storeys
+# foundation masonry + varied individual stones
+cube("continuous foundation",(0,0,.42),(7.0,8.2,.75),mortar,.04)
+import random
+random.seed(17)
+for z in [.18,.48,.76]:
+ x=-3.42
+ while x<3.4:
+  w=random.uniform(.48,.95)
+  cube("individual hand-cut foundation stone",(x+w/2,-4.13,z),(w-.035,.13,.22),random.choice([stone,stone2]),.035)
+  cube("side foundation stone",(3.48,x+4.1,z),(.13,w-.035,.22),random.choice([stone,stone2]),.035)
+  x+=w
+# floors
+cube("ground floor oak planks",(0,0,.94),(6.65,7.75,.18),wood,.025)
+cube("upper floor oak deck",(0,0,4.05),(6.65,7.75,.22),wood,.025)
+for y in [i*.42-3.65 for i in range(18)]:
+ cube("floorboard seam",(0,y,1.04),(6.55,.018,.008),wood2,0)
+ cube("upper floorboard seam",(0,y,4.17),(6.55,.018,.008),wood2,0)
+# walls segmented to preserve windows/door opening; front y=-4
+for x in [-3.28,3.28]:
+ cube("side lime plaster wall",(x,0,2.45),(.22,7.7,3.0),plaster)
+ cube("upper side wall",(x,0,5.45),(.22,7.7,2.8),plaster)
+cube("rear ground wall",(0,3.82,2.45),(6.55,.22,3.0),plaster)
+cube("rear upper wall",(0,3.82,5.45),(6.55,.22,2.8),plaster)
+# front wall sections leave central door and upper windows
+for z,h in [(2.35,2.35),(3.55,.7)]:
+ cube("front wall left",(-2.05,-3.82,z),(2.45,.22,h),plaster)
+ cube("front wall right",(2.05,-3.82,z),(2.45,.22,h),plaster)
+cube("front lintel above entry",(0,-3.82,3.75),(1.75,.25,.28),timber)
+# internal partitions
+cube("ground room partition",(0.9,.15,2.35),(.16,7.1,2.7),plaster)
+cube("upper room partition",(-.8,.25,5.35),(.14,7.0,2.45),plaster)
+# timber frame posts, plates, diagonal braces
+for z in [1.12,3.72,4.25,6.72]:
+ for x in [-3.34,-2.25,0,2.25,3.34]:
+  beam("oak upright",(x,-3.99,z-.05),(x,-3.99,z+.05),.17,.18,timber)
+for z in [1.22,3.68,4.28,6.72]:
+ beam("front horizontal oak beam",(-3.4,-3.99,z),(3.4,-3.99,z),.18,.18,timber)
+for x in [-3.3,3.3]:
+ for y in [-3.3,0,3.3]:
+  beam("side timber post",(x,y,1.15),(x,y,6.7),.16,.16,timber)
+# door leaf and hardware
+cube("heavy oak entrance door",(0,-4.0,2.0),(1.35,.12,2.25),wood,.035)
+for z in [1.25,1.7,2.15,2.6]:
+ cube("door cross brace",(0,-4.09,z),(1.25,.055,.10),timber,.015)
+for x in [-.52,.52]:
+ sphere("iron door nail",(x,-4.13,1.7),(.035,.018,.035),iron)
+cube("iron door handle",(.48,-4.14,2.0),(.08,.05,.08),iron)
+# windows with deep reveals, mullions, shutters on front upper level and sides
+def window(x,y,z,front=True):
+ # glass + wooden frame; front-facing y
+ cube("window dark recess",(x,y,z),(.95,.12,1.15),timber,.025)
+ cube("old glass pane",(x,y-.075,z),(.72,.025,.91),glass,.01)
+ for dx in [-.43,.43]: cube("window jamb",(x+dx,y-.11,z),(.09,.14,1.22),wood2,.012)
+ for dz in [-.56,.56]: cube("window frame",(x,y-.11,z+dz),(.98,.14,.09),wood2,.012)
+ cube("window mullion",(x,y-.15,z),(.045,.04,.92),timber,.005)
+ cube("window crossbar",(x,y-.15,z),(.75,.04,.045),timber,.005)
+ for dx in [-.72,.72]:
+  cube("wooden shutter",(x+dx,y-.03,z),(.36,.12,1.12),wood,.02)
+  for zz in [-.3,0,.3]: cube("shutter slat",(x+dx,y-.10,z+zz),(.31,.035,.055),wood2,.008)
+for x in [-2.1,2.1]: window(x,-3.98,5.55)
+for y in [-1.8,1.5]:
+ # side windows rotate
+ o=cube("side window recess",(3.4,y,5.4),(.12,.95,1.15),timber)
+ cube("side window glass",(3.47,y,5.4),(.025,.72,.91),glass)
+ for dy in [-.43,.43]: cube("side window frame",(3.49,y+dy,5.4),(.14,.09,1.2),wood2)
+ for dz in [-.55,.55]: cube("side window frame",(3.49,y,5.4+dz),(.14,.98,.09),wood2)
+# stair flight along left interior; visible stringers + treads
+for i in range(12):
+ x=-2.55+i*.18; z=1.22+i*.235
+ cube("stair oak tread",(x,-1.35,z),(.48,1.15,.13),wood2,.025)
+beam("stair stringer",(-2.75,-1.9,1.12),(-.45,-1.9,4.0),.16,.18,timber)
+beam("stair stringer",(-2.75,-.8,1.12),(-.45,-.8,4.0),.16,.18,timber)
+# stair rail posts + handrail
+for i in range(6):
+ x=-2.5+i*.36; z=1.45+i*.47
+ beam("stair baluster",(x,-.72,z-.25),(x,-.72,z+.25),.055,.055,wood2)
+beam("stair handrail",(-2.7,-.72,1.55),(-.55,-.72,4.35),.09,.09,timber)
+# roof ridge + two pitched planes using tile rows
+beam("ridge beam",(0,-4.45,8.55),(0,4.2,8.55),.24,.24,timber)
+for side in [-1,1]:
+ # roof plane from ridge to eaves, tile rows along slope
+ for row in range(11):
+  t=(row+.5)/11; z=8.45-t*2.15; ybase=-4.55+ t*8.95
+  for col in range(14):
+   x=-3.65+col*.56+(row%2)*.28
+   # slope plane orientation around X
+   y=ybase
+   tile=cube("individual overlapping terracotta roof tile",(x,y,z),(.52,1.02,.09),roof if (row+col)%4 else roof2,.045)
+   tile.rotation_euler[0]=side*math.radians(27)
+ # rafters visible beneath eaves
+ for x in [-3.3,-2.2,-1.1,0,1.1,2.2,3.3]:
+  beam("exposed roof rafter",(x,-4.35,6.35),(x,0,8.5),.13,.16,timber)
+  beam("exposed roof rafter",(x,0,8.5),(x,4.15,6.35),.13,.16,timber)
+# ridge cap
+for y in [i*.42-4.2 for i in range(21)]:
+ cube("ridge cap tile",(0,y,8.62),(.36,.48,.16),roof2,.06)
+# interiors: hearth and chimney
+cube("stone fireplace surround",(2.05,2.95,2.0),(1.25,.42,1.8),stone,.04)
+cube("fireplace black opening",(2.05,2.70,1.75),(.78,.05,.95),iron,.02)
+for i in range(4): sphere("embers",(1.85+i*.13,2.62,1.42),(.10,.06,.09),fire)
+cube("chimney stack",(2.05,3.15,6.1),(.85,.9,4.3),stone,.05)
+# beds ground + upper
+def bed(x,y,z):
+ cube("bed frame",(x,y,z+.35),(1.65,2.15,.35),wood2,.06)
+ cube("linen mattress",(x,y,z+.57),(1.55,2.02,.18),linen,.06)
+ cube("red blanket",(x,y-.35,z+.68),(1.5,1.0,.12),red,.04)
+ for dx in [-.58,.58]:
+  cube("bed pillow",(x+dx*.4,y+.68,z+.72),(.48,.38,.16),linen,.07)
+ for dx in [-.72,.72]:
+  for dy in [-.95,.95]: cube("bed leg",(x+dx,y+dy,z+.16),(.12,.12,.32),timber)
+bed(-1.9,1.0,1.12); bed(1.85,1.0,4.28)
+# tables/chairs/chests
+def table(x,y,z):
+ cube("solid oak tabletop",(x,y,z+.85),(1.55,1.0,.16),wood2,.04)
+ for dx in [-.62,.62]:
+  for dy in [-.38,.38]: cube("table leg",(x+dx,y+dy,z+.4),(.12,.12,.8),timber)
+table(-1.8,-1.0,1.12); table(1.8,-1.1,4.28)
+for x,y,z in [(-2.5,-.4,1.12),(-1.0,-.4,1.12),(1.1,-.4,4.28),(2.5,-.4,4.28)]:
+ cube("stool seat",(x,y,z+.5),(.55,.55,.14),wood2)
+ for dx in [-.2,.2]:
+  for dy in [-.2,.2]: cube("stool leg",(x+dx,y+dy,z+.25),(.07,.07,.5),timber)
+cube("storage chest",(2.25,-2.5,1.55),(.95,.72,.72),wood,.06)
+cube("iron chest lock",(2.25,-2.88,1.62),(.13,.06,.22),iron)
+# beams, eaves, gable infill
+for x in [-3.4,3.4]:
+ beam("gable diagonal timber",(x,-4.3,6.8),(x,0,8.45),.16,.18,timber)
+ beam("gable diagonal timber",(x,0,8.45),(x,4.3,6.8),.16,.18,timber)
+# lighting/camera/render
+world=bpy.context.scene.world or bpy.data.worlds.new("overcast village sky"); bpy.context.scene.world=world; world.color=(.22,.22,.22)
+bpy.ops.object.light_add(type="AREA",location=(2,-8,12)); bpy.context.object.data.energy=1800; bpy.context.object.data.shape="DISK"; bpy.context.object.data.size=8
+bpy.ops.object.camera_add(location=(12,-17,12)); cam=bpy.context.object; target=Vector((0,0,4)); cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler(); cam.data.lens=48; bpy.context.scene.camera=cam
+scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE_NEXT"; scene.eevee.taa_render_samples=48
+scene.render.resolution_x=1500; scene.render.resolution_y=1200; scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"; scene.render.filepath=os.path.join(OUT,"townhouse_preview.png")
+bpy.ops.render.render(write_still=True)
+# export GLB
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"nexora_townhouse_showcase.glb"),export_format="GLB",use_selection=True)
+print("NEXORA_TOWNHOUSE_EXPORT_OK",OUT)
