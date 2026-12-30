@@ -207,10 +207,26 @@ jobs:
           command -v unzip || { apt-get update && apt-get install -y unzip; }
           template="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
           test -n "$template"
+          template_dir="$(dirname "$template")"
+          version_file="$template_dir/version.txt"
+          test -s "$version_file"
+          template_version="$(tr -d '\r\n' < "$version_file")"
+          engine_version="$(godot --version | sed -E 's/^Godot Engine v([^ ]+).*/\1/')"
+          engine_config="${engine_version%%.official*}"
+          test -n "$template_version"
+          test "$engine_config" = "$template_version" || {
+            echo "Godot/template version mismatch: engine=$engine_config template=$template_version"
+            exit 1
+          }
           mkdir -p android/build
           unzip -q "$template" -d android/build
           test -s android/build/AndroidManifest.xml
           test -x android/build/gradlew || chmod +x android/build/gradlew
+          # Match Godot 4.3 ExportTemplateManager::install_android_template_from_file:
+          # .build_version lives beside android/build and stores VERSION_FULL_CONFIG.
+          printf '%s\n' "$template_version" > android/.build_version
+          : > android/build/.gdignore
+          test "$(cat android/.build_version)" = "$engine_config"
           python3 tools/harden_android_manifest.py android/build/AndroidManifest.xml
       - name: Build unsigned release APK and check its manifest
         run: |
