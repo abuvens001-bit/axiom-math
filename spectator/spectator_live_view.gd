@@ -208,7 +208,7 @@ func _poll_http() -> void:
         if available > 0:
             p.req += stream.get_utf8_string(mini(available, 4096))
         if p.req.contains("\r\n\r\n"):
-            var path := get_script().resource_path.get_base_dir() + "/spectator.html"
+            var path: String = get_script().resource_path.get_base_dir() + "/spectator.html"
             var body := FileAccess.get_file_as_bytes(path)
             var status := "200 OK" if not body.is_empty() else "500 Internal Server Error"
             var head := "HTTP/1.1 %s\r\nContent-Type: text/html; charset=utf-8\r\n" % status
