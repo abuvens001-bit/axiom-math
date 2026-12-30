@@ -99,5 +99,30 @@ func _run_tests() -> void:
     DirAccess.remove_absolute(ProjectSettings.globalize_path(unsafe_path))
     DirAccess.remove_absolute(ProjectSettings.globalize_path(persistent_path))
 
+    var legacy_id := "legacy_memory_migration_test"
+    var legacy_brain = BRAIN_SCRIPT.new("village_family", legacy_id)
+    var legacy_path: String = legacy_brain.call("_memory_file_path")
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://npc_memory"))
+    var legacy_file := FileAccess.open(legacy_path, FileAccess.WRITE)
+    _check(legacy_file != null, "legacy NPC memory fixture can be created")
+    if legacy_file != null:
+        legacy_file.store_string(JSON.stringify({
+            "npc_id": legacy_id,
+            "role": "village_family",
+            "experience_points": 7,
+            "skill_level": 1.014,
+            "trust": 0.77,
+            "memories": [{"key": "legacy_event", "value": {"day": 2}}],
+            "needs": {"hunger": 0.44}
+        }))
+        legacy_file.close()
+    var migrated_brain = BRAIN_SCRIPT.new("village_family", legacy_id)
+    migrated_brain.set_identity(legacy_id)
+    _check(migrated_brain.experience_points == 7, "legacy NPC experience migrates into the versioned save")
+    _check(is_equal_approx(migrated_brain.hunger, 0.44), "legacy NPC needs migrate into the versioned save")
+    _check(FileAccess.file_exists(SAVE_CODEC._path_for(legacy_id)), "legacy NPC memory is copied into the new save format")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(legacy_path))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_CODEC._path_for(legacy_id)))
+
     print("NPC BRAIN TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
