@@ -184,7 +184,7 @@ for side in [-1,1]:
    tile.rotation_euler[1]=side*math.radians(30)
  # Rafters run from the ridge to the eaves, spaced along the ridge.
  for y in [-4.0,-2.85,-1.7,-.55,.6,1.75,2.9,4.05]:
-  beam("concealed roof rafter",(0,y,8.34),(side*3.62,y,6.20),.13,.16,timber)
+  beam("concealed roof rafter",(0,y,8.18),(side*3.62,y,6.04),.13,.16,timber)
 # ridge cap tiles follow the full ridge line
 for y in [i*.42-4.2 for i in range(21)]:
  cube("ridge cap tile",(0,y,8.64),(.38,.48,.16),roof2,.06)
