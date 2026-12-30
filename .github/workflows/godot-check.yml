@@ -85,6 +85,8 @@ jobs:
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_asset_display.gd
       - name: Validate building mesh surfaces with software rendering
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_buildings.gd
+      - name: Validate terrain shader and biome control map with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_terrain_material.gd
       - name: Capture current NEXORA world screenshot
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
       - name: Upload current NEXORA world screenshot
