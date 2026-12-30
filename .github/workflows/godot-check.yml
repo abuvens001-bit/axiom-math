@@ -23,6 +23,7 @@ jobs:
         run: |
           blender -b --python-exit-code 1 --python tools/houses/make_houses.py -- "$PWD/assets/3d/houses"
           echo "SHEET_BASE64:$(base64 -w0 assets/3d/houses/preview/sheet.jpg)"
+          echo "CUTAWAY_BASE64:$(base64 -w0 assets/3d/houses/preview/inside.jpg)"
       - uses: actions/upload-artifact@v4
         with:
           name: nexora-houses
@@ -169,6 +170,17 @@ jobs:
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_terrain_material.gd
       - name: Validate the five house models in the village and measure rendering
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_houses.gd
+      - name: Upload house village and interior screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-house-screenshots
+          path: |
+            build/houses-*.png
+            build/inside-*.png
+            build/door-open.png
+          if-no-files-found: warn
+          retention-days: 30
       - name: Capture current NEXORA world screenshot
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
       - name: Upload current NEXORA world screenshot
@@ -242,6 +254,10 @@ jobs:
           godot --headless --path . --export-debug Android build/nexora-debug.apk
           test -s build/nexora-debug.apk
           ls -l build/nexora-debug.apk
+      - name: Check that the debug APK carries all five houses and their textures
+        run: |
+          command -v python3 || { apt-get update && apt-get install -y python3; }
+          python3 tools/check_house_apk.py build/nexora-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

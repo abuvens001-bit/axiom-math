@@ -221,7 +221,22 @@ func _setup_erosion_noise() -> void:
     erosion_noise.domain_warp_amplitude = 3.2
     erosion_noise.domain_warp_frequency = 0.022
 
+# Level building pads under the five houses with walk-in interiors, so the
+# ground never pokes through their floors. Keep in step with the village layout.
+const HOUSE_PADS: Array[Vector2] = [Vector2(-10, -8), Vector2(8, 0), Vector2(-18, 12), Vector2(13, 10), Vector2(0, 30)]
+const PAD_FLAT_RADIUS := 4.6
+const PAD_BLEND_RADIUS := 7.0
+
 func _height_at(x: float, z: float) -> float:
+    var height := _natural_height_at(x, z)
+    for pad in HOUSE_PADS:
+        var distance := pad.distance_to(Vector2(x, z))
+        if distance < PAD_BLEND_RADIUS:
+            var weight := 1.0 - smoothstep(PAD_FLAT_RADIUS, PAD_BLEND_RADIUS, distance)
+            height = lerpf(height, _natural_height_at(pad.x, pad.y), weight)
+    return height
+
+func _natural_height_at(x: float, z: float) -> float:
     var broad := erosion_noise.get_noise_2d(x, z)
     var detail := erosion_noise.get_noise_2d(x * 2.7 + 81.0, z * 2.7 - 37.0)
     var ridge := 1.0 - absf(erosion_noise.get_noise_2d(x * 0.55, z * 0.55))
@@ -1071,6 +1086,13 @@ func _ground_under(screen_pos: Vector2) -> Vector3:
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     var collider = hit.get("collider") if not hit.is_empty() else null
+    # A door under the finger wins over the nearby-unit assistance below.
+    if collider != null and collider.has_meta("house_door"):
+        var house = collider.get_parent()
+        var door_name: String = collider.get_meta("house_door")
+        house.toggle_door(door_name)
+        hint_label.text = "Door %s • Tap the house to look inside" % ("opened" if house.is_door_open(door_name) else "closed")
+        return
     if collider != null and collider.is_in_group("units"):
         _set_selected(collider)
         return
@@ -1090,6 +1112,9 @@ func _select_or_move(screen_pos: Vector2) -> void:
             nearest_unit = candidate
     if nearest_unit != null:
         _set_selected(nearest_unit)
+    elif selected_unit == null and collider != null and collider.is_in_group("buildings") and collider.has_interior:
+        collider.cycle_view()
+        hint_label.text = "Looking inside • Tap again to change the view" if collider.view_level > 0 else "Roof restored"
     elif not hit.is_empty() and selected_unit != null:
         selected_unit.set_destination(hit.position)
 

@@ -33,6 +33,16 @@ func _ready() -> void:
     _make_roof_tiles()
     _make_special_detail()
 
+# One material per name across all houses, so identical textures are kept in memory once.
+static var _shared_materials := {}
+var has_interior := false
+var view_level := 0 # 0 whole house, 1 roof off, 2 roof and upper storey off
+var doors := {} # name -> {body, angle, open, upper, shape}
+var _roof_shapes: Array[CollisionShape3D] = []
+var _lights: Array[OmniLight3D] = []
+const INTERIOR_VISIBLE_RANGE := 45.0
+const DOOR_SECONDS := 0.45
+
 func _load_model() -> bool:
     if model_id.is_empty() or not ResourceLoader.exists(HOUSE_DIR + model_id + ".glb"):
         return false
@@ -40,20 +50,129 @@ func _load_model() -> bool:
     if not report is Dictionary or not report.has(model_id):
         push_warning("House collision data is missing for " + model_id)
         return false
+    var data: Dictionary = report[model_id]
     var model: Node3D = (load(HOUSE_DIR + model_id + ".glb") as PackedScene).instantiate()
     model.name = "HouseModel"
     add_child(model)
+    _share_materials(model)
     var index := 0
-    for box in report[model_id]["collision"]:
-        var collision := CollisionShape3D.new()
+    for box in data["collision"]:
+        var collision := _box_shape(_vec(box["size"]))
         collision.name = "CollisionShape3D" if index == 0 else "CollisionShape3D%d" % index
-        var shape := BoxShape3D.new()
-        shape.size = Vector3(box["size"][0], box["size"][1], box["size"][2])
-        collision.shape = shape
-        collision.position = Vector3(box["position"][0], box["position"][1], box["position"][2])
+        collision.position = _vec(box["position"])
+        collision.rotation.z = float(box["tilt"])
         add_child(collision)
+        if box["group"] == "Roof":
+            _roof_shapes.append(collision)
         index += 1
+    for entry in data["doors"]:
+        _make_door(model, entry)
+    for entry in data["lights"]:
+        var light := OmniLight3D.new()
+        light.position = _vec(entry["position"])
+        light.omni_range = float(entry["range"])
+        light.light_color = Color(1.0, 0.76, 0.48)
+        light.light_energy = 1.2
+        light.visible = false
+        add_child(light)
+        _lights.append(light)
+    has_interior = true
+    _update_interior()
     return true
+
+func _vec(values: Array) -> Vector3:
+    return Vector3(values[0], values[1], values[2])
+
+func _box_shape(size: Vector3) -> CollisionShape3D:
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size
+    collision.shape = shape
+    return collision
+
+func _share_materials(model: Node) -> void:
+    for node in model.find_children("*", "MeshInstance3D", true, false):
+        var mesh: Mesh = node.mesh
+        for i in range(mesh.get_surface_count()):
+            var material := mesh.surface_get_material(i)
+            if material == null or material.resource_name.is_empty():
+                continue
+            if not _shared_materials.has(material.resource_name):
+                _shared_materials[material.resource_name] = material
+            mesh.surface_set_material(i, _shared_materials[material.resource_name])
+
+func _make_door(model: Node, entry: Dictionary) -> void:
+    var visual := model.find_child(str(entry["name"]), true, false) as Node3D
+    if visual == null:
+        push_warning("House door is missing: %s %s" % [model_id, entry["name"]])
+        return
+    var body := AnimatableBody3D.new()
+    body.name = str(entry["name"]) + "Body"
+    body.sync_to_physics = false
+    body.position = _vec(entry["hinge"])
+    body.set_meta("house_door", str(entry["name"]))
+    var collision := _box_shape(_vec(entry["size"]))
+    collision.position = _vec(entry["offset"])
+    body.add_child(collision)
+    add_child(body)
+    visual.reparent(body, false)
+    visual.position = Vector3.ZERO
+    doors[str(entry["name"])] = {"body": body, "angle": float(entry["angle"]), "open": false, "upper": bool(entry["upper"])}
+
+func is_door_open(door_name: String) -> bool:
+    return doors.has(door_name) and doors[door_name]["open"]
+
+func set_door_open(door_name: String, open: bool, instant := false) -> void:
+    if not doors.has(door_name) or doors[door_name]["open"] == open:
+        return
+    var door: Dictionary = doors[door_name]
+    door["open"] = open
+    var target := deg_to_rad(door["angle"]) if open else 0.0
+    var body: Node3D = door["body"]
+    if instant:
+        body.rotation.y = target
+    else:
+        create_tween().tween_property(body, "rotation:y", target, DOOR_SECONDS)
+    _update_interior()
+
+func toggle_door(door_name: String) -> void:
+    set_door_open(door_name, not is_door_open(door_name))
+
+# Look inside: hide the roof, then the upper storey, then restore the whole house.
+func set_view_level(level: int) -> void:
+    if not has_interior:
+        return
+    view_level = level
+    var model := get_node("HouseModel")
+    var roof := model.find_child("Roof", true, false) as Node3D
+    var upper := model.find_child("Upper", true, false) as Node3D
+    if roof != null:
+        roof.visible = level < 1
+    if upper != null:
+        upper.visible = level < 2
+    for door in doors.values():
+        if door["upper"]:
+            door["body"].visible = level < 2
+    # A hidden roof must not swallow taps aimed at the rooms.
+    for shape in _roof_shapes:
+        shape.disabled = level > 0
+    _update_interior()
+
+func cycle_view() -> void:
+    var levels := 3 if get_node("HouseModel").find_child("Upper", true, false) != null else 2
+    set_view_level((view_level + 1) % levels)
+
+# Android: furniture is skipped from far away and lamps only burn when they can be seen.
+func _update_interior() -> void:
+    var opened := view_level > 0
+    for door in doors.values():
+        opened = opened or door["open"]
+    for light in _lights:
+        light.visible = opened
+    var interior := get_node("HouseModel").find_child("Interior", true, false)
+    if interior != null:
+        for node in interior.find_children("*", "MeshInstance3D", true, false):
+            node.visibility_range_end = 0.0 if opened else INTERIOR_VISIBLE_RANGE
 
 func _select_profile() -> void:
     var n := building_name.to_lower()
