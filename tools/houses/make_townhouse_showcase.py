@@ -159,6 +159,7 @@ bpy.ops.object.light_add(type="AREA",location=(2,-8,12)); bpy.context.object.dat
 bpy.ops.object.camera_add(location=(12,-17,12)); cam=bpy.context.object; target=Vector((0,0,4)); cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler(); cam.data.lens=48; bpy.context.scene.camera=cam
 scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
 scene.render.resolution_x=1500; scene.render.resolution_y=1200; scene.render.resolution_percentage=100
+scene.render.image_settings.color_mode="RGBA"
 scene.render.image_settings.file_format="PNG"; scene.render.filepath=os.path.join(OUT,"townhouse_preview.png")
 bpy.ops.render.render(write_still=True)
 # export GLB
