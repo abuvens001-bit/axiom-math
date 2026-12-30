@@ -57,6 +57,38 @@ cube("front lintel above entry",(0,-3.82,3.75),(1.75,.25,.28),timber)
 # internal partitions
 cube("ground room partition",(0.9,.15,2.35),(.16,7.1,2.7),plaster)
 cube("upper room partition",(-.8,.25,5.35),(.14,7.0,2.45),plaster)
+# Close the two upper gable ends with real triangular plaster geometry.
+def gable_infill(name, y, outward):
+    verts=[(-3.28,y,6.72),(3.28,y,6.72),(0,y,8.48)]
+    mesh=bpy.data.meshes.new(name+" mesh")
+    mesh.from_pydata(verts,[],[(0,1,2)])
+    mesh.materials.append(plaster)
+    obj=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(obj)
+    solid=obj.modifiers.new("gable wall thickness","SOLIDIFY"); solid.thickness=.20
+    bevel=obj.modifiers.new("soft plaster edges","BEVEL"); bevel.width=.025; bevel.segments=2
+    return obj
+gable_infill("front triangular plaster gable",-3.82,-1)
+gable_infill("rear triangular plaster gable",3.82,1)
+# Decorative exposed half-timbering in the front gable.
+beam("front gable tie beam",(-3.25,-3.99,6.78),(3.25,-3.99,6.78),.16,.16,timber)
+beam("front gable left brace",(-3.0,-3.99,6.82),(0,-3.99,8.38),.13,.14,timber)
+beam("front gable right brace",(3.0,-3.99,6.82),(0,-3.99,8.38),.13,.14,timber)
+beam("rear gable tie beam",(-3.25,3.99,6.78),(3.25,3.99,6.78),.16,.16,timber)
+beam("rear gable left brace",(-3.0,3.99,6.82),(0,3.99,8.38),.13,.14,timber)
+beam("rear gable right brace",(3.0,3.99,6.82),(0,3.99,8.38),.13,.14,timber)
+# Stone quoins and projecting sills make the street facade less flat.
+for side_x in [-3.30,3.30]:
+    for z in [1.25,1.62,1.99,2.36,2.73,3.10,3.47,4.30,4.67,5.04,5.41,5.78,6.15,6.52]:
+        cube("front facade corner stone",(side_x,-3.98,z),(.28,.20,.28),stone2,.035)
+for wx in [-2.1,2.1]:
+    cube("projecting carved stone window sill",(wx,-4.10,4.94),(1.22,.32,.14),stone2,.025)
+    cube("stone window lintel",(wx,-4.08,6.16),(1.12,.20,.13),stone2,.025)
+# timber-framed entry canopy and forged hanging lantern
+beam("entry canopy front beam",(-1.05,-4.42,3.45),(1.05,-4.42,3.45),.13,.14,timber)
+beam("entry canopy left brace",(-1.02,-4.05,3.35),(-1.02,-4.42,3.02),.10,.10,timber)
+beam("entry canopy right brace",(1.02,-4.05,3.35),(1.02,-4.42,3.02),.10,.10,timber)
+cube("entry lantern body",(-1.28,-4.12,2.85),(.22,.20,.34),iron,.025)
+sphere("lantern warm glass",(-1.28,-4.235,2.85),(.075,.025,.12),fire)
 # timber frame posts, plates, diagonal braces
 for z in [1.12,3.72,4.25,6.72]:
  for x in [-3.34,-2.25,0,2.25,3.34]:
