@@ -576,7 +576,7 @@ func _populate_starting_village() -> void:
         Vector3(15.0, 0.0, 5.0),    # east residential plot
         Vector3(0.0, 0.0, 12.0),    # central Village Hall
         Vector3(7.0, 0.0, 12.0),    # market townhouse beside the square
-        Vector3(10.0, 0.0, 5.0),    # merchant house by the eastern approach
+        Vector3(10.0, 0.0, -2.0),   # merchant house by the eastern approach
         Vector3(0.0, 0.0, 21.0),    # lodge on the southern road
         Vector3(-9.0, 0.0, 22.0),   # west outer home
         Vector3(15.0, 0.0, 20.0),   # east outer home
