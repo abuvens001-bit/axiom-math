@@ -166,10 +166,24 @@ func _run() -> void:
         _check(str(need_choice.get("action")) == "eat", "urgent hunger influences autonomous destination selection")
 
     if mother != null and father != null:
-        game.call("resolve_npc_social_encounter", mother)
         var mother_brain: Variant = mother.get("brain")
         var father_brain: Variant = father.get("brain")
+        mother_brain.relationships["family_parent_b"] = 0.0
+        father_brain.relationships["family_parent_a"] = 0.0
+        mother_brain.stress = 0.1
+        father_brain.stress = 0.1
+        game.call("resolve_npc_social_encounter", mother)
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
+        mother_brain.life_goal = "help_neighbors"
+        mother_brain.hunger = 0.0
+        mother_brain.energy = 1.0
+        mother_brain.social_need = 0.0
+        mother_brain.stress = 0.0
+        var goal_choice: Dictionary = mother_brain.choose_autonomous_candidate([
+            {"poi_id":"village_square","action":"socialize","need":"social"},
+            {"poi_id":"home_mother","action":"rest_at_home","need":"energy"}
+        ])
+        _check(str(goal_choice.get("action")) == "socialize", "personal life goals influence autonomous decisions")
         _check(not str(mother_brain.life_goal).is_empty() and not str(father_brain.life_goal).is_empty(), "NPCs receive persistent role-appropriate personal life goals")
         mother_brain.stress = 0.9
         father_brain.stress = 0.9
