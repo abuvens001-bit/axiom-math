@@ -647,9 +647,10 @@ func perform_npc_activity(npc: Node, action: String) -> void:
                 brain.record_experience("patrol_shift", {"location": "watchtower"})
         "train_and_guard":
             if brain != null: brain.record_experience("training_shift", {"location": "training_yard"})
-        "eat_breakfast", "eat_lunch", "eat_dinner":
+        "eat_breakfast", "eat_lunch", "eat_dinner", "visit_inn":
             if brain != null:
                 brain.set_morale(minf(1.0, float(brain.morale) + 0.025))
+                brain.satisfy_need("hunger", 0.45 if action != "visit_inn" else 0.28)
                 brain.remember("meal_taken", {"meal": action, "day_minute": int(village_time_minutes)})
         "sleep":
             if brain != null: brain.set_morale(minf(1.0, float(brain.morale) + 0.035))
@@ -662,18 +663,25 @@ func perform_npc_activity(npc: Node, action: String) -> void:
         "socialize", "talk_to_residents":
             if brain != null:
                 brain.trust = minf(1.0, float(brain.trust) + 0.01)
+                brain.satisfy_need("social", 0.16)
                 brain.remember("spontaneous_social", {"action": action, "day_minute": int(village_time_minutes)})
         "relax", "rest_at_home":
             if brain != null:
                 brain.set_morale(minf(1.0, float(brain.morale) + 0.02))
+                brain.satisfy_need("energy", 0.18)
+                brain.satisfy_need("stress", 0.12)
                 brain.remember("spontaneous_rest", {"action": action})
         "visit_inn":
             if brain != null: brain.remember("visited_inn", {"day_minute": int(village_time_minutes)})
         "help_garden":
             food += 1
             if brain != null: brain.record_experience("voluntary_help", {"task": "garden"})
-        "visit_schoolyard", "watch_training", "observe_training", "check_watch", "practice_optional":
-            if brain != null: brain.record_experience("optional_activity", {"action": action})
+        "visit_schoolyard", "watch_training", "observe_training", "check_watch", "practice_optional", "play":
+            if brain != null:
+                brain.satisfy_need("curiosity", 0.2)
+                brain.record_experience("optional_activity", {"action": action})
+        "wander":
+            if brain != null: brain.satisfy_need("curiosity", 0.08)
     _update_hud()
 
 func get_village_poi_position(poi_id: String) -> Vector3:
