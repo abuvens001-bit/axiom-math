@@ -167,7 +167,15 @@ for y in [i*.42-4.2 for i in range(21)]:
 cube("stone fireplace surround",(2.05,2.95,2.0),(1.25,.42,1.8),stone,.04)
 cube("fireplace black opening",(2.05,2.70,1.75),(.78,.05,.95),iron,.02)
 for i in range(4): sphere("embers",(1.85+i*.13,2.62,1.42),(.10,.06,.09),fire)
-cube("chimney stack",(2.05,3.15,6.1),(.85,.9,4.3),stone,.05)
+# Masonry chimney rises clearly above the roof and receives a proper stone crown.
+cube("chimney masonry shaft",(2.05,3.15,6.65),(.78,.82,5.1),stone,.05)
+for z in [5.0,5.65,6.3,6.95,7.6,8.25]:
+    cube("chimney dressed stone course",(2.05,2.72,z),(.84,.10,.12),stone2,.025)
+cube("chimney stone crown",(2.05,3.15,9.24),(1.12,1.14,.22),stone2,.045)
+cube("chimney dark flue opening",(2.05,3.15,9.365),(.48,.50,.035),iron,.01)
+for dx in [-.36,.36]:
+    for dy in [-.36,.36]:
+        cube("chimney crown corner block",(2.05+dx,3.15+dy,9.24),(.20,.20,.25),stone,.025)
 # beds ground + upper
 def bed(x,y,z):
  cube("bed frame",(x,y,z+.35),(1.65,2.15,.35),wood2,.06)
