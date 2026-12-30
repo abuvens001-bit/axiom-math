@@ -54,7 +54,7 @@ func _run_test() -> void:
     _check(bool(perception.get("forward", false)), "NPC physics ray detects the wall in its real 3D world")
     _check(not (bool(perception.get("left", false)) and bool(perception.get("right", false))), "at least one side probe identifies a traversable direction")
 
-    npc.set_destination(Vector3(0.0, 0.0, -8.0))
+    npc.call("set_destination", Vector3(0.0, 0.0, -8.0))
     var minimum_x := npc.global_position.x
     var maximum_x := npc.global_position.x
     for frame in range(600):
@@ -67,7 +67,8 @@ func _run_test() -> void:
     _check(minimum_x < -1.35 or maximum_x > 1.35, "NPC physically steers sideways instead of walking through the obstacle")
     _check(not bool(npc.get("has_destination")), "NPC reaches the destination using CharacterBody3D physics")
     _check(npc.global_position.distance_to(Vector3(0.0, 0.0, -8.0)) < 0.65, "NPC ends near the requested destination")
-    _check(npc.brain != null and not npc.brain.gameplay_q.is_empty(), "NPC records learning feedback from physical navigation outcomes")
+    var learned_brain: Variant = npc.get("brain")
+    _check(learned_brain != null and not learned_brain.gameplay_q.is_empty(), "NPC records learning feedback from physical navigation outcomes")
 
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
     var report := FileAccess.open("res://build/npc_embodied_report.json", FileAccess.WRITE)
