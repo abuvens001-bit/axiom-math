@@ -19,6 +19,11 @@ var commander: Node3D
 var home_position := Vector3.ZERO
 var family_home_position := Vector3.ZERO
 var family_role := "villager"
+var current_activity := "idle"
+var current_activity_action := ""
+var current_poi_id := ""
+var current_schedule_key := ""
+var activity_elapsed_seconds := 0.0
 var pending_learning_state := ""
 var pending_learning_action := ""
 var think_clock := 0.0
@@ -313,6 +318,32 @@ func _learned_side_score(action: String) -> float:
 
 func _think() -> void:
     if brain == null:
+        return
+    var village_world := get_tree().get_first_node_in_group("village_world")
+    if village_world != null and village_world.has_method("get_npc_schedule"):
+        var schedule: Dictionary = village_world.call("get_npc_schedule", self)
+        var schedule_key := "%s|%s|%s" % [str(schedule.get("activity", "")), str(schedule.get("poi_id", "")), str(schedule.get("action", ""))]
+        if schedule_key == current_schedule_key:
+            return
+        current_schedule_key = schedule_key
+        current_activity = str(schedule.get("activity", "idle"))
+        current_activity_action = str(schedule.get("action", ""))
+        current_poi_id = str(schedule.get("poi_id", ""))
+        activity_elapsed_seconds = 0.0
+        brain.remember("daily_schedule", {
+            "activity": current_activity,
+            "action": current_activity_action,
+            "poi_id": current_poi_id,
+            "hour": int(schedule.get("hour", 0)),
+            "minute": int(schedule.get("minute", 0))
+        })
+        var target: Vector3 = schedule.get("target", Vector3.ZERO)
+        if target != Vector3.ZERO and Vector2(target.x - global_position.x, target.z - global_position.z).length() > 1.1:
+            _set_ai_destination(target)
+        else:
+            has_destination = false
+            velocity.x = 0.0
+            velocity.z = 0.0
         return
     var context := {}
     if npc_role == "village_family":
