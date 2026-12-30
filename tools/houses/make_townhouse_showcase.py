@@ -74,8 +74,15 @@ cube("upper front wall right pier",(2.96,-3.82,5.55),(.64,.22,1.28),plaster)
 for wx in [-2.1,2.1]:
  cube("upper window recessed backing",(wx,-3.69,5.55),(1.04,.08,1.18),timber,.015)
 # internal partitions
-cube("ground room partition",(0.9,.15,2.35),(.16,7.1,2.7),plaster)
-cube("upper room partition",(-.8,.25,5.35),(.14,7.0,2.45),plaster)
+# Ground-floor partition with a real doorway opening.
+cube("ground partition left pier",(0.9,-2.1125,2.35),(.16,2.575,2.7),plaster)
+cube("ground partition right pier",(0.9,2.0625,2.35),(.16,3.275,2.7),plaster)
+cube("ground partition doorway lintel",(0.9,-.2,3.4),(.18,1.25,.6),plaster)
+# Upper partition opens directly from the stairwell into the upper room.
+# The doorway spans the stairwell travel corridor at Y [-2.125, -0.575].
+cube("upper partition left pier",(-.8,-2.6875,5.35),(.14,1.125,2.45),plaster)
+cube("upper partition right pier",(-.8,1.5875,5.35),(.14,4.325,2.45),plaster)
+cube("upper partition stair passage lintel",(-.8,-1.35,6.375),(.16,1.55,.4),plaster)
 # Close the two upper gable ends with real triangular plaster geometry.
 def gable_infill(name, y, outward):
     verts=[(-3.28,y,6.72),(3.28,y,6.72),(0,y,8.48)]
