@@ -22,3 +22,7 @@ jobs:
         run: godot --headless --path . -s res://tests/test_npc_save_codec.gd
       - name: Test integrated NPC brain persistence and legacy compatibility
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
+      - name: Test embodied NPC runtime persistence
+        run: godot --headless --path . -s res://tests/test_npc_runtime_persistence.gd
+      - name: Test complete village world persistence
+        run: godot --headless --path . -s res://tests/test_world_persistence.gd
