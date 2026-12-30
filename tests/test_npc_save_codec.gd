@@ -36,6 +36,9 @@ func _run() -> void:
     _check(is_equal_approx(float(restored_relationships.get("neighbor_01", -1.0)), 0.8), "relationship values survive save/load")
     var restored_memories: Array = restored.get("memories", [])
     _check(restored_memories.size() == 1 and str(restored_memories[0].get("key", "")) == "helped_neighbor", "episodic memory entries survive save/load")
+    state["experience_points"] = 43
+    _check(SAVE_CODEC.save(npc_id, role, state), "existing NPC save can be atomically replaced")
+    _check(int(SAVE_CODEC.load(npc_id, role).get("experience_points", -1)) == 43, "latest NPC state replaces the previous save")
     _check(SAVE_CODEC.load(npc_id, "common_knight").is_empty(), "save cannot be loaded under a different role")
     _check(SAVE_CODEC.load("different_npc", role).is_empty(), "save cannot be loaded under a different identity")
 
