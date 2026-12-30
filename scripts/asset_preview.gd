@@ -4,7 +4,7 @@ const ASSETS := [
     {"path": "res://assets/3d/animated/armor_silver.glb", "label": "Silver plate armor", "animation": "ShowcaseTurn"},
     {"path": "res://assets/3d/animated/model_img.glb", "label": "IMG model", "animation": "ShowcaseTurn"},
     {"path": "res://assets/3d/animated/sample.glb", "label": "Sample model", "animation": "ShowcaseTurn"},
-    {"path": "res://assets/3d/base/man_base_character_rigged.glb", "label": "Rigged human base", "animation": "Walk"}
+    {"path": "res://assets/3d/base/man_base_character_rigged.glb", "label": "Rigged human base", "animation": "Walk", "target_height": 1.85}
 ]
 const TARGET_HEIGHT := 3.0
 const SPACING := 4.5
@@ -34,15 +34,31 @@ func _add_asset(info: Dictionary, index: int) -> void:
         model.queue_free()
         return
 
-    var factor := TARGET_HEIGHT / maxf(bounds.size.y, 0.001)
-    model.scale = Vector3.ONE * factor
+    var has_skinned_mesh := false
+    for node in model.find_children("*", "MeshInstance3D", true, false):
+        if (node as MeshInstance3D).skin != null:
+            has_skinned_mesh = true
+            break
+
+    var display_height := float(info.get("target_height", TARGET_HEIGHT))
+    var factor := 1.0
+    var collision_size := Vector3(0.6, display_height, 0.4)
     var x_position := (float(index) - 1.5) * SPACING
-    model.position = Vector3(x_position, -bounds.position.y * factor, 0.0)
+    if has_skinned_mesh:
+        # Preserve the imported armature transform; static mesh bounds do not
+        # include the final deformation produced by the skeleton skinning.
+        model.scale = Vector3.ONE
+        model.position = Vector3(x_position, 0.0, 0.0)
+    else:
+        factor = display_height / maxf(bounds.size.y, 0.001)
+        model.scale = Vector3.ONE * factor
+        model.position = Vector3(x_position, -bounds.position.y * factor, 0.0)
+        collision_size = bounds.size * factor
 
     _play_animation(model, info["path"], info["animation"])
-    _add_collision_proxy(x_position, bounds.size * factor)
-    _add_label(info["label"], x_position)
-    print("ANIMATED_ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | scale=", factor)
+    _add_collision_proxy(x_position, collision_size)
+    _add_label(info["label"], x_position, display_height)
+    print("ANIMATED_ASSET_PREVIEW: ", info["path"], " | bounds=", bounds.size, " | skinned=", has_skinned_mesh, " | scale=", factor)
 
 func _play_animation(model: Node3D, asset_path: String, preferred: String) -> void:
     var players := model.find_children("*", "AnimationPlayer", true, false)
@@ -92,10 +108,10 @@ func _add_collision_proxy(x_position: float, size: Vector3) -> void:
     body.add_child(collision)
     add_child(body)
 
-func _add_label(label_text: String, x_position: float) -> void:
+func _add_label(label_text: String, x_position: float, display_height: float) -> void:
     var label := Label3D.new()
     label.text = label_text
-    label.position = Vector3(x_position, TARGET_HEIGHT + 0.35, 0.0)
+    label.position = Vector3(x_position, display_height + 0.35, 0.0)
     label.font_size = 32
     label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     add_child(label)
