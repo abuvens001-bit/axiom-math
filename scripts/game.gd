@@ -1081,7 +1081,7 @@ func _select_or_move(screen_pos: Vector2) -> void:
     var nearest_unit: Node3D = null
     var nearest_distance := 48.0
     for candidate in units:
-        if not is_instance_valid(candidate) or camera.is_position_behind(candidate.global_position):
+        if not is_instance_valid(candidate):
             continue
         var screen_position := camera.unproject_position(candidate.global_position + Vector3(0.0, 0.8, 0.0))
         var distance := screen_position.distance_to(screen_pos)
