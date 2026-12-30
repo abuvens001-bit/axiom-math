@@ -47,6 +47,7 @@ var stress := 0.12
 var personality := {"sociability":0.5,"curiosity":0.5,"discipline":0.5,"bravery":0.5}
 var relationships: Dictionary = {}
 var recent_decisions: Array[String] = []
+var life_goal := "help_the_village"
 
 func initialize_personality() -> void:
     var seed_value := abs(hash(npc_id))
@@ -58,6 +59,13 @@ func initialize_personality() -> void:
         "discipline": local_rng.randf_range(0.35, 0.98),
         "bravery": local_rng.randf_range(0.2, 0.9)
     }
+    var goals_by_role := {
+        "village_family": ["support_family", "become_skilled_crafter", "help_neighbors", "explore_the_world"],
+        "elite_commander": ["protect_the_village", "earn_respect", "train_the_guard"],
+        "common_knight": ["master_combat_training", "protect_companions", "earn_honor"]
+    }
+    var goals: Array = goals_by_role.get(role, ["help_the_village"])
+    life_goal = str(goals[local_rng.randi_range(0, goals.size() - 1)])
 
 func advance_needs(delta: float, is_active: bool = false) -> void:
     var scale := maxf(delta, 0.0)
@@ -243,7 +251,7 @@ func save_memory() -> void:
         "skill_level": skill_level, "trust": trust, "mood": mood,
         "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history,
         "needs": {"hunger": hunger, "energy": energy, "social_need": social_need, "curiosity": curiosity, "stress": stress},
-        "personality": personality, "relationships": relationships
+        "personality": personality, "relationships": relationships, "life_goal": life_goal
     }, "\t"))
 
 func load_memory() -> void:
@@ -267,6 +275,7 @@ func load_memory() -> void:
     curiosity = float(saved_needs.get("curiosity", curiosity))
     stress = float(saved_needs.get("stress", stress))
     relationships = parsed.get("relationships", {})
+    life_goal = str(parsed.get("life_goal", life_goal))
     var saved_personality: Dictionary = parsed.get("personality", {})
     if not saved_personality.is_empty():
         personality = saved_personality
