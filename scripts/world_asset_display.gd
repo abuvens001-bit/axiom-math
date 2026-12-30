@@ -35,6 +35,15 @@ func _spawn_world_model(world: Node, info: Dictionary) -> void:
     model.name = path.get_file().get_basename()
     _remove_empty_mesh_nodes(model)
     world.add_child(model)
+
+    # The dummy renderer used by --headless cannot provide reliable mesh bounds.
+    # Keep asset import/scene checks renderer-independent; full bounds and placement
+    # are validated by the software-rendered Xvfb test.
+    if DisplayServer.get_name() == "headless":
+        imported_models.append(model)
+        print("GAME_WORLD_MODEL_IMPORTED_HEADLESS: ", path)
+        return
+
     var bounds := _combined_bounds(model)
     if bounds.size.y <= 0.001:
         push_error("World model has no measurable mesh bounds: " + path)
