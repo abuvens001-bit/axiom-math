@@ -194,6 +194,12 @@ for side in [-1,1]:
  mesh.materials.append(roof_underlay)
  underlay=bpy.data.objects.new("roof underlay plane",mesh)
  bpy.context.collection.objects.link(underlay)
+ # Give the sheathing real thickness so no structural beam can show through
+ # the small staggered gaps between individual roof tiles.
+ solid=underlay.modifiers.new("continuous roof sheathing thickness","SOLIDIFY")
+ solid.thickness=.18
+ solid.offset=-1.0
+ solid.use_rim=True
  # Tiles advance outward from the ridge along X; each tile is tilted with the roof pitch.
  for row in range(11):
   t=(row+.5)/11
