@@ -47,7 +47,7 @@ const statusEl=document.getElementById('status'),metrics=document.getElementById
 const targetSelect=document.getElementById('target');
 const token=location.hash.slice(1);
 let ws=null,frames=0,lastLatency=0,yaw=0,pitch=.62,distance=34,mode='overview';
-let dragging=false,lastX=0,lastY=0,retryTimer=null;
+let dragging=false,lastX=0,lastY=0,retryTimer=null,lastFrameAt=0;
 function sendControl(extra={}){
   if(!ws||ws.readyState!==WebSocket.OPEN)return;
   ws.send(JSON.stringify({type:'camera',mode,yaw,pitch,distance,...extra}));
@@ -59,6 +59,7 @@ function setMode(next){
   else sendControl();
 }
 function connect(){
+  if(!token){statusEl.textContent='Требуется токен доступа в адресе страницы';return;}
   const scheme=location.protocol==='https:'?'wss:':'ws:';
   ws=new WebSocket(scheme+'//'+location.hostname+':8081);
   ws.binaryType='arraybuffer';
@@ -86,7 +87,7 @@ function connect(){
     lastLatency=header.getUint32(4,true);
     try{
       const bitmap=await createImageBitmap(new Blob([event.data.slice(8)],{type:'image/jpeg'}));
-      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();frames++;
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();frames++;lastFrameAt=Date.now();
     }finally{if(socket.readyState===WebSocket.OPEN)socket.send('ack:'+seq);}
   };
   socket.onclose=event=>{
@@ -123,7 +124,8 @@ targetSelect.onchange=()=>{
 };
 setInterval(()=>{
   if(ws&&ws.readyState===WebSocket.OPEN){
-    statusEl.textContent='LIVE';
+    const live=lastFrameAt>0&&Date.now()-lastFrameAt<2500;
+    statusEl.textContent=live?'LIVE':'Ожидание кадров…';
     metrics.textContent=frames+' FPS · задержка подтверждения '+lastLatency+' мс · режим: '+mode;
   }
   frames=0;
