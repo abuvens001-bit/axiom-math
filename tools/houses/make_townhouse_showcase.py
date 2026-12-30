@@ -103,25 +103,24 @@ for i in range(6):
  x=-2.5+i*.36; z=1.45+i*.47
  beam("stair baluster",(x,-.72,z-.25),(x,-.72,z+.25),.055,.055,wood2)
 beam("stair handrail",(-2.7,-.72,1.55),(-.55,-.72,4.35),.09,.09,timber)
-# roof ridge + two pitched planes using tile rows
+# roof ridge + two properly pitched planes; ridge runs along the building length (Y)
 beam("ridge beam",(0,-4.45,8.55),(0,4.2,8.55),.24,.24,timber)
 for side in [-1,1]:
- # roof plane from ridge to eaves, tile rows along slope
+ # Tiles advance outward from the ridge along X; each tile is tilted with the roof pitch.
  for row in range(11):
-  t=(row+.5)/11; z=8.45-t*2.15; ybase=-4.55+ t*8.95
-  for col in range(14):
-   x=-3.65+col*.56+(row%2)*.28
-   # slope plane orientation around X
-   y=ybase
-   tile=cube("individual overlapping terracotta roof tile",(x,y,z),(.52,1.02,.09),roof if (row+col)%4 else roof2,.045)
-   tile.rotation_euler[0]=side*math.radians(27)
- # rafters visible beneath eaves
- for x in [-3.3,-2.2,-1.1,0,1.1,2.2,3.3]:
-  beam("exposed roof rafter",(x,-4.35,6.35),(x,0,8.5),.13,.16,timber)
-  beam("exposed roof rafter",(x,0,8.5),(x,4.15,6.35),.13,.16,timber)
-# ridge cap
+  t=(row+.5)/11
+  x=side*t*3.72
+  z=8.48-t*2.12
+  for col in range(15):
+   y=-4.28+col*.59+(row%2)*.295
+   tile=cube("individual overlapping terracotta roof tile",(x,y,z),(.82,.55,.09),roof if (row+col)%4 else roof2,.035)
+   tile.rotation_euler[1]=side*math.radians(30)
+ # Rafters run from the ridge to the eaves, spaced along the ridge.
+ for y in [-4.0,-2.85,-1.7,-.55,.6,1.75,2.9,4.05]:
+  beam("exposed roof rafter",(0,y,8.5),(side*3.62,y,6.34),.13,.16,timber)
+# ridge cap tiles follow the full ridge line
 for y in [i*.42-4.2 for i in range(21)]:
- cube("ridge cap tile",(0,y,8.62),(.36,.48,.16),roof2,.06)
+ cube("ridge cap tile",(0,y,8.64),(.38,.48,.16),roof2,.06)
 # interiors: hearth and chimney
 cube("stone fireplace surround",(2.05,2.95,2.0),(1.25,.42,1.8),stone,.04)
 cube("fireplace black opening",(2.05,2.70,1.75),(.78,.05,.95),iron,.02)
