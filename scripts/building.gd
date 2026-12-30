@@ -126,6 +126,10 @@ func _batch(label: String, transforms: Array[Transform3D], material: Material) -
 func _scaled_box(pos: Vector3, size: Vector3) -> Transform3D:
     return Transform3D(Basis.IDENTITY.scaled(size), pos)
 
+func _scaled_rotated_box(pos: Vector3, size: Vector3, rotation_z: float) -> Transform3D:
+    var basis := Basis(Vector3(0, 0, 1), rotation_z).scaled(size)
+    return Transform3D(basis, pos)
+
 func _make_frame() -> void:
     var t: Array[Transform3D] = []
     var y0 := 0.48
@@ -167,7 +171,8 @@ func _make_roof_tiles() -> void:
             for col in range(5):
                 var z := -house_depth * 0.48 + float(col) * (house_depth * 0.24)
                 var y := roof_y - float(row) * (roof_height * 0.16)
-                t.append(_scaled_box(Vector3(x, y, z), Vector3(0.48, 0.075, 0.52)))
+                var slope_angle := -side * atan(roof_height / (house_width * 0.5 + 0.31))
+                t.append(_scaled_rotated_box(Vector3(x, y, z), Vector3(0.48, 0.075, 0.52), slope_angle))
     _batch("Roof tile detailing", t, _mat(_roof_color().darkened(0.12)))
     _add_box("Roof ridge cap", Vector3(0.18, 0.18, house_depth + 0.72), Vector3(0, 0.34 + wall_height + roof_height - 0.08, 0), _mat(_roof_color().lightened(0.12)))
 
