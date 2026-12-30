@@ -1,0 +1,49 @@
+# Reusable NPC Foundation
+
+## Purpose
+Build and validate one reusable NPC framework before adding more NPC types. New NPCs must be assembled from shared systems plus data-driven role/personality profiles, not copied scripts or duplicated scenes.
+
+## Core architecture
+Keep these responsibilities separate and composable:
+
+1. **Identity and profile** — stable NPC ID, name, species/visual variant, role, faction, personality traits, skills, starting resources and permitted actions. Store role/personality values as data resources/configuration rather than branching throughout shared code.
+2. **Embodied actor** — one shared character scene/controller for transform, animation hooks, collision, health/state and interaction points. Visual meshes and animations are replaceable assets; gameplay logic must not depend on a particular model.
+3. **Locomotion** — shared navigation, path following, obstacle avoidance, gravity/floor handling and movement feedback. All role types use the same movement contract.
+4. **Perception** — shared sensing interface for nearby actors, objects, events and environment; perception results are inputs to decisions, not hard-coded role behavior.
+5. **Brain and decision-making** — shared goal selection/action interface. Role profiles provide goals, priorities and capabilities; the decision system evaluates options consistently.
+6. **Needs and state** — reusable needs such as hunger, energy, social connection, curiosity and stress, with configurable weights/rates per profile.
+7. **Schedule and autonomy** — shared time/schedule service. Mandatory schedule windows (sleep, meals, work or duty) constrain behavior; outside those windows NPCs retain free choice, subject to urgent needs, safety and squad/emergency overrides.
+8. **Memory and relationships** — reusable event/experience memory and relationship interface. Keep short-term context, durable memories and relationship values separable so memory implementations can evolve without rewriting NPC roles.
+9. **Interaction and activity outcomes** — common interaction/action contracts; activities update relevant needs, morale, skills/XP, trust, inventory/resources and world state through shared outcome handlers.
+10. **Learning and diagnostics** — shared feedback interface, deterministic test hooks, metrics and save/load support. Learning must not bypass safety, navigation or gameplay invariants.
+
+## Adding a new NPC type
+Create a new profile/configuration and supply only the differences:
+- role and allowed capabilities;
+- goal/action priorities and schedule;
+- personality and need weights;
+- skills, equipment and starting state;
+- visual model, animation set and optional interaction extensions.
+
+Examples of future profiles: peasant, farmer, craftsman, merchant, guard, knight, commander and child/resident. These are profile examples, not separate copies of the NPC brain or movement code.
+
+## Required contracts
+- Every NPC can be spawned, saved, loaded, inspected and removed through the same lifecycle.
+- Shared systems communicate through explicit typed interfaces/signals; avoid hidden dependencies on scene-tree names or a specific mesh.
+- Role-specific behavior is expressed through profile data or small plug-in components. Do not add role-specific conditionals to the universal movement/body code.
+- Missing optional visuals or empty meshes must fail safely without breaking the actor.
+- Navigation and interaction must remain valid on the Android target and Godot 4.3 Mobile GL Compatibility renderer.
+- Preserve existing schedule rules: required routine points occur in their configured windows; free-time autonomy remains available between them; urgent safety/emergency overrides take priority.
+
+## Validation gate before expanding the roster
+First validate one baseline resident end-to-end: spawn, perceive, choose a goal, move physically, avoid obstacles, perform an activity, update needs/state, interact socially, save/load and resume. Then run regression tests for all shared contracts and the village simulation. Only after this gate passes should additional profiles be added one at a time, each with profile-specific tests plus the full shared regression suite.
+
+## Current project constraints
+- Work on `feature/nexora-npc-student-brain` / PR #8 until explicitly authorized otherwise.
+- Keep Android/mobile performance in scope.
+- Do not weaken tests to obtain a green CI.
+- Do not merge PR #8, change `main`, or deploy without explicit user authorization.
+- The full new social-memory system remains deferred until the current CI baseline is green and its scope is approved.
+
+## Maintenance rule
+When a reusable NPC capability is improved, update the shared system and its tests once. Do not fork the implementation for each role. Record new shared contracts and regression cases here as the foundation evolves.
