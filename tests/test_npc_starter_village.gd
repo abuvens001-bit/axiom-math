@@ -108,6 +108,24 @@ func _run() -> void:
             social_schedule_valid = false
     _check(social_schedule_valid, "evening schedule switches residents to family/social time")
 
+    var mother: Node = null
+    var father: Node = null
+    var child: Node = null
+    for npc in units:
+        match str(npc.get("npc_id")):
+            "family_parent_a": mother = npc
+            "family_parent_b": father = npc
+            "family_child": child = npc
+    var food_before := int(game.get("food"))
+    var wood_before := int(game.get("wood"))
+    var child_xp_before := int(child.get("brain").experience_points) if child != null else -1
+    if mother != null: game.call("perform_npc_activity", mother, "tend_crops")
+    if father != null: game.call("perform_npc_activity", father, "gather_and_cut_wood")
+    if child != null: game.call("perform_npc_activity", child, "study_and_play")
+    _check(int(game.get("food")) == food_before + 1, "farmer NPC performs work and produces food")
+    _check(int(game.get("wood")) == wood_before + 1, "woodcutter NPC performs work and produces wood")
+    _check(child != null and int(child.get("brain").experience_points) > child_xp_before, "child NPC gains experience from study/play activity")
+
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
     var report := FileAccess.open("res://build/npc_starter_village_report.json", FileAccess.WRITE)
     if report != null:
