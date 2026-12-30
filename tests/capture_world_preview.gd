@@ -14,6 +14,12 @@ func _capture() -> void:
     get_root().add_child(scene)
     for frame in range(90):
         await process_frame
+    var starter_buildings: Array = scene.get("buildings")
+    var starter_units: Array = scene.get("units")
+    if starter_buildings.size() != 12 or starter_units.size() != 5:
+        push_error("Fresh world preview must contain exactly 12 starter buildings and 5 residents; got %d buildings and %d residents." % [starter_buildings.size(), starter_units.size()])
+        quit(1)
+        return
     var image := get_root().get_texture().get_image()
     if image.is_empty():
         push_error("World preview capture returned an empty image")
