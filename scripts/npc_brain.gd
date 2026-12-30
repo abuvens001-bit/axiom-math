@@ -266,9 +266,14 @@ func set_morale(value: float) -> void:
 func get_memory_snapshot() -> Array[Dictionary]:
     return memories.duplicate(true)
 
+func _memory_file_path() -> String:
+    # NPC IDs may come from profiles or saves; encode them before using them as filenames.
+    var safe_id := npc_id.to_utf8_buffer().hex_encode()
+    return MEMORY_DIR + "/" + safe_id + ".json"
+
 func save_memory() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MEMORY_DIR))
-    var file := FileAccess.open(MEMORY_DIR + "/" + npc_id + ".json", FileAccess.WRITE)
+    var file := FileAccess.open(_memory_file_path(), FileAccess.WRITE)
     if file == null:
         push_warning("NPC memory could not be saved for " + npc_id)
         return
@@ -282,7 +287,7 @@ func save_memory() -> void:
     }, "\t"))
 
 func load_memory() -> void:
-    var path := MEMORY_DIR + "/" + npc_id + ".json"
+    var path := _memory_file_path()
     if not FileAccess.file_exists(path):
         return
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
