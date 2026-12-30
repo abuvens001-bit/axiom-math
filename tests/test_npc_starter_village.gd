@@ -57,7 +57,8 @@ func _run() -> void:
         )
     _check(central_hall_valid, "central plot is a real procedural Village Hall at the heart of the settlement, not a cottage GLB")
 
-    var square_poi: Node3D = (game.get("village_pois") as Dictionary).get("village_square")
+    var square_pois: Dictionary = game.get("village_pois")
+    var square_poi: Node3D = square_pois.get("village_square")
     var square_valid := square_poi != null and Vector2(square_poi.global_position.x, square_poi.global_position.z).distance_to(Vector2(0.0, 8.0)) < 0.1
     _check(square_valid, "open village square is placed directly in front of the central hall")
 
