@@ -268,9 +268,11 @@ bpy.ops.render.render(write_still=True)
 for ob in hidden_for_cutaway:
     ob.hide_render = False
 # Side elevation isolates the stair flight and verifies that the final tread meets the landing.
-hidden_for_stair_view = []
+for ob in hidden_for_cutaway:
+    ob.hide_render = True
+hidden_for_stair_view = list(hidden_for_cutaway)
 for ob in bpy.data.objects:
-    if ob.name.startswith(("upper floor deck ", "upper floorboard seam")):
+    if ob.name.startswith(("upper floor deck ", "upper floorboard seam")) and ob not in hidden_for_stair_view:
         ob.hide_render = True
         hidden_for_stair_view.append(ob)
 cam.location = (0,-12,6)
