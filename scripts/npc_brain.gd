@@ -39,10 +39,87 @@ var learned_policy: Dictionary = {}
 var gameplay_q: Dictionary = {}
 var chat_history: Array[Dictionary] = []
 var last_state := ""
+var hunger := 0.18
+var energy := 0.92
+var social_need := 0.35
+var curiosity := 0.55
+var stress := 0.12
+var personality := {"sociability":0.5,"curiosity":0.5,"discipline":0.5,"bravery":0.5}
+var relationships: Dictionary = {}
+var recent_decisions: Array[String] = []
+
+func initialize_personality() -> void:
+    var seed_value := abs(hash(npc_id))
+    var local_rng := RandomNumberGenerator.new()
+    local_rng.seed = seed_value
+    personality = {
+        "sociability": local_rng.randf_range(0.2, 0.9),
+        "curiosity": local_rng.randf_range(0.2, 0.9),
+        "discipline": local_rng.randf_range(0.35, 0.98),
+        "bravery": local_rng.randf_range(0.2, 0.9)
+    }
+
+func advance_needs(delta: float, is_active: bool = false) -> void:
+    var scale := maxf(delta, 0.0)
+    hunger = clampf(hunger + scale * 0.00042, 0.0, 1.0)
+    energy = clampf(energy - scale * (0.00012 if is_active else 0.000035), 0.0, 1.0)
+    social_need = clampf(social_need + scale * (0.00016 * (1.1 - float(personality.get("sociability", 0.5)))), 0.0, 1.0)
+    curiosity = clampf(curiosity + scale * 0.00008, 0.0, 1.0)
+    stress = clampf(stress + scale * (0.00005 if is_active else -0.00003), 0.0, 1.0)
+
+func satisfy_need(need: String, amount: float = 0.2) -> void:
+    match need:
+        "hunger": hunger = clampf(hunger - amount, 0.0, 1.0)
+        "energy": energy = clampf(energy + amount, 0.0, 1.0)
+        "social": social_need = clampf(social_need - amount, 0.0, 1.0)
+        "curiosity": curiosity = clampf(curiosity - amount, 0.0, 1.0)
+        "stress": stress = clampf(stress - amount, 0.0, 1.0)
+
+func update_relationship(other_id: String, delta: float) -> void:
+    if other_id.is_empty() or other_id == npc_id:
+        return
+    var current := float(relationships.get(other_id, 0.0))
+    relationships[other_id] = clampf(current + delta, -1.0, 1.0)
+    trust = clampf(trust + delta * 0.15, 0.0, 1.0)
+    remember("relationship_change", {"other": other_id, "delta": delta})
+
+func get_relationship(other_id: String) -> float:
+    return float(relationships.get(other_id, 0.0))
+
+func choose_autonomous_candidate(candidates: Array) -> Dictionary:
+    if candidates.is_empty():
+        return {}
+    var best_score := -INF
+    var best: Dictionary = candidates[0]
+    for candidate in candidates:
+        if not candidate is Dictionary:
+            continue
+        var action := str(candidate.get("action", ""))
+        var poi_id := str(candidate.get("poi_id", ""))
+        var score := 0.15
+        match str(candidate.get("need", "")):
+            "hunger": score += hunger * 1.8
+            "energy": score += (1.0 - energy) * 1.7
+            "social": score += social_need * (0.9 + float(personality.get("sociability", 0.5)))
+            "curiosity": score += curiosity * (0.8 + float(personality.get("curiosity", 0.5)))
+            "duty": score += float(personality.get("discipline", 0.5)) * 0.8
+            "calm": score += stress * 0.7
+        score += float(candidate.get("personality_bonus", 0.0))
+        if recent_decisions.size() > 0 and recent_decisions.back() == action:
+            score -= 0.55
+        score += float(hash(npc_id + "|" + action + "|" + str(experience_points % 17)) % 100) / 1000.0
+        if score > best_score:
+            best_score = score
+            best = candidate
+    recent_decisions.append(str(best.get("action", "")))
+    while recent_decisions.size() > 5:
+        recent_decisions.pop_front()
+    return best.duplicate(true)
 
 func _init(p_role: String = "common_knight", p_npc_id: String = "npc") -> void:
     role = p_role if PROFILES.has(p_role) else "common_knight"
     npc_id = p_npc_id
+    initialize_personality()
 
 func get_profile() -> Dictionary:
     return PROFILES[role].duplicate(true)
@@ -163,7 +240,9 @@ func save_memory() -> void:
     file.store_string(JSON.stringify({
         "npc_id": npc_id, "role": role, "experience_points": experience_points,
         "skill_level": skill_level, "trust": trust, "mood": mood,
-        "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history
+        "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history,
+        "needs": {"hunger": hunger, "energy": energy, "social_need": social_need, "curiosity": curiosity, "stress": stress},
+        "personality": personality, "relationships": relationships
     }, "\t"))
 
 func load_memory() -> void:
@@ -180,3 +259,13 @@ func load_memory() -> void:
     memories.assign(parsed.get("memories", []))
     gameplay_q = parsed.get("gameplay_q", {})
     chat_history.assign(parsed.get("chat_history", []))
+    var saved_needs: Dictionary = parsed.get("needs", {})
+    hunger = float(saved_needs.get("hunger", hunger))
+    energy = float(saved_needs.get("energy", energy))
+    social_need = float(saved_needs.get("social_need", social_need))
+    curiosity = float(saved_needs.get("curiosity", curiosity))
+    stress = float(saved_needs.get("stress", stress))
+    relationships = parsed.get("relationships", {})
+    var saved_personality: Dictionary = parsed.get("personality", {})
+    if not saved_personality.is_empty():
+        personality = saved_personality
