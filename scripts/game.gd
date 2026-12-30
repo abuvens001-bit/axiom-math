@@ -1,6 +1,7 @@
 extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
+const NPC_FACTORY = preload("res://scripts/npc_factory.gd")
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
 const TERRAIN_SHADER = preload("res://shaders/terrain_triplanar.gdshader")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
@@ -858,29 +859,43 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
 
 func _spawn_starting_units() -> void:
-    var commander = UNIT_SCRIPT.new()
-    commander.position = Vector3(-1.5, _height_at(-1.5, 2.0), 2.0)
-    add_child(commander)
-    commander.configure_npc("elite_commander", null, {}, "commander_01")
+    var commander := NPC_FACTORY.spawn(self, {
+        "role": "elite_commander",
+        "npc_id": "commander_01",
+        "position": Vector3(-1.5, _height_at(-1.5, 2.0), 2.0)
+    })
+    if commander == null:
+        push_error("Could not create starter commander.")
+        return
     units.append(commander)
 
-    var knight = UNIT_SCRIPT.new()
-    knight.position = Vector3(1.5, _height_at(1.5, 2.0), 2.0)
-    add_child(knight)
-    knight.configure_npc("common_knight", commander, {}, "knight_01")
+    var knight := NPC_FACTORY.spawn(self, {
+        "role": "common_knight",
+        "npc_id": "knight_01",
+        "position": Vector3(1.5, _height_at(1.5, 2.0), 2.0),
+        "leader": commander
+    })
+    if knight == null:
+        push_error("Could not create starter knight.")
+        return
     units.append(knight)
 
     var family_spawns := [
-        {"id": "family_parent_a", "role": "mother", "position": Vector3(-4.0, 0.0, 5.0)},
-        {"id": "family_parent_b", "role": "father", "position": Vector3(-5.5, 0.0, 6.5)},
-        {"id": "family_child", "role": "child", "position": Vector3(-2.5, 0.0, 6.0)}
+        {"id": "family_parent_a", "kinship_role": "mother", "position": Vector3(-4.0, 0.0, 5.0)},
+        {"id": "family_parent_b", "kinship_role": "father", "position": Vector3(-5.5, 0.0, 6.5)},
+        {"id": "family_child", "kinship_role": "child", "position": Vector3(-2.5, 0.0, 6.0)}
     ]
     for member in family_spawns:
-        var villager = UNIT_SCRIPT.new()
         var spawn: Vector3 = member["position"]
-        villager.position = Vector3(spawn.x, _height_at(spawn.x, spawn.z), spawn.z)
-        add_child(villager)
-        villager.configure_npc("village_family", null, {}, str(member["id"]), str(member["role"]))
+        var villager := NPC_FACTORY.spawn(self, {
+            "role": "village_family",
+            "npc_id": str(member["id"]),
+            "position": Vector3(spawn.x, _height_at(spawn.x, spawn.z), spawn.z),
+            "family_role": str(member["kinship_role"])
+        })
+        if villager == null:
+            push_error("Could not create starter villager: " + str(member["id"]))
+            continue
         villager.family_home_position = Vector3(-4.0, _height_at(-4.0, 5.8), 5.8)
         units.append(villager)
 
