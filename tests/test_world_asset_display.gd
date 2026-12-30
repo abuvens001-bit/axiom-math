@@ -17,6 +17,15 @@ func _run() -> void:
         push_error("Unwanted imported showcase models are still attached to the gameplay world.")
         quit(1)
         return
+    var camera := world.get_node_or_null("Camera3D") as Camera3D
+    if camera == null:
+        push_error("Gameplay camera is missing.")
+        quit(1)
+        return
+    if camera.rotation_degrees.x <= 0.0:
+        push_error("Gameplay camera must point down toward the terrain, not upward into the sky.")
+        quit(1)
+        return
     var failures := 0
     var stack: Array[Node] = [world]
     while not stack.is_empty():
