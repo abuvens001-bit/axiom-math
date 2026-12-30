@@ -200,6 +200,17 @@ jobs:
           path: build/nexora-debug.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Prepare hardened Android Gradle template for Release
+        run: |
+          set -euo pipefail
+          command -v unzip || { apt-get update && apt-get install -y unzip; }
+          template="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
+          test -n "$template"
+          mkdir -p android/build
+          unzip -q "$template" -d android/build
+          test -s android/build/AndroidManifest.xml
+          test -x android/build/gradlew || chmod +x android/build/gradlew
+          python3 tools/harden_android_manifest.py android/build/AndroidManifest.xml
       - name: Build unsigned release APK and check its manifest
         run: |
           godot --headless --path . --export-release "Android Release" build/nexora-release-unsigned.apk
