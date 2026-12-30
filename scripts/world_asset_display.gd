@@ -98,7 +98,7 @@ func _combined_bounds(root: Node3D) -> AABB:
         if mesh_instance.mesh == null:
             continue
         var relative_transform := _relative_transform(root, mesh_instance)
-        var transformed := mesh_instance.mesh.get_aabb() * relative_transform
+        var transformed := relative_transform * mesh_instance.mesh.get_aabb()
         if not found:
             result = transformed
             found = true
