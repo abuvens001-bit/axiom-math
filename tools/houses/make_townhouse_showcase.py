@@ -154,6 +154,15 @@ for i in range(6):
  x=-2.5+i*.36; z=1.45+i*.47
  beam("stair baluster",(x,-.72,z-.25),(x,-.72,z+.25),.055,.055,wood2)
 beam("stair handrail",(-2.7,-.72,1.55),(-.55,-.72,4.35),.09,.09,timber)
+# Guard the opposite stair edge and the upper landing edge without blocking stair access.
+for i in range(6):
+    x=-2.55+i*.38
+    z=1.38+i*.47
+    beam("opposite stair baluster",(x,-1.98,z-.28),(x,-1.98,z+.28),.055,.055,wood2)
+beam("opposite stair handrail",(-2.7,-1.98,1.55),(-.55,-1.98,4.35),.09,.09,timber)
+for y in [-1.98,-1.53,-1.08,-.63]:
+    beam("upper stairwell landing guard post",(-.12,y,4.18),(-.12,y,4.78),.065,.065,wood2)
+beam("upper stairwell landing guard rail",(-.12,-2.05,4.75),(-.12,-.58,4.75),.10,.10,timber)
 # roof ridge + two properly pitched planes; ridge runs along the building length (Y)
 beam("ridge beam",(0,-4.45,8.55),(0,4.2,8.55),.24,.24,timber)
 for side in [-1,1]:
