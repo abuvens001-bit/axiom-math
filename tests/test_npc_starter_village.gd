@@ -140,7 +140,7 @@ func _run() -> void:
     if needs_valid:
         var mother_brain: Variant = mother.get("brain")
         needs_valid = mother_brain.hunger >= 0.0 and mother_brain.hunger <= 1.0 and mother_brain.energy >= 0.0 and mother_brain.energy <= 1.0
-        var previous_hunger := mother_brain.hunger
+        var previous_hunger: float = float(mother_brain.hunger)
         mother_brain.advance_needs(120.0, true)
         needs_valid = needs_valid and mother_brain.hunger > previous_hunger
         mother_brain.satisfy_need("hunger", 0.25)
