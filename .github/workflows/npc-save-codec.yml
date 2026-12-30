@@ -1,0 +1,22 @@
+name: NPC save codec validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/nexora-npc-student-brain
+
+jobs:
+  npc-save-codec:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Parse versioned NPC save codec
+        run: godot --headless --path . --check-only --script res://scripts/npc_save_codec.gd
+      - name: Test NPC save roundtrip and identity isolation
+        run: godot --headless --path . -s res://tests/test_npc_save_codec.gd
