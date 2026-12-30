@@ -9,6 +9,25 @@ var checks := 0
 func _initialize() -> void:
     call_deferred("_run_tests")
 
+func _diagnose_mesh_tree(root_node: Node, context: String) -> void:
+    var stack: Array[Node] = [root_node]
+    var null_mesh_paths: Array[String] = []
+    var null_multimesh_paths: Array[String] = []
+    var null_multimesh_base_paths: Array[String] = []
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D and (current as MeshInstance3D).mesh == null:
+            null_mesh_paths.append(str(current.get_path()))
+        elif current is MultiMeshInstance3D:
+            var multi_instance := current as MultiMeshInstance3D
+            if multi_instance.multimesh == null:
+                null_multimesh_paths.append(str(current.get_path()))
+            elif multi_instance.multimesh.mesh == null:
+                null_multimesh_base_paths.append(str(current.get_path()))
+        for child in current.get_children():
+            stack.append(child)
+    print("BUILDING_MESH_DIAGNOSTIC: context=%s null_mesh=%s null_multimesh=%s null_multimesh_base=%s" % [context, str(null_mesh_paths), str(null_multimesh_paths), str(null_multimesh_base_paths)])
+
 func _check(condition: bool, message: String) -> void:
     checks += 1
     if not condition:
@@ -41,9 +60,12 @@ func _run_tests() -> void:
     _check(GAME_SCRIPT.TRAITS.size() == 30, "30 building traits are defined")
     _check(GAME_SCRIPT.ROOF_NAMES.size() == 10, "10 roof variants are defined")
 
+    print("BUILDING_DIAGNOSTIC_STAGE: before_game_spawn")
     var game = GAME_SCRIPT.new()
     root.add_child(game)
     await process_frame
+    _diagnose_mesh_tree(game, "game_after_spawn")
+    print("BUILDING_DIAGNOSTIC_STAGE: after_game_spawn")
 
     var rarity_results_valid := true
     for i in range(500):
@@ -73,8 +95,10 @@ func _run_tests() -> void:
         var building = BUILDING_SCRIPT.new()
         building.roof_variant = roof_index
         building.variant_seed = roof_index + 100
+        print("BUILDING_DIAGNOSTIC_STAGE: roof_%d_before_add" % roof_index)
         root.add_child(building)
         await process_frame
+        _diagnose_mesh_tree(building, "roof_%d_after_ready" % roof_index)
         var valid_mesh_count := 0
         var null_mesh_names: Array[String] = []
         for child in building.get_children():
@@ -89,6 +113,7 @@ func _run_tests() -> void:
         if not collision_valid or valid_mesh_count == 0:
             roof_tests_passed = false
             push_error("Roof %d failed: collision_valid=%s, valid_mesh_count=%d, null_meshes=%s" % [roof_index, str(collision_valid), valid_mesh_count, str(null_mesh_names)])
+        print("BUILDING_DIAGNOSTIC_STAGE: roof_%d_before_free" % roof_index)
         building.queue_free()
         await process_frame
     _check(roof_tests_passed, "all 10 roof variants instantiate with a mesh and collision")
