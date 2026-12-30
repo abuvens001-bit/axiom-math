@@ -50,6 +50,7 @@ var relationships: Dictionary = {}
 var recent_decisions: Array[String] = []
 var life_goal := "help_the_village"
 var social_cooldown_remaining := 0.0
+var runtime_state: Dictionary = {}
 const SOCIAL_ENCOUNTER_COOLDOWN := 45.0
 
 func initialize_personality() -> void:
@@ -295,7 +296,8 @@ func _get_persistent_state() -> Dictionary:
         "recent_decisions": recent_decisions,
         "life_goal": life_goal,
         "last_state": last_state,
-        "social_cooldown_remaining": social_cooldown_remaining
+        "social_cooldown_remaining": social_cooldown_remaining,
+        "runtime_state": runtime_state.duplicate(true)
     }
 
 func save_memory() -> void:
@@ -363,6 +365,14 @@ func _apply_persistent_state(saved: Dictionary) -> void:
     life_goal = str(saved.get("life_goal", life_goal))
     last_state = str(saved.get("last_state", last_state))
     social_cooldown_remaining = maxf(0.0, float(saved.get("social_cooldown_remaining", 0.0)))
+    var saved_runtime = saved.get("runtime_state", {})
+    runtime_state = saved_runtime.duplicate(true) if saved_runtime is Dictionary else {}
+
+func set_runtime_state(state: Dictionary) -> void:
+    runtime_state = state.duplicate(true)
+
+func get_runtime_state() -> Dictionary:
+    return runtime_state.duplicate(true)
 
 func load_memory() -> void:
     var saved := SAVE_CODEC.load(npc_id, role)
