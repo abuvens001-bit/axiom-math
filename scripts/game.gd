@@ -659,6 +659,21 @@ func perform_npc_activity(npc: Node, action: String) -> void:
                 brain.remember("social_time", {"activity": action})
         "wash_and_prepare":
             if brain != null: brain.remember("morning_routine", {"day_minute": int(village_time_minutes)})
+        "socialize", "talk_to_residents":
+            if brain != null:
+                brain.trust = minf(1.0, float(brain.trust) + 0.01)
+                brain.remember("spontaneous_social", {"action": action, "day_minute": int(village_time_minutes)})
+        "relax", "rest_at_home":
+            if brain != null:
+                brain.set_morale(minf(1.0, float(brain.morale) + 0.02))
+                brain.remember("spontaneous_rest", {"action": action})
+        "visit_inn":
+            if brain != null: brain.remember("visited_inn", {"day_minute": int(village_time_minutes)})
+        "help_garden":
+            food += 1
+            if brain != null: brain.record_experience("voluntary_help", {"task": "garden"})
+        "visit_schoolyard", "watch_training", "observe_training", "check_watch", "practice_optional":
+            if brain != null: brain.record_experience("optional_activity", {"action": action})
     _update_hud()
 
 func get_village_poi_position(poi_id: String) -> Vector3:
