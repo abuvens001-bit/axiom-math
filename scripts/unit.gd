@@ -38,6 +38,8 @@ var last_goal_distance := INF
 var last_navigation_state := "clear"
 var last_navigation_action := "forward"
 var last_progress_position := Vector3.ZERO
+var runtime_save_clock := 0.0
+const RUNTIME_SAVE_INTERVAL := 2.5
 
 func _ready() -> void:
     add_to_group("units")
@@ -187,6 +189,7 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
     commander = leader
     brain = BRAIN_SCRIPT.new(npc_role, npc_id)
     brain.set_identity(npc_id)
+    _restore_runtime_state(brain.get_runtime_state())
     if role == "elite_commander":
         speed = 3.6
         if body_mesh != null and body_mesh.material_override is StandardMaterial3D:
@@ -199,6 +202,10 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
 func _physics_process(delta: float) -> void:
     if brain != null:
         brain.advance_needs(delta, has_destination)
+    runtime_save_clock += delta
+    if runtime_save_clock >= RUNTIME_SAVE_INTERVAL:
+        runtime_save_clock = 0.0
+        _save_runtime_state()
     think_clock += delta
     if think_clock >= 1.5:
         think_clock = 0.0
@@ -508,3 +515,94 @@ func set_destination(point: Vector3) -> void:
 func set_selected(value: bool) -> void:
     selected = value
     selection_ring.visible = value
+
+
+func _vector_to_save(value: Vector3) -> Array:
+    return [value.x, value.y, value.z]
+
+func _vector_from_save(value: Variant, fallback: Vector3) -> Vector3:
+    if not value is Array or value.size() < 3:
+        return fallback
+    var x := float(value[0])
+    var y := float(value[1])
+    var z := float(value[2])
+    if not is_finite(x) or not is_finite(y) or not is_finite(z):
+        return fallback
+    return Vector3(x, y, z)
+
+func export_runtime_state() -> Dictionary:
+    return {
+        "position": _vector_to_save(global_position),
+        "rotation_y": rotation.y,
+        "velocity": _vector_to_save(velocity),
+        "destination": _vector_to_save(destination),
+        "has_destination": has_destination,
+        "home_position": _vector_to_save(home_position),
+        "family_home_position": _vector_to_save(family_home_position),
+        "family_role": family_role,
+        "commander_id": str(commander.get("npc_id")) if commander != null and is_instance_valid(commander) else "",
+        "current_activity": current_activity,
+        "current_activity_action": current_activity_action,
+        "current_poi_id": current_poi_id,
+        "current_schedule_key": current_schedule_key,
+        "activity_elapsed_seconds": activity_elapsed_seconds,
+        "pending_learning_state": pending_learning_state,
+        "pending_learning_action": pending_learning_action,
+        "think_clock": think_clock,
+        "patrol_index": patrol_index,
+        "navigation_stuck_clock": navigation_stuck_clock,
+        "navigation_reward_clock": navigation_reward_clock,
+        "last_goal_distance": last_goal_distance if is_finite(last_goal_distance) else -1.0,
+        "last_navigation_state": last_navigation_state,
+        "last_navigation_action": last_navigation_action,
+        "last_progress_position": _vector_to_save(last_progress_position)
+    }
+
+func _restore_runtime_state(saved: Dictionary) -> void:
+    if saved.is_empty():
+        return
+    global_position = _vector_from_save(saved.get("position", []), global_position)
+    var saved_rotation := float(saved.get("rotation_y", rotation.y))
+    if is_finite(saved_rotation):
+        rotation.y = saved_rotation
+    velocity = _vector_from_save(saved.get("velocity", []), Vector3.ZERO)
+    destination = _vector_from_save(saved.get("destination", []), global_position)
+    has_destination = bool(saved.get("has_destination", false))
+    home_position = _vector_from_save(saved.get("home_position", []), home_position)
+    family_home_position = _vector_from_save(saved.get("family_home_position", []), family_home_position)
+    family_role = str(saved.get("family_role", family_role))
+    current_activity = str(saved.get("current_activity", current_activity))
+    current_activity_action = str(saved.get("current_activity_action", current_activity_action))
+    current_poi_id = str(saved.get("current_poi_id", current_poi_id))
+    current_schedule_key = str(saved.get("current_schedule_key", current_schedule_key))
+    activity_elapsed_seconds = maxf(0.0, float(saved.get("activity_elapsed_seconds", 0.0)))
+    pending_learning_state = str(saved.get("pending_learning_state", ""))
+    pending_learning_action = str(saved.get("pending_learning_action", ""))
+    think_clock = clampf(float(saved.get("think_clock", 0.0)), 0.0, 1.5)
+    patrol_index = posmod(int(saved.get("patrol_index", 0)), patrol_offsets.size())
+    navigation_stuck_clock = maxf(0.0, float(saved.get("navigation_stuck_clock", 0.0)))
+    navigation_reward_clock = clampf(float(saved.get("navigation_reward_clock", 0.0)), 0.0, NAV_REWARD_INTERVAL)
+    var restored_distance := float(saved.get("last_goal_distance", -1.0))
+    last_goal_distance = restored_distance if is_finite(restored_distance) and restored_distance >= 0.0 else INF
+    last_navigation_state = str(saved.get("last_navigation_state", "clear"))
+    last_navigation_action = str(saved.get("last_navigation_action", "forward"))
+    last_progress_position = _vector_from_save(saved.get("last_progress_position", []), global_position)
+    if commander == null:
+        var leader_id := str(saved.get("commander_id", ""))
+        if not leader_id.is_empty():
+            for candidate in get_tree().get_nodes_in_group("units"):
+                if candidate != self and str(candidate.get("npc_id")) == leader_id:
+                    commander = candidate as Node3D
+                    break
+
+func _save_runtime_state(force: bool = false) -> void:
+    if brain == null:
+        return
+    if not force and DisplayServer.get_name() == "headless":
+        return
+    brain.set_runtime_state(export_runtime_state())
+    brain.save_memory()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+        _save_runtime_state(true)
