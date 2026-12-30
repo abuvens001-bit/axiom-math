@@ -423,7 +423,6 @@ func _think() -> void:
                 return
     var context := {}
     if npc_role == "village_family":
-        var village_world := get_tree().get_first_node_in_group("village_world")
         if village_world != null:
             context = village_world.call("get_village_context")
         var family_state := str(context.get("event", "daily_routine"))
