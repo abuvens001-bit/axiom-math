@@ -168,6 +168,7 @@ func _ready() -> void:
     _make_water()
     _make_motion_blur()
     _make_ui()
+    _populate_starting_village()
     _spawn_starting_units()
     _update_hud()
 
@@ -541,6 +542,45 @@ func _on_send_chat(_submitted_text: String = "") -> void:
     chat_log.text = "Ты: %s\nNPC: %s" % [player_message, npc_response]
     selected_unit.brain.observe_gameplay("player_dialogue", "responded", 0.15, "dialogue_complete")
     chat_input.clear()
+
+
+func _populate_starting_village() -> void:
+    # Deterministic starter settlement: buildings are real gameplay nodes with collision,
+    # terrain-matched catalog entries, and no deduction from the player's starting resources.
+    var layout := [
+        Vector3(-9.0, 0.0, 9.0), Vector3(-3.0, 0.0, 9.0),
+        Vector3(3.0, 0.0, 9.0), Vector3(9.0, 0.0, 9.0),
+        Vector3(-9.0, 0.0, 15.0), Vector3(-3.0, 0.0, 15.0),
+        Vector3(3.0, 0.0, 15.0), Vector3(9.0, 0.0, 15.0),
+        Vector3(-9.0, 0.0, 21.0), Vector3(-3.0, 0.0, 21.0),
+        Vector3(3.0, 0.0, 21.0), Vector3(9.0, 0.0, 21.0)
+    ]
+    for index in range(layout.size()):
+        var spot: Vector3 = layout[index]
+        var terrain := _terrain_at(spot)
+        var suitable: Array = []
+        for entry in BUILDING_CATALOG:
+            if str(entry["terrain"]) == terrain:
+                suitable.append(entry)
+        if suitable.is_empty():
+            suitable = BUILDING_CATALOG
+        var entry: Dictionary = suitable[index % suitable.size()]
+        var rarity: Dictionary = RARITIES[index % RARITIES.size()]
+        var building = BUILDING_SCRIPT.new()
+        building.building_name = str(entry["name"])
+        building.terrain_type = terrain
+        building.rarity = str(rarity["name"])
+        building.rarity_color = rarity["color"]
+        building.special_trait = TRAITS[(index * 7) % TRAITS.size()]
+        building.roof_variant = index % ROOF_NAMES.size()
+        building.variant_seed = 20261230 + index
+        building.position = Vector3(spot.x, _height_at(spot.x, spot.z), spot.z)
+        building.rotation.y = float(index % 4) * PI * 0.5
+        building.scale = Vector3.ONE * 1.08
+        add_child(building)
+        buildings.append(building)
+    if hint_label != null:
+        hint_label.text = "Starter village ready • 12 buildings • 5 residents"
 
 func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
