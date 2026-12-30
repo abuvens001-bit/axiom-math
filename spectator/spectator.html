@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spectator Live View</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font:14px system-ui;text-align:center}
+canvas{width:100%;max-height:90vh;object-fit:contain}
+#s{padding:8px}
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<div id="s">Подключение…</div>
+<script>
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d');
+const status = document.getElementById('s');
+// токен берётся из #фрагмента и не попадает в HTTP-запрос
+const token = location.hash.slice(1);
+let frames = 0, latency = 0, ws;
+function connect() {
+  ws = new WebSocket(`ws://${location.hostname}:8081`);
+  ws.binaryType = 'arraybuffer';
+  const sock = ws;
+  sock.onopen = () => sock.send('auth:' + token);
+  sock.onmessage = async e => {
+    const head = new DataView(e.data, 0, 8);
+    const seq = head.getUint32(0, true);
+    latency = head.getUint32(4, true);
+    try {
+      const img = await createImageBitmap(new Blob([e.data.slice(8)], {type: 'image/jpeg'}));
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      img.close();
+      frames++;
+    } finally {
+      if (sock.readyState === WebSocket.OPEN) sock.send('ack:' + seq);
+    }
+  };
+  sock.onclose = e => {
+    if (e.code === 4001) { status.textContent = 'Неверный токен'; return; }
+    status.textContent = 'Нет связи, переподключаюсь…';
+    setTimeout(connect, 1000);
+  };
+}
+setInterval(() => {
+  if (ws.readyState === WebSocket.OPEN) status.textContent = `${frames} FPS · задержка ${latency} мс`;
+  frames = 0;
+}, 1000);
+connect();
+</script>
+</body>
+</html>

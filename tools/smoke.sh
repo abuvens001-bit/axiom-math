@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Запуск из корня проекта: bash tools/smoke.sh   (нужны godot 4.3, xvfb-run, node >= 20.10)
+set -euo pipefail
+GODOT="${GODOT:-godot}"
+"$GODOT" --headless --path . --import
+SPECTATOR=1 xvfb-run -a "$GODOT" --path . --rendering-driver opengl3 > spectator.log 2>&1 &
+PID=$!
+trap 'kill $PID 2>/dev/null || true; cat spectator.log' EXIT
+for _ in $(seq 60); do grep -q "Spectator: http" spectator.log && break; sleep 1; done
+curl -fsS http://127.0.0.1:8080/ > /dev/null
+MIN_FPS="${MIN_FPS:-2}" SAVE_FRAME=spectator_frame.jpg \
+  node --experimental-websocket tools/check.mjs ws://127.0.0.1:8081 "" 20
+if grep -E "SCRIPT ERROR|Parse Error" spectator.log; then exit 1; fi

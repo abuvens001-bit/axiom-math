@@ -98,6 +98,24 @@ jobs:
           path: build/nexora-world-preview.png
           if-no-files-found: error
           retention-days: 7
+      - name: Install Node for spectator test
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Spectator smoke test
+        run: |
+          command -v curl || apt-get install -y curl
+          LIBGL_ALWAYS_SOFTWARE=1 bash tools/smoke.sh
+      - name: Upload spectator frame and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-spectator-check
+          path: |
+            spectator_frame.jpg
+            spectator.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Package complete project with downloaded and generated 3D assets
         run: |
           mkdir -p build
