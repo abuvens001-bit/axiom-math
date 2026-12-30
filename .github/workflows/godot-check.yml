@@ -9,6 +9,7 @@ on:
 jobs:
   houses:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Install Blender (free, distribution package)
@@ -65,6 +66,7 @@ jobs:
 
   godot-validation:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [rust-motion, houses]
     container:
       image: barichello/godot-ci:4.3
@@ -88,6 +90,7 @@ jobs:
           godot --headless --path . --check-only --script res://scripts/npc_brain.gd
           godot --headless --path . --check-only --script res://scripts/unit.gd
           godot --headless --path . --check-only --script res://scripts/npc_factory.gd
+          godot --headless --path . --check-only --script res://scripts/building.gd
       - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
@@ -206,6 +209,7 @@ jobs:
 
   android-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [rust-motion, houses]
     container:
       image: barichello/godot-ci:4.3

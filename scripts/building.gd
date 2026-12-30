@@ -167,11 +167,11 @@ func _make_roof_tiles() -> void:
     var roof_y := 0.34 + wall_height + roof_height * 0.72
     for side in [-1.0, 1.0]:
         for row in range(4):
-            var x := side * (0.30 + float(row) * (house_width * 0.105))
+            var x: float = side * (0.30 + float(row) * (house_width * 0.105))
             for col in range(5):
                 var z := -house_depth * 0.48 + float(col) * (house_depth * 0.24)
                 var y := roof_y - float(row) * (roof_height * 0.16)
-                var slope_angle := -side * atan(roof_height / (house_width * 0.5 + 0.31))
+                var slope_angle: float = -side * atan(roof_height / (house_width * 0.5 + 0.31))
                 t.append(_scaled_rotated_box(Vector3(x, y, z), Vector3(0.48, 0.075, 0.52), slope_angle))
     _batch("Roof tile detailing", t, _mat(_roof_color().darkened(0.12)))
     _add_box("Roof ridge cap", Vector3(0.18, 0.18, house_depth + 0.72), Vector3(0, 0.34 + wall_height + roof_height - 0.08, 0), _mat(_roof_color().lightened(0.12)))

@@ -9,6 +9,7 @@ on:
 jobs:
   npc-save-codec:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container:
       image: barichello/godot-ci:4.3
     steps:
