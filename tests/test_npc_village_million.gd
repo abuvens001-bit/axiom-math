@@ -42,10 +42,9 @@ func _run() -> void:
     npcs = village.get("units")
     _check(npcs.size() >= 5, "full village scene spawns commander, knight and all family NPCs")
 
-    # Populate a visible medieval settlement using the actual game's building generator.
-    village.set("wood", 10000)
-    for building_index in range(12):
-        village.call("_build_random")
+    # The gameplay scene already creates its deterministic twelve-building starter village.
+    # Do not add another twelve through the player construction action: this test validates
+    # the generated settlement, not duplicate player purchases.
     var buildings: Array = village.get("buildings")
     _check(buildings.size() == 12, "village generator creates twelve real building nodes")
     _check(village.get_node_or_null("GPU_Instanced_Grass") != null, "village includes its actual instanced vegetation")
