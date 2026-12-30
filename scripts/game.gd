@@ -2,6 +2,9 @@ extends Node3D
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const NPC_FACTORY = preload("res://scripts/npc_factory.gd")
+const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
+const WORLD_SAVE_ID := "nexora_village_world"
+const WORLD_SAVE_ROLE := "village_world"
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
 const TERRAIN_SHADER = preload("res://shaders/terrain_triplanar.gdshader")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
@@ -159,6 +162,8 @@ const TAP_SLOP := 16.0
 var touches := {}
 var touch_travel := 0.0
 var touch_is_gesture := false
+var world_save_clock := 0.0
+const WORLD_SAVE_INTERVAL := 5.0
 const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", "family_separated", "supplies_low"]
 
 func _ready() -> void:
@@ -173,11 +178,16 @@ func _ready() -> void:
     _make_ui()
     _populate_starting_village()
     _create_village_pois()
+    _load_world_state()
     _spawn_starting_units()
     _update_hud()
 
 func _process(delta: float) -> void:
     _update_motion_blur(delta)
+    world_save_clock += delta
+    if world_save_clock >= WORLD_SAVE_INTERVAL:
+        world_save_clock = 0.0
+        _save_world_state()
     # One real second advances ten in-game minutes; a full day lasts 144 real seconds.
     village_time_minutes = fposmod(village_time_minutes + delta * 10.0, 24.0 * 60.0)
     village_event_clock += delta
@@ -1026,6 +1036,7 @@ func _build_random() -> void:
     building.special_trait = trait_name
     building.roof_variant = roof_index
     building.variant_seed = rng.randi()
+    building.set_meta("player_built", true)
     building.position = Vector3(pos.x, _height_at(pos.x, pos.z), pos.z)
     building.rotation.y = rng.randf_range(0.0, TAU)
     var size_scale := rng.randf_range(0.82, 1.55)
@@ -1064,3 +1075,108 @@ func _find_random_build_spot() -> Vector3:
 func _update_hud() -> void:
     if hud_label:
         hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
+
+
+func _world_vector_to_save(value: Vector3) -> Array:
+    return [value.x, value.y, value.z]
+
+func _world_vector_from_save(value: Variant, fallback: Vector3) -> Vector3:
+    if not value is Array or value.size() < 3:
+        return fallback
+    var x := float(value[0])
+    var y := float(value[1])
+    var z := float(value[2])
+    if not is_finite(x) or not is_finite(y) or not is_finite(z):
+        return fallback
+    return Vector3(x, y, z)
+
+func _load_world_state() -> void:
+    var saved := SAVE_CODEC.load(WORLD_SAVE_ID, WORLD_SAVE_ROLE)
+    if saved.is_empty():
+        return
+    gold = maxi(0, int(saved.get("gold", gold)))
+    wood = maxi(0, int(saved.get("wood", wood)))
+    food = maxi(0, int(saved.get("food", food)))
+    stone = maxi(0, int(saved.get("stone", stone)))
+    village_time_minutes = fposmod(float(saved.get("village_time_minutes", village_time_minutes)), 1440.0)
+    village_event_index = posmod(int(saved.get("village_event_index", 0)), VILLAGE_EVENTS.size())
+    village_event = str(saved.get("village_event", VILLAGE_EVENTS[village_event_index]))
+    if not VILLAGE_EVENTS.has(village_event):
+        village_event = VILLAGE_EVENTS[village_event_index]
+    village_event_clock = clampf(float(saved.get("village_event_clock", 0.0)), 0.0, 12.0)
+    build_count = maxi(0, int(saved.get("build_count", 0)))
+    if saved.has("rng_state"):
+        var restored_rng_state := int(saved["rng_state"])
+        if restored_rng_state > 0:
+            rng.state = restored_rng_state
+    var camera_state = saved.get("camera", {})
+    if camera_state is Dictionary and camera != null:
+        camera.position = _world_vector_from_save(camera_state.get("position", []), camera.position)
+        camera.rotation = _world_vector_from_save(camera_state.get("rotation", []), camera.rotation)
+    var saved_buildings = saved.get("player_buildings", [])
+    if saved_buildings is Array:
+        for index in range(mini(saved_buildings.size(), 500)):
+            var entry = saved_buildings[index]
+            if not entry is Dictionary:
+                continue
+            var building := BUILDING_SCRIPT.new()
+            building.building_name = str(entry.get("building_name", "Building"))
+            building.terrain_type = str(entry.get("terrain_type", "Plains"))
+            building.rarity = str(entry.get("rarity", "Common"))
+            building.rarity_color = Color.from_string(str(entry.get("rarity_color", "#cccccc")), Color(0.8, 0.8, 0.8))
+            building.special_trait = str(entry.get("special_trait", "Standard"))
+            building.roof_variant = clampi(int(entry.get("roof_variant", 0)), 0, ROOF_NAMES.size() - 1)
+            building.variant_seed = int(entry.get("variant_seed", 1))
+            building.position = _world_vector_from_save(entry.get("position", []), Vector3.ZERO)
+            building.rotation = _world_vector_from_save(entry.get("rotation", []), Vector3.ZERO)
+            building.scale = _world_vector_from_save(entry.get("scale", []), Vector3.ONE)
+            building.set_meta("player_built", true)
+            add_child(building)
+            buildings.append(building)
+    _update_hud()
+
+func _save_world_state(force: bool = false) -> void:
+    if not force and DisplayServer.get_name() == "headless":
+        return
+    var saved_buildings: Array[Dictionary] = []
+    for building in buildings:
+        if not is_instance_valid(building) or not building.has_meta("player_built") or not bool(building.get_meta("player_built")):
+            continue
+        saved_buildings.append({
+            "building_name": str(building.get("building_name")),
+            "terrain_type": str(building.get("terrain_type")),
+            "rarity": str(building.get("rarity")),
+            "rarity_color": (building.get("rarity_color") as Color).to_html(true),
+            "special_trait": str(building.get("special_trait")),
+            "roof_variant": int(building.get("roof_variant")),
+            "variant_seed": int(building.get("variant_seed")),
+            "position": _world_vector_to_save(building.position),
+            "rotation": _world_vector_to_save(building.rotation),
+            "scale": _world_vector_to_save(building.scale)
+        })
+    var camera_state := {}
+    if camera != null:
+        camera_state = {
+            "position": _world_vector_to_save(camera.position),
+            "rotation": _world_vector_to_save(camera.rotation)
+        }
+    var state := {
+        "gold": gold,
+        "wood": wood,
+        "food": food,
+        "stone": stone,
+        "village_time_minutes": village_time_minutes,
+        "village_event": village_event,
+        "village_event_index": village_event_index,
+        "village_event_clock": village_event_clock,
+        "build_count": build_count,
+        "rng_state": int(rng.state),
+        "camera": camera_state,
+        "player_buildings": saved_buildings
+    }
+    if not SAVE_CODEC.save(WORLD_SAVE_ID, WORLD_SAVE_ROLE, state):
+        push_warning("Village world state could not be saved.")
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+        _save_world_state(true)
