@@ -151,8 +151,8 @@ for y in [-1.8,1.5]:
  for dy in [-.43,.43]: cube("side window frame",(3.49,y+dy,5.4),(.14,.09,1.2),wood2)
  for dz in [-.55,.55]: cube("side window frame",(3.49,y,5.4+dz),(.14,.98,.09),wood2)
 # stair flight along left interior; visible stringers + treads
-for i in range(12):
- x=-2.55+i*.18; z=1.22+i*.235
+for i in range(13):
+ x=-2.55+i*.18; z=1.22+i*.24
  cube("stair oak tread",(x,-1.35,z),(.48,1.15,.13),wood2,.025)
 beam("stair stringer",(-2.75,-1.9,1.12),(-.45,-1.9,4.0),.16,.18,timber)
 beam("stair stringer",(-2.75,-.8,1.12),(-.45,-.8,4.0),.16,.18,timber)
