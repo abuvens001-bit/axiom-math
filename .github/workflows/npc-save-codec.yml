@@ -20,3 +20,5 @@ jobs:
         run: godot --headless --path . --check-only --script res://scripts/npc_save_codec.gd
       - name: Test NPC save roundtrip and identity isolation
         run: godot --headless --path . -s res://tests/test_npc_save_codec.gd
+      - name: Test integrated NPC brain persistence and legacy compatibility
+        run: godot --headless --path . -s res://tests/test_npc_brain.gd
