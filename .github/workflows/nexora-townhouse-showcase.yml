@@ -20,13 +20,35 @@ jobs:
       - name: Validate exported GLB
         run: |
           python3 - <<'PY'
-          import os, struct
+          import json, os, struct
           p='/tmp/nexora-townhouse/nexora_townhouse_showcase.glb'
           b=open(p,'rb').read()
           assert b[:4]==b'glTF' and struct.unpack('<I',b[4:8])[0]==2
           assert struct.unpack('<I',b[8:12])[0]==len(b)
-          assert os.path.getsize('/tmp/nexora-townhouse/townhouse_preview.png')>50000
-          print('GLB header/length and rendered preview PASS',len(b))
+          offset=12
+          gltf=None
+          while offset < len(b):
+              size, kind=struct.unpack_from('<II',b,offset)
+              offset += 8
+              chunk=b[offset:offset+size]
+              offset += size
+              if kind==0x4E4F534A:
+                  gltf=json.loads(chunk)
+                  break
+          assert gltf is not None, 'GLB JSON chunk missing'
+          names=[node.get('name','') for node in gltf.get('nodes',[])]
+          count=lambda prefix: sum(name.startswith(prefix) for name in names)
+          assert count('upper floor deck ') == 4, 'stairwell deck must be split into four sections'
+          assert count('upper floor oak deck') == 0, 'legacy solid upper floor deck still present'
+          assert count('stair oak tread') == 12, 'expected 12 stair treads'
+          assert count('opposite stair handrail') == 1, 'opposite stair handrail missing'
+          assert count('upper stairwell landing guard rail') == 1, 'landing guardrail missing'
+          assert count('individual overlapping terracotta roof tile') >= 300, 'roof tile set incomplete'
+          assert count('chimney dark flue opening') == 1, 'chimney flue opening missing'
+          assert count('chimney stone crown') == 1, 'chimney crown missing'
+          preview='/tmp/nexora-townhouse/townhouse_preview.png'
+          assert os.path.getsize(preview)>50000, 'rendered preview missing or too small'
+          print('GLB structure, stairwell, guardrails, roof, chimney and render PASS',len(b),len(names))
           PY
       - uses: actions/upload-artifact@v4
         with:
