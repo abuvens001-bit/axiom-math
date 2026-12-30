@@ -167,15 +167,19 @@ jobs:
           godot --headless --path . --export-release "Android Release" build/nexora-release-unsigned.apk
           test -s build/nexora-release-unsigned.apk
           aapt=$(ls /usr/lib/android-sdk/build-tools/*/aapt | tail -1)
-          "$aapt" dump xmltree build/nexora-release-unsigned.apk AndroidManifest.xml > build/manifest.txt
-          "$aapt" dump permissions build/nexora-release-unsigned.apk
-          grep -nE "debuggable|profileable|android:shell|allowBackup|uses-permission" -A1 build/manifest.txt || true
-          if grep -E "android:debuggable.*0xffffffff" build/manifest.txt; then exit 1; fi
-          # The prebuilt Godot template ships <profileable shell="true">; removing it needs a Gradle build.
-          if grep -qE "android:shell.*0xffffffff" build/manifest.txt; then
-            echo "::warning::Release APK is still profileable by adb shell"
-          fi
-          test "$("$aapt" dump permissions build/nexora-release-unsigned.apk | grep -c uses-permission)" = 1
+          python3 tools/check_release_apk.py "$aapt" build/nexora-release-unsigned.apk
+          python3 -m zipfile -t build/nexora-release-unsigned.apk
+          apksigner=$(dirname "$aapt")/apksigner
+          if "$apksigner" verify build/nexora-release-unsigned.apk; then echo "Release APK is unexpectedly signed"; exit 1; fi
+          "$apksigner" verify --verbose build/nexora-debug.apk
+          sha256sum build/nexora-debug.apk build/nexora-release-unsigned.apk
+      - name: Upload unsigned release APK for audit only (do not install)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-release-audit-only-unsigned
+          path: build/nexora-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
