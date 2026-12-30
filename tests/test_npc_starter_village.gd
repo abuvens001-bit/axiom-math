@@ -170,6 +170,15 @@ func _run() -> void:
         var mother_brain: Variant = mother.get("brain")
         var father_brain: Variant = father.get("brain")
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
+        _check(not str(mother_brain.life_goal).is_empty() and not str(father_brain.life_goal).is_empty(), "NPCs receive persistent role-appropriate personal life goals")
+        mother_brain.stress = 0.9
+        father_brain.stress = 0.9
+        game.call("resolve_npc_social_encounter", mother)
+        var disagreement_remembered := false
+        for memory in mother_brain.memories:
+            if str(memory.get("key", "")) == "disagreement":
+                disagreement_remembered = true
+        _check(disagreement_remembered and mother_brain.get_relationship("family_parent_b") < 0.0, "high-stress encounters can create remembered disagreements and relationship changes")
     else:
         _check(false, "nearby NPC encounter test has both family members")
     var food_before := int(game.get("food"))
