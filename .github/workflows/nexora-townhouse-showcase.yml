@@ -10,13 +10,13 @@ jobs:
   render:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Blender
         run: |
           timeout 240s sudo apt-get update -o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
           timeout 240s sudo apt-get install -y blender libegl1 libgl1 libxkbcommon0 libwayland-client0 python3-numpy
       - name: Generate and render townhouse
-        run: blender -b --python tools/houses/make_townhouse_showcase.py -- /tmp/nexora-townhouse
+        run: blender -b --python-exit-code 1 --python tools/houses/make_townhouse_showcase.py -- /tmp/nexora-townhouse
       - name: Validate exported GLB
         run: |
           python3 - <<'PY'
@@ -61,7 +61,7 @@ jobs:
           assert os.path.getsize(stair_view)>50000, 'stairwell side preview missing or too small'
           print('GLB structure, stairwell, guardrails, passages, roof, chimney and all previews PASS',len(b),len(names))
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nexora-townhouse-showcase
           path: /tmp/nexora-townhouse/
