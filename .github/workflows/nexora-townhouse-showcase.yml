@@ -40,7 +40,7 @@ jobs:
           count=lambda prefix: sum(name.startswith(prefix) for name in names)
           assert count('upper floor deck ') == 4, 'stairwell deck must be split into four sections'
           assert count('upper floor oak deck') == 0, 'legacy solid upper floor deck still present'
-          assert count('stair oak tread') == 12, 'expected 12 stair treads'
+          assert count('stair oak tread') == 13, 'expected 13 stair treads including upper landing step'
           assert count('opposite stair handrail') == 1, 'opposite stair handrail missing'
           assert count('upper stairwell landing guard rail') == 1, 'landing guardrail missing'
           assert count('ground partition doorway lintel') == 1, 'ground-floor doorway missing'
