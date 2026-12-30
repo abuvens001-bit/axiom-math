@@ -375,7 +375,8 @@ func _make_multimesh(mesh: Mesh, amount: int, seed_value: int, is_grass: bool = 
         var sx := (_height_at(x + 0.25, z) - _height_at(x - 0.25, z)) / 0.5
         var sz := (_height_at(x, z + 0.25) - _height_at(x, z - 0.25)) / 0.5
         var slope := Vector2(sx, sz).length()
-        if is_grass and slope > 0.72:
+        var under_house := HOUSE_PADS.any(func(pad): return pad.distance_to(Vector2(x, z)) < PAD_FLAT_RADIUS)
+        if (is_grass and slope > 0.72) or under_house:
             y -= 1000.0
         var scale := random.randf_range(0.65, 1.45)
         var basis := Basis(Vector3.UP, random.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * random.randf_range(0.8, 1.3), scale))
@@ -715,7 +716,7 @@ func _make_road_strip(parent: Node3D, road_name: String, points: PackedVector2Ar
 func _create_village_pois() -> void:
     # Named, persistent navigation destinations used by the residents' daily schedules.
     var specs := {
-        "home_mother": {"position": Vector3(-10.0, 0.0, -8.0), "kind": "home"},
+        "home_mother": {"position": Vector3(-11.5, 0.0, -4.5), "kind": "home"},
         "home_father": {"position": Vector3(-15.0, 0.0, 0.0), "kind": "home"},
         "home_child": {"position": Vector3(-10.0, 0.0, -4.0), "kind": "home"},
         "home_commander": {"position": Vector3(15.0, 0.0, 22.0), "kind": "home"},
@@ -1004,9 +1005,9 @@ func _spawn_starting_units() -> void:
     units.append(knight)
 
     var family_spawns := [
-        {"id": "family_parent_a", "kinship_role": "mother", "position": Vector3(-7.0, 0.0, -5.0)},
-        {"id": "family_parent_b", "kinship_role": "father", "position": Vector3(-8.5, 0.0, -6.5)},
-        {"id": "family_child", "kinship_role": "child", "position": Vector3(-5.5, 0.0, -6.0)}
+        {"id": "family_parent_a", "kinship_role": "mother", "position": Vector3(-7.0, 0.0, -3.5)},
+        {"id": "family_parent_b", "kinship_role": "father", "position": Vector3(-8.5, 0.0, -3.0)},
+        {"id": "family_child", "kinship_role": "child", "position": Vector3(-5.5, 0.0, -4.5)}
     ]
     for member in family_spawns:
         var spawn: Vector3 = member["position"]
@@ -1019,7 +1020,7 @@ func _spawn_starting_units() -> void:
         if villager == null:
             push_error("Could not create starter villager: " + str(member["id"]))
             continue
-        villager.set("family_home_position", Vector3(-10.0, _height_at(-10.0, -8.0), -8.0))
+        villager.set("family_home_position", Vector3(-11.5, _height_at(-11.5, -4.5), -4.5))
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:

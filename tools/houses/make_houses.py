@@ -237,8 +237,10 @@ class House:
                 self.box("iron", edge, (total, 0.03, 0.12) if not turn else (0.03, total, 0.12))
                 self.box("iron", edge + across * (side * 0.09) , (total, 0.03, 0.12) if not turn else (0.03, total, 0.12))
                 self.box("iron", edge + across * (side * 0.045) - Z * 0.06, (total, 0.12, 0.025) if not turn else (0.12, total, 0.025))
-                pipe = edge + ridge * (total / 2 - 0.08) + across * (side * 0.05)
-                self.beam("iron", pipe, (pipe.x, pipe.y, 0.15), 0.07, 0.07)
+                top_of_pipe = edge + ridge * (length / 2 - 0.02)
+                elbow = centre + ridge * (length / 2 - 0.02) + across * (side * (span / 2 + 0.15)) + Z * (low - 0.4)
+                self.beam("iron", top_of_pipe, elbow, 0.07, 0.07)
+                self.beam("iron", elbow, (elbow.x, elbow.y, 0.15), 0.07, 0.07)
             for end in (-1, 1):  # barge boards
                 edge = centre + ridge * (end * total / 2)
                 self.beam("wood_dark", edge + foot, edge + Z * top, 0.16, 0.08)
@@ -311,7 +313,7 @@ class House:
                         t += w
         if logs:
             z = z0 + 0.11
-            while z < z1 - 0.05:
+            while z < z1 - 0.2:
                 for start, end in free(z - 0.1, z + 0.1):
                     self.beam("wood_dark", at(start - (0.14 if start == 0 else 0), z, 0.03),
                               at(end + (0.14 if end == length else 0), z, 0.03), 0.2, thick + 0.04)
@@ -319,7 +321,8 @@ class House:
         if frame:
             face = thick / 2 + 0.02
             bottom = (stone_to or z0) + 0.07
-            for z in (bottom, z1 - 0.08):
+            # The top plate sits low enough to stay under the eaves.
+            for z in (bottom, z1 - 0.36):
                 for start, end in free(z - 0.07, z + 0.07):
                     self.beam("wood_dark", at(start, z, face), at(end, z, face), 0.15, 0.08)
             posts = [0.07, length - 0.07]
@@ -329,9 +332,9 @@ class House:
                 if end - start > 1.5:
                     posts.append((start + end) / 2)
                 if end - start > 0.55:  # brace
-                    self.beam("wood_dark", at(start + 0.1, bottom, face), at(min(end - 0.1, start + 0.8), z1 - 0.15, face), 0.09, 0.06)
+                    self.beam("wood_dark", at(start + 0.1, bottom, face), at(min(end - 0.1, start + 0.8), z1 - 0.4, face), 0.09, 0.06)
             for t in posts:
-                self.beam("wood_dark", at(t, bottom - 0.07, face), at(t, z1, face), 0.13, 0.09)
+                self.beam("wood_dark", at(t, bottom - 0.07, face), at(t, z1 - 0.3, face), 0.13, 0.09)
 
         for o in holes:
             t, w, lo, hi = o["t"], o["w"], o["z0"], o["z1"]
@@ -496,7 +499,7 @@ class House:
             verts = [(math.cos(i * math.pi / 5) * rr, math.sin(i * math.pi / 5) * rr, zz)
                      for zz, rr in ((za, ra), (zb, rb)) for i in range(10)]
             faces = [[i, (i + 1) % 10, (i + 1) % 10 + 10, i + 10] for i in range(10)]
-            faces += [list(range(10)), list(range(10, 20))]
+            faces += [[base, base + i, base + i + 1] for base in (0, 10) for i in range(1, 9)]
             self.solid("wood_light", verts, faces, (x, y, z), Matrix.Identity(3))
         if hoops:
             for dz in (height * 0.18, height * 0.82):
@@ -652,8 +655,8 @@ def smithy(h):
                  front=[door(-1.55, 0.95, 2.05), win(0.0, 0.62, 1.5, 2.2, "wood_light")],
                  left=[win(0.0, 0.62, 1.5, 2.2, "wood_light")])
     for x in (-2.3, -0.8, 0.7):
-        h.beam("wood_dark", (x, -1.6, 1.15), (x, -1.6, 2.7), 0.16, 0.1)
-    h.beam("wood_dark", (-2.35, -1.58, 2.6), (0.75, -1.58, 2.6), 0.18, 0.12)
+        h.beam("wood_dark", (x, -1.6, 1.15), (x, -1.6, 2.38), 0.16, 0.1)
+    h.beam("wood_dark", (-2.35, -1.58, 2.32), (0.75, -1.58, 2.32), 0.18, 0.12)
     h.group = "Interior"
     h.floor(-2.25, 0.65, -1.4, 1.4)
     h.partition("plaster_cream", -0.75, -1.37, 1.37, 0, 2.65, -0.55)

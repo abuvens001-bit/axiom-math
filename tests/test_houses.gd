@@ -254,7 +254,11 @@ func _run() -> void:
     var overlays := world.find_children("*", "CanvasLayer", true, false)
     for overlay in overlays:
         overlay.visible = false
-    world.camera.look_at_from_position(Vector3(-2, 33, 47), Vector3(-2, 0, 10))
+    # Distance fog is switched off for this one documentation frame only.
+    var environment: Environment = world.find_children("*", "WorldEnvironment", true, false)[0].environment
+    var fog := environment.fog_enabled
+    environment.fog_enabled = false
+    world.camera.look_at_from_position(Vector3(-2, 27, 42), Vector3(-2, 0, 9))
     if not headless:
         var village := await _picture("res://build/houses-village.png", 1280)
         print("RENDER INFO: draw_calls=%d primitives=%d texture_mem_mb=%.1f" % [
@@ -263,6 +267,16 @@ func _run() -> void:
             RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576.0])
         village.resize(960, 540)
         print("VILLAGE_BASE64:", Marshalls.raw_to_base64(village.save_jpg_to_buffer(0.72)))
+
+    environment.fog_enabled = fog
+    var indoors := 0
+    for unit in world.units:
+        for building in world.buildings:
+            if building.has_interior:
+                var local: Vector3 = building.to_local(unit.global_position)
+                if absf(local.x) < 1.9 and absf(local.z) < 1.5:
+                    indoors += 1
+    _check(indoors == 0, "no resident starts inside a house")
 
     # A real tap on a door, through the camera, opens it.
     var house = world.buildings.filter(func(b): return b.model_id == "cottage")[0]
