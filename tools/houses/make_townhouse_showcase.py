@@ -177,9 +177,17 @@ beam("opposite stair handrail",(-2.7,-1.98,1.55),(-.55,-1.98,4.35),.09,.09,timbe
 for y in [-1.98,-1.53,-1.08,-.63]:
     beam("upper stairwell landing guard post",(-.12,y,4.18),(-.12,y,4.78),.065,.065,wood2)
 beam("upper stairwell landing guard rail",(-.12,-2.05,4.75),(-.12,-.58,4.75),.10,.10,timber)
+# Roof underlay closes tiny gaps between individual tiles and prevents the gable from showing through.
+roof_underlay=mat("dark terracotta roof underlay",(.20,.055,.032))
 # roof ridge + two properly pitched planes; ridge runs along the building length (Y)
 beam("ridge beam",(0,-4.45,8.55),(0,4.2,8.55),.24,.24,timber)
 for side in [-1,1]:
+ verts=[(0,-4.45,8.34),(0,4.2,8.34),(side*3.85,4.2,6.14),(side*3.85,-4.45,6.14)]
+ mesh=bpy.data.meshes.new("roof underlay mesh")
+ mesh.from_pydata(verts,[],[(0,1,2,3)])
+ mesh.materials.append(roof_underlay)
+ underlay=bpy.data.objects.new("roof underlay plane",mesh)
+ bpy.context.collection.objects.link(underlay)
  # Tiles advance outward from the ridge along X; each tile is tilted with the roof pitch.
  for row in range(11):
   t=(row+.5)/11
@@ -243,7 +251,7 @@ bpy.ops.render.render(write_still=True)
 # Produce a dedicated cutaway inspection image so interior circulation can be reviewed.
 cutaway_prefixes = (
     "individual overlapping terracotta roof tile", "concealed roof rafter",
-    "ridge beam", "ridge cap tile", "chimney",
+    "roof underlay", "ridge beam", "ridge cap tile", "chimney",
     "front triangular plaster gable", "rear triangular plaster gable",
     "side lime plaster wall", "upper side wall", "rear ground wall", "rear upper wall",
     "front wall left", "front wall right", "front lintel above entry",
