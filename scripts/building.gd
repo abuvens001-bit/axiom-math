@@ -1,5 +1,7 @@
 extends StaticBody3D
 
+# Procedural medieval house kit: distinct footprints, roof profiles and workshop details.
+# Repeated trim is batched with MultiMesh to keep draw calls controlled on Android.
 var building_name := "Building"
 var terrain_type := "Plains"
 var rarity := "Common"
@@ -8,202 +10,203 @@ var special_trait := "Standard"
 var roof_variant := 0
 var variant_seed := 1
 var rng := RandomNumberGenerator.new()
+var house_width := 3.0
+var house_depth := 3.0
+var wall_height := 2.65
+var roof_height := 1.55
 
 func _ready() -> void:
     rng.seed = variant_seed
     add_to_group("buildings")
-    _create_collision()
-    _create_body()
-    _create_roof()
-    _create_details()
-    _create_terrain_foundation()
+    _select_profile()
+    _make_collision()
+    _make_foundation()
+    _make_walls()
+    _make_roof()
+    _make_frame()
+    _make_windows_and_door()
+    _make_roof_tiles()
+    _make_special_detail()
 
-func _create_collision() -> void:
-    var collider := CollisionShape3D.new()
-    collider.name = "CollisionShape3D"
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(2.8, 3.2, 2.8)
-    collider.shape = shape
-    collider.position.y = 1.5
-    add_child(collider)
+func _select_profile() -> void:
+    var n := building_name.to_lower()
+    if n.contains("hall") or n.contains("manor") or n.contains("inn"):
+        house_width = 4.0
+        house_depth = 3.5
+        wall_height = 3.2
+        roof_height = 1.8
+    elif n.contains("tower") or n.contains("keep") or n.contains("castle") or n.contains("fort"):
+        house_width = 3.4
+        house_depth = 3.4
+        wall_height = 4.0
+        roof_height = 1.7
+    elif n.contains("mill"):
+        house_width = 3.5
+        house_depth = 3.2
+        wall_height = 3.0
+        roof_height = 1.8
+    elif n.contains("hut") or n.contains("cottage") or n.contains("cabin"):
+        house_width = 2.7
+        house_depth = 2.6
+        wall_height = 2.35
+        roof_height = 1.35
+    elif n.contains("stable") or n.contains("barn") or n.contains("granary"):
+        house_width = 4.1
+        house_depth = 3.2
+        wall_height = 2.7
+        roof_height = 1.55
+    if n.contains("stone") or n.contains("forge") or n.contains("quarry") or terrain_type == "Highlands":
+        wall_height += 0.12
 
-func _create_body() -> void:
-    var body := MeshInstance3D.new()
+func _mat(color: Color, roughness := 0.88) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = color
+    m.roughness = roughness
+    return m
+
+func _add_box(label: String, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
+    var node := MeshInstance3D.new()
+    node.name = label
     var mesh := BoxMesh.new()
-    mesh.size = Vector3(rng.randf_range(2.0, 3.2), rng.randf_range(1.7, 2.8), rng.randf_range(2.0, 3.2))
-    body.mesh = mesh
-    body.position.y = mesh.size.y / 2.0
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = _building_color()
-    mat.roughness = rng.randf_range(0.55, 1.0)
-    body.material_override = mat
-    add_child(body)
+    mesh.size = size
+    node.mesh = mesh
+    node.position = pos
+    node.material_override = material
+    add_child(node)
+    return node
 
-func _create_roof() -> void:
+func _make_collision() -> void:
+    var c := CollisionShape3D.new()
+    c.name = "CollisionShape3D"
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(house_width + 0.35, wall_height + roof_height, house_depth + 0.35)
+    c.shape = shape
+    c.position.y = (wall_height + roof_height) * 0.5
+    add_child(c)
+
+func _make_foundation() -> void:
+    _add_box("Raised stone foundation", Vector3(house_width + 0.42, 0.34, house_depth + 0.42), Vector3(0, 0.17, 0), _mat(_stone_color()))
+    _add_box("Front timber sill", Vector3(house_width + 0.12, 0.16, 0.14), Vector3(0, 0.43, -house_depth * 0.5 - 0.035), _mat(_wood_color().darkened(0.18)))
+
+func _make_walls() -> void:
+    _add_box("Detailed wall volume", Vector3(house_width, wall_height, house_depth), Vector3(0, 0.34 + wall_height * 0.5, 0), _mat(_building_color()))
+    var stone := _mat(_stone_color())
+    for side in [-1.0, 1.0]:
+        _add_box("Stone corner pier", Vector3(0.22, wall_height, 0.24), Vector3(side * (house_width * 0.5 - 0.12), 0.34 + wall_height * 0.5, -house_depth * 0.5 - 0.02), stone)
+
+func _make_roof() -> void:
     var roof := MeshInstance3D.new()
-    var roof_mat := StandardMaterial3D.new()
-    roof_mat.albedo_color = _roof_color()
-    match roof_variant:
-        0: # Gabled
-            var m := PrismMesh.new()
-            m.size = Vector3(3.5, 1.5, 3.5)
-            roof.mesh = m
-            roof.position.y = 2.6
-        1: # Hipped
-            var m := PrismMesh.new()
-            m.size = Vector3(3.3, 1.2, 3.3)
-            roof.mesh = m
-            roof.rotation_degrees.y = 45
-            roof.position.y = 2.6
-        2: # Pyramid
-            var m := PrismMesh.new()
-            m.size = Vector3(3.0, 1.7, 3.0)
-            roof.mesh = m
-            roof.position.y = 2.8
-        3: # Conical
-            var m := CylinderMesh.new()
-            m.top_radius = 0.05
-            m.bottom_radius = 1.8
-            m.height = 1.8
-            roof.mesh = m
-            roof.position.y = 2.8
-        4: # Flat parapet
-            var m := BoxMesh.new()
-            m.size = Vector3(3.5, 0.4, 3.5)
-            roof.mesh = m
-            roof.position.y = 2.7
-        5: # Stepped
-            var m := BoxMesh.new()
-            m.size = Vector3(2.7, 0.5, 2.7)
-            roof.mesh = m
-            roof.position.y = 2.8
-            _add_roof_step(3.2, 3.0, roof_mat)
-        6: # Mansard-like double tier
-            var m := CylinderMesh.new()
-            m.top_radius = 0.8
-            m.bottom_radius = 1.7
-            m.height = 0.8
-            roof.mesh = m
-            roof.position.y = 2.7
-        7: # Dome
-            var m := SphereMesh.new()
-            m.radius = 1.55
-            m.height = 1.3
-            roof.mesh = m
-            roof.position.y = 2.7
-        8: # Turreted
-            var m := CylinderMesh.new()
-            m.top_radius = 0.15
-            m.bottom_radius = 1.55
-            m.height = 1.7
-            roof.mesh = m
-            roof.position.y = 2.8
-            _add_turret(roof_mat)
-        9: # Thatched
-            var m := PrismMesh.new()
-            m.size = Vector3(3.7, 1.25, 3.7)
-            roof.mesh = m
-            roof.position.y = 2.6
-    roof.material_override = roof_mat
+    roof.name = "Pitched medieval roof"
+    var prism := PrismMesh.new()
+    prism.size = Vector3(house_width + 0.62, roof_height, house_depth + 0.62)
+    roof.mesh = prism
+    roof.position.y = 0.34 + wall_height + roof_height * 0.5 - 0.05
+    roof.material_override = _mat(_roof_color())
+    if roof_variant % 4 == 1:
+        roof.rotation.y = PI * 0.25
     add_child(roof)
 
-func _add_roof_step(width: float, height: float, mat: Material) -> void:
-    var step := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(width, 0.25, width)
-    step.mesh = mesh
-    step.position.y = height
-    step.material_override = mat
-    add_child(step)
+func _batch(label: String, transforms: Array[Transform3D], material: Material) -> void:
+    if transforms.is_empty():
+        return
+    var multi := MultiMesh.new()
+    multi.transform_format = MultiMesh.TRANSFORM_3D
+    var box := BoxMesh.new()
+    box.size = Vector3.ONE
+    multi.mesh = box
+    multi.instance_count = transforms.size()
+    for i in range(transforms.size()):
+        multi.set_instance_transform(i, transforms[i])
+    var node := MultiMeshInstance3D.new()
+    node.name = label
+    node.multimesh = multi
+    node.material_override = material
+    add_child(node)
 
-func _add_turret(mat: Material) -> void:
-    var turret := MeshInstance3D.new()
-    var mesh := CylinderMesh.new()
-    mesh.top_radius = 0.04
-    mesh.bottom_radius = 0.42
-    mesh.height = 1.0
-    turret.mesh = mesh
-    turret.position = Vector3(0, 3.8, 0)
-    turret.material_override = mat
-    add_child(turret)
+func _scaled_box(pos: Vector3, size: Vector3) -> Transform3D:
+    return Transform3D(Basis.IDENTITY.scaled(size), pos)
 
-func _create_details() -> void:
-    var detail_count := rng.randi_range(2, 7)
-    for i in range(detail_count):
-        var detail := MeshInstance3D.new()
-        var choice := rng.randi_range(0, 3)
-        if choice == 0:
-            var tower := CylinderMesh.new()
-            tower.top_radius = 0.22
-            tower.bottom_radius = 0.34
-            tower.height = rng.randf_range(1.0, 2.1)
-            detail.mesh = tower
-            detail.position = Vector3(rng.randf_range(-1.5,1.5), 1.3 + tower.height / 2.0, rng.randf_range(-1.5,1.5))
-        elif choice == 1:
-            var chimney := BoxMesh.new()
-            chimney.size = Vector3(0.35, 1.1, 0.35)
-            detail.mesh = chimney
-            detail.position = Vector3(rng.randf_range(-1.1,1.1), 2.7, rng.randf_range(-1.1,1.1))
-        elif choice == 2:
-            var banner := BoxMesh.new()
-            banner.size = Vector3(0.12, 0.9, 0.5)
-            detail.mesh = banner
-            detail.position = Vector3(rng.randf_range(-1.4,1.4), 2.4, rng.randf_range(-1.4,1.4))
-        else:
-            var buttress := BoxMesh.new()
-            buttress.size = Vector3(0.35, 1.8, 0.45)
-            detail.mesh = buttress
-            detail.position = Vector3(rng.randf_range(-1.3,1.3), 0.9, rng.randf_range(-1.3,1.3))
-        var detail_mat := StandardMaterial3D.new()
-        detail_mat.albedo_color = rarity_color if rarity in ["Epic", "Legendary"] else _detail_color()
-        detail.material_override = detail_mat
-        add_child(detail)
+func _make_frame() -> void:
+    var t: Array[Transform3D] = []
+    var y0 := 0.48
+    var y1 := 0.34 + wall_height - 0.08
+    var hw := house_width * 0.5 - 0.10
+    var hd := house_depth * 0.5 - 0.10
+    for z in [-hd, hd]:
+        t.append(_scaled_box(Vector3(-hw, (y0+y1)*0.5, z), Vector3(0.16, y1-y0, 0.16)))
+        t.append(_scaled_box(Vector3(hw, (y0+y1)*0.5, z), Vector3(0.16, y1-y0, 0.16)))
+        t.append(_scaled_box(Vector3(0, y0, z), Vector3(house_width, 0.16, 0.16)))
+        t.append(_scaled_box(Vector3(0, y1, z), Vector3(house_width, 0.18, 0.18)))
+    for x in [-hw, hw]:
+        t.append(_scaled_box(Vector3(x, (y0+y1)*0.5, 0), Vector3(0.16, y1-y0, house_depth)))
+    _batch("Exposed timber frame", t, _mat(_wood_color().darkened(0.22)))
 
-func _create_terrain_foundation() -> void:
-    var foundation := MeshInstance3D.new()
-    var mesh := CylinderMesh.new()
-    mesh.top_radius = 1.85
-    mesh.bottom_radius = 1.95
-    mesh.height = 0.22
-    foundation.mesh = mesh
-    foundation.position.y = 0.05
-    var mat := StandardMaterial3D.new()
+func _make_windows_and_door() -> void:
+    var wood := _mat(_wood_color())
+    var glass := _mat(Color(0.30, 0.48, 0.55), 0.28)
+    var z := -house_depth * 0.5 - 0.09
+    var frames: Array[Transform3D] = []
+    for x in [-house_width * 0.29, house_width * 0.29]:
+        var center := Vector3(x, 1.78, z)
+        for dx in [-0.34, 0.34]:
+            frames.append(_scaled_box(center + Vector3(dx, 0, 0), Vector3(0.10, 0.78, 0.12)))
+        for dy in [-0.34, 0.34]:
+            frames.append(_scaled_box(center + Vector3(0, dy, 0), Vector3(0.78, 0.10, 0.12)))
+        _add_box("Inset window glass", Vector3(0.56, 0.58, 0.045), center, glass)
+        _add_box("Window crossbar", Vector3(0.06, 0.58, 0.14), center, wood)
+    _batch("Window frames", frames, wood)
+    _add_box("Oak entrance door", Vector3(0.78, 1.55, 0.13), Vector3(0, 1.22, z - 0.015), wood)
+    _add_box("Door iron handle", Vector3(0.07, 0.07, 0.07), Vector3(0.25, 1.18, z - 0.10), _mat(Color(0.72, 0.62, 0.38), 0.42))
+
+func _make_roof_tiles() -> void:
+    var t: Array[Transform3D] = []
+    var roof_y := 0.34 + wall_height + roof_height * 0.72
+    for side in [-1.0, 1.0]:
+        for row in range(4):
+            var x := side * (0.30 + float(row) * (house_width * 0.105))
+            for col in range(5):
+                var z := -house_depth * 0.48 + float(col) * (house_depth * 0.24)
+                var y := roof_y - float(row) * (roof_height * 0.16)
+                t.append(_scaled_box(Vector3(x, y, z), Vector3(0.48, 0.075, 0.52)))
+    _batch("Roof tile detailing", t, _mat(_roof_color().darkened(0.12)))
+    _add_box("Roof ridge cap", Vector3(0.18, 0.18, house_depth + 0.72), Vector3(0, 0.34 + wall_height + roof_height - 0.08, 0), _mat(_roof_color().lightened(0.12)))
+
+func _make_special_detail() -> void:
+    var n := building_name.to_lower()
+    var stone := _mat(_stone_color())
+    if n.contains("forge") or n.contains("smith") or n.contains("smelter"):
+        _add_box("Forge chimney", Vector3(0.52, 1.65, 0.58), Vector3(house_width * 0.30, 0.34 + wall_height + 0.65, -house_depth * 0.24), stone)
+        _add_box("Chimney crown", Vector3(0.68, 0.16, 0.72), Vector3(house_width * 0.30, 1.10 + wall_height, -house_depth * 0.24), _mat(Color(0.20,0.18,0.16)))
+    elif n.contains("mill"):
+        _add_box("Mill axle", Vector3(0.18, 0.18, 1.8), Vector3(0, 1.8, -house_depth * 0.5 - 0.65), _mat(_wood_color()))
+        for i in range(4):
+            var sail := _add_box("Mill sail", Vector3(0.18, 1.35, 0.12), Vector3(0, 1.8, -house_depth * 0.5 - 0.78), _mat(_wood_color()))
+            sail.rotation.z = float(i) * PI * 0.5
+    else:
+        _add_box("Stone chimney", Vector3(0.42, 0.95, 0.46), Vector3(house_width * 0.28, 0.34 + wall_height + roof_height * 0.58, -house_depth * 0.20), stone)
+
+func _stone_color() -> Color:
     match terrain_type:
-        "Forest": mat.albedo_color = Color(0.25,0.20,0.12)
-        "Highlands": mat.albedo_color = Color(0.48,0.46,0.43)
-        "Riverlands": mat.albedo_color = Color(0.32,0.42,0.38)
-        "Marsh": mat.albedo_color = Color(0.30,0.35,0.22)
-        _: mat.albedo_color = Color(0.48,0.40,0.25)
-    foundation.material_override = mat
-    add_child(foundation)
+        "Forest": return Color(0.30, 0.29, 0.25)
+        "Highlands": return Color(0.48, 0.47, 0.44)
+        "Riverlands": return Color(0.38, 0.43, 0.42)
+        "Marsh": return Color(0.34, 0.36, 0.29)
+        _: return Color(0.48, 0.43, 0.34)
+
+func _wood_color() -> Color:
+    return Color(0.28, 0.16, 0.085) if terrain_type == "Forest" else Color(0.38, 0.23, 0.12)
 
 func _building_color() -> Color:
-    var palettes := {
-        "Plains": Color(0.62,0.48,0.27),
-        "Forest": Color(0.38,0.28,0.17),
-        "Highlands": Color(0.48,0.49,0.52),
-        "Riverlands": Color(0.40,0.48,0.46),
-        "Marsh": Color(0.43,0.42,0.28)
-    }
+    var palettes := {"Plains": Color(0.66,0.52,0.35), "Forest": Color(0.48,0.35,0.23), "Highlands": Color(0.52,0.51,0.48), "Riverlands": Color(0.49,0.54,0.49), "Marsh": Color(0.49,0.46,0.32)}
     var base: Color = palettes.get(terrain_type, Color(0.55,0.42,0.28))
     if rarity == "Legendary":
-        return base.lerp(Color(0.95,0.72,0.18), 0.48)
+        return base.lerp(Color(0.95,0.72,0.18), 0.22)
     if rarity == "Epic":
-        return base.lerp(Color(0.55,0.28,0.78), 0.28)
+        return base.lerp(Color(0.55,0.28,0.78), 0.14)
     return base
 
 func _roof_color() -> Color:
-    var colors := [
-        Color(0.42,0.16,0.12), Color(0.22,0.30,0.40), Color(0.58,0.42,0.18),
-        Color(0.27,0.38,0.23), Color(0.35,0.31,0.28), Color(0.52,0.48,0.38)
-    ]
+    var colors := [Color(0.36,0.12,0.09), Color(0.22,0.27,0.32), Color(0.52,0.34,0.15), Color(0.22,0.31,0.19), Color(0.32,0.27,0.22), Color(0.48,0.43,0.34)]
     if rarity == "Legendary":
         return rarity_color
     return colors[rng.randi_range(0, colors.size() - 1)]
-
-func _detail_color() -> Color:
-    if rarity == "Rare":
-        return Color(0.45,0.72,0.92)
-    if rarity == "Fine":
-        return Color(0.75,0.70,0.48)
-    return Color(0.25,0.20,0.16)
