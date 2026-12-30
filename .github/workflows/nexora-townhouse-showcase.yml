@@ -50,6 +50,7 @@ jobs:
           assert count('right upper side wall window pier') == 3, 'right-side window openings missing'
           assert count('right upper side wall lower band') == 1 and count('right upper side wall upper band') == 1, 'right-side window bands missing'
           assert count('individual overlapping terracotta roof tile') >= 300, 'roof tile set incomplete'
+          assert count('roof underlay plane') == 2, 'both roof underlay planes must be present'
           assert count('chimney dark flue opening') == 1, 'chimney flue opening missing'
           assert count('chimney stone crown') == 1, 'chimney crown missing'
           preview='/tmp/nexora-townhouse/townhouse_preview.png'
