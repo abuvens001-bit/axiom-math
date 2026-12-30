@@ -627,6 +627,40 @@ func _create_village_pois() -> void:
         add_child(marker)
         village_pois[str(poi_id)] = marker
 
+
+func perform_npc_activity(npc: Node, action: String) -> void:
+    if npc == null or not is_instance_valid(npc):
+        return
+    var brain: Variant = npc.get("brain")
+    match action:
+        "tend_crops":
+            food += 1
+            if brain != null: brain.record_experience("farm_work", {"food_produced": 1})
+        "gather_and_cut_wood":
+            wood += 1
+            if brain != null: brain.record_experience("wood_work", {"wood_produced": 1})
+        "study_and_play":
+            if brain != null: brain.record_experience("learning_and_play", {"location": "schoolyard"})
+        "patrol_and_command":
+            if brain != null:
+                brain.set_morale(minf(1.0, float(brain.morale) + 0.01))
+                brain.record_experience("patrol_shift", {"location": "watchtower"})
+        "train_and_guard":
+            if brain != null: brain.record_experience("training_shift", {"location": "training_yard"})
+        "eat_breakfast", "eat_lunch", "eat_dinner":
+            if brain != null:
+                brain.set_morale(minf(1.0, float(brain.morale) + 0.025))
+                brain.remember("meal_taken", {"meal": action, "day_minute": int(village_time_minutes)})
+        "sleep":
+            if brain != null: brain.set_morale(minf(1.0, float(brain.morale) + 0.035))
+        "talk_and_rest", "spend_time_at_home":
+            if brain != null:
+                brain.trust = minf(1.0, float(brain.trust) + 0.005)
+                brain.remember("social_time", {"activity": action})
+        "wash_and_prepare":
+            if brain != null: brain.remember("morning_routine", {"day_minute": int(village_time_minutes)})
+    _update_hud()
+
 func get_village_poi_position(poi_id: String) -> Vector3:
     var marker: Node3D = village_pois.get(poi_id)
     return marker.global_position if marker != null and is_instance_valid(marker) else Vector3.ZERO
