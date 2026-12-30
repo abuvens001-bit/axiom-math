@@ -1070,11 +1070,27 @@ func _ground_under(screen_pos: Vector2) -> Vector3:
 
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
-    if hit.is_empty(): return
-    var collider = hit.get("collider")
+    var collider = hit.get("collider") if not hit.is_empty() else null
     if collider != null and collider.is_in_group("units"):
         _set_selected(collider)
-    elif selected_unit != null:
+        return
+
+    # Physics raycasts can hit the terrain just in front of a character's
+    # capsule, especially on sloped ground. Keep taps reliable by checking
+    # the visible screen-space position of nearby starter/runtime units.
+    var nearest_unit: Node3D = null
+    var nearest_distance := 48.0
+    for candidate in units:
+        if not is_instance_valid(candidate) or camera.is_position_behind(candidate.global_position):
+            continue
+        var screen_position := camera.unproject_position(candidate.global_position + Vector3(0.0, 0.8, 0.0))
+        var distance := screen_position.distance_to(screen_pos)
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_unit = candidate
+    if nearest_unit != null:
+        _set_selected(nearest_unit)
+    elif not hit.is_empty() and selected_unit != null:
         selected_unit.set_destination(hit.position)
 
 func _move_selected(screen_pos: Vector2) -> void:
