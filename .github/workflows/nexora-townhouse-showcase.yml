@@ -47,6 +47,8 @@ jobs:
           assert count('upper partition stair passage lintel') == 1, 'upper stair passage missing'
           assert count('ground partition left pier') == 1 and count('ground partition right pier') == 1, 'ground partition segments missing'
           assert count('upper partition left pier') == 1 and count('upper partition right pier') == 1, 'upper partition segments missing'
+          assert count('right upper side wall window pier') == 3, 'right-side window openings missing'
+          assert count('right upper side wall lower band') == 1 and count('right upper side wall upper band') == 1, 'right-side window bands missing'
           assert count('individual overlapping terracotta roof tile') >= 300, 'roof tile set incomplete'
           assert count('chimney dark flue opening') == 1, 'chimney flue opening missing'
           assert count('chimney stone crown') == 1, 'chimney crown missing'
