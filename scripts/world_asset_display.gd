@@ -82,20 +82,21 @@ func _spawn_world_model(world: Node, info: Dictionary) -> void:
     print("GAME_WORLD_MODEL_IMPORTED: ", path, " | scaled_height=", target_height)
 
 func _remove_empty_mesh_nodes(root: Node3D) -> void:
+    # Imported GLBs may contain placeholder MeshInstance3D nodes without a mesh.
+    # Keep their scene hierarchy intact, but give them an empty mesh resource.
+    # Freeing a null-mesh instance makes Godot 4.3's dummy renderer emit
+    # mesh_get_surface_count(null) errors during scene teardown.
     for node in root.find_children("*", "MeshInstance3D", true, false):
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh == null:
-            var parent := mesh_instance.get_parent()
-            if parent != null:
-                parent.remove_child(mesh_instance)
-            mesh_instance.free()
+            mesh_instance.mesh = ArrayMesh.new()
 
 func _combined_bounds(root: Node3D) -> AABB:
     var result := AABB()
     var found := false
     for node in root.find_children("*", "MeshInstance3D", true, false):
         var mesh_instance := node as MeshInstance3D
-        if mesh_instance.mesh == null:
+        if mesh_instance.mesh == null or mesh_instance.mesh.get_surface_count() == 0:
             continue
         var relative_transform := _relative_transform(root, mesh_instance)
         var transformed := relative_transform * mesh_instance.mesh.get_aabb()
