@@ -14,7 +14,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender libegl1 libgl1 libxkbcommon0 libwayland-client0
       - name: Generate and render townhouse
         run: blender -b --python tools/houses/make_townhouse_showcase.py -- /tmp/nexora-townhouse
       - name: Validate exported GLB
