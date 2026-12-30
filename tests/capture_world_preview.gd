@@ -1,9 +1,15 @@
 extends SceneTree
 
+const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
+
 func _initialize() -> void:
     call_deferred("_capture")
 
 func _capture() -> void:
+    # CI previews must always show the deterministic starter world, not user:// data
+    # left behind by earlier tests or previous local runs.
+    var world_save_path := ProjectSettings.globalize_path(SAVE_CODEC._path_for("nexora_village_world"))
+    DirAccess.remove_absolute(world_save_path)
     var scene = load("res://main.tscn").instantiate()
     get_root().add_child(scene)
     for frame in range(90):
