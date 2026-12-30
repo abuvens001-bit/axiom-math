@@ -166,6 +166,7 @@ jobs:
         run: |
           godot --headless --path . --export-release "Android Release" build/nexora-release-unsigned.apk
           test -s build/nexora-release-unsigned.apk
+          command -v python3 || { apt-get update && apt-get install -y python3; }
           aapt=$(ls /usr/lib/android-sdk/build-tools/*/aapt | tail -1)
           python3 tools/check_release_apk.py "$aapt" build/nexora-release-unsigned.apk
           python3 -m zipfile -t build/nexora-release-unsigned.apk
