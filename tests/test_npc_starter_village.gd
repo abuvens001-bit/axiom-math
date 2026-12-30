@@ -47,6 +47,20 @@ func _run() -> void:
         positions.append(building.global_position)
     _check(valid_buildings and positions.size() == EXPECTED_BUILDINGS, "every starter building is a live grouped physics object with collision")
 
+    var central_hall_valid := false
+    if buildings.size() > 4:
+        var hall: Node = buildings[4]
+        central_hall_valid = (
+            str(hall.get("building_name")) == "Village Hall"
+            and str(hall.get("model_id")).is_empty()
+            and Vector2(hall.global_position.x, hall.global_position.z).distance_to(Vector2.ZERO + Vector2(0.0, 12.0)) < 0.1
+        )
+    _check(central_hall_valid, "central plot is a real procedural Village Hall at the heart of the settlement, not a cottage GLB")
+
+    var square_poi: Node3D = (game.get("village_pois") as Dictionary).get("village_square")
+    var square_valid := square_poi != null and Vector2(square_poi.global_position.x, square_poi.global_position.z).distance_to(Vector2(0.0, 5.0)) < 0.1
+    _check(square_valid, "open village square is placed directly in front of the central hall")
+
     var spacing_ok := true
     for i in range(positions.size()):
         for j in range(i + 1, positions.size()):
