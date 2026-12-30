@@ -54,6 +54,10 @@ jobs:
           path: assets/3d
       - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
+      - name: Validate NPC brain and embodied unit scripts before scene tests
+        run: |
+          godot --headless --path . --check-only --script res://scripts/npc_brain.gd
+          godot --headless --path . --check-only --script res://scripts/unit.gd
       - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
