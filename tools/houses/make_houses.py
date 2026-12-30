@@ -431,6 +431,23 @@ class House:
         if solid:
             self.block(((x0 + x1) / 2, (y0 + y1) / 2, top - thick / 2), (x1 - x0, y1 - y0, thick))
 
+    def floor_with_stairwell(self, x0, x1, y0, y1, top, thick, opening_x0, opening_x1, opening_y0, opening_y1):
+        """Build an upper floor as four solid sections, leaving a real stairwell opening."""
+        ox0, ox1 = max(x0, opening_x0), min(x1, opening_x1)
+        oy0, oy1 = max(y0, opening_y0), min(y1, opening_y1)
+        if ox0 >= ox1 or oy0 >= oy1:
+            self.floor(x0, x1, y0, y1, top=top, thick=thick, solid=True)
+            return
+        sections = (
+            (x0, ox0, y0, y1),
+            (ox1, x1, y0, y1),
+            (ox0, ox1, y0, oy0),
+            (ox0, ox1, oy1, y1),
+        )
+        for ax0, ax1, ay0, ay1 in sections:
+            if ax1 - ax0 > 0.04 and ay1 - ay0 > 0.04:
+                self.floor(ax0, ax1, ay0, ay1, top=top, thick=thick, solid=True)
+
     def beams(self, x0, x1, y0, y1, z):
         n = max(2, int((x1 - x0) / 0.8))
         for k in range(n + 1):
@@ -621,7 +638,10 @@ def townhouse(h):
     for x in (-1.7, -0.85, 0, 0.85, 1.7):  # joists carrying the jetty
         h.beam("wood_dark", (x, -1.2, 2.6), (x, -1.98, 2.6), 0.16, 0.12)
         h.beam("wood_dark", (x, -1.55, 2.2), (x, -1.86, 2.55), 0.12, 0.1)
-    h.floor(-1.85, 1.85, -1.93, 0.69, top=2.8, thick=0.16, solid=True)
+    # Leave a clear stairwell slot instead of placing a solid floor over the stairs.
+    h.floor_with_stairwell(-1.85, 1.85, -1.93, 0.69, 2.8, 0.16,
+                           -1.65, 1.42, -1.93, -1.18)
+    h.railing(-1.65, 1.42, -1.18, 2.8)
     h.floor(-1.85, -1.55, 0.69, 1.57, top=2.8, thick=0.16, solid=True)
     h.room_shell("plaster_white", -1.85, 1.85, -1.93, 1.57, 2.66, 4.75,
                  front=[win(-1.0, 0.52, 3.4, 4.12), win(1.0, 0.52, 3.4, 4.12),
@@ -723,7 +743,10 @@ def merchant(h):
     h.light(1.7, -0.5, 2.45, 2.4)
     h.group = "Upper"
     h.box("wood_dark", (0, -1.68, 2.8), (5.15, 0.2, 0.14), bevel=0.04)
-    h.floor(-2.5, 2.5, -1.73, 0.74, top=2.95, thick=0.16, solid=True)
+    # The stair rises through an actual opening in the upper-storey floor.
+    h.floor_with_stairwell(-2.5, 2.5, -1.73, 0.74, 2.95, 0.16,
+                           -1.72, 1.62, -1.73, -1.24)
+    h.railing(-1.72, 1.62, -1.24, 2.95)
     h.floor(-2.5, -1.6, 0.74, 1.57, top=2.95, thick=0.16, solid=True)
     opening = {"kind": "open", "at": 0.0, "w": 1.32, "z0": 2.95, "z1": 4.4}
     h.room_shell("plaster_white", -2.5, 2.5, -1.73, 1.57, 2.81, 4.85,
