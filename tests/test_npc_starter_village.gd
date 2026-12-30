@@ -55,6 +55,59 @@ func _run() -> void:
             terrain_matched = false
     _check(terrain_matched, "each building uses the biome catalog matching its terrain")
 
+    var pois: Dictionary = game.get("village_pois")
+    _check(pois.size() >= 13, "village creates all named home, work, meal, social and shelter POIs")
+    var poi_nodes_valid := true
+    for poi_id in pois:
+        var poi: Node3D = pois[poi_id]
+        if not is_instance_valid(poi) or not poi.is_in_group("village_poi") or poi.get_meta("poi_id", "") != poi_id:
+            poi_nodes_valid = false
+    _check(poi_nodes_valid, "every POI is a live named world node with its category metadata")
+
+    var expected_work := {
+        "family_parent_a": "work_garden",
+        "family_parent_b": "work_woodyard",
+        "family_child": "work_schoolyard",
+        "commander_01": "work_watchtower",
+        "knight_01": "work_training_yard"
+    }
+    game.set("village_time_minutes", 8.0 * 60.0)
+    var work_assignments_valid := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if str(schedule.get("activity")) != "work" or str(schedule.get("poi_id")) != str(expected_work.get(str(npc.get("npc_id")), "")):
+            work_assignments_valid = false
+        if not pois.has(str(schedule.get("poi_id"))):
+            work_assignments_valid = false
+        var target: Vector3 = schedule.get("target", Vector3.ZERO)
+        if target == Vector3.ZERO:
+            work_assignments_valid = false
+    _check(work_assignments_valid, "each resident receives a distinct role-appropriate workplace and reachable POI")
+
+    game.set("village_time_minutes", 12.0 * 60.0)
+    var meal_schedule_valid := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if str(schedule.get("activity")) != "lunch" or str(schedule.get("poi_id")) != "meal_hall":
+            meal_schedule_valid = false
+    _check(meal_schedule_valid, "all residents receive the scheduled shared lunch break")
+
+    game.set("village_time_minutes", 22.0 * 60.0)
+    var sleep_schedule_valid := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if str(schedule.get("activity")) != "sleep" or not str(schedule.get("poi_id")).begins_with("home_"):
+            sleep_schedule_valid = false
+    _check(sleep_schedule_valid, "all residents return to their own homes for the night")
+
+    game.set("village_time_minutes", 18.0 * 60.0)
+    var social_schedule_valid := true
+    for npc in units:
+        var schedule: Dictionary = game.call("get_npc_schedule", npc)
+        if str(schedule.get("activity")) != "social_time":
+            social_schedule_valid = false
+    _check(social_schedule_valid, "evening schedule switches residents to family/social time")
+
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
     var report := FileAccess.open("res://build/npc_starter_village_report.json", FileAccess.WRITE)
     if report != null:
