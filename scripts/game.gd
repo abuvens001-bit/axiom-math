@@ -824,7 +824,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     for other in units:
         if other == npc or not is_instance_valid(other):
             continue
-        var distance := npc.global_position.distance_to(other.global_position)
+        var distance: float = npc.global_position.distance_to(other.global_position)
         if distance < nearest_distance:
             nearest = other
             nearest_distance = distance
@@ -834,8 +834,8 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var b: Variant = nearest.get("brain")
     if a == null or b == null:
         return
-    var relationship := a.get_relationship(str(nearest.get("npc_id")))
-    var tense := float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
+    var relationship: float = float(a.get_relationship(str(nearest.get("npc_id"))))
+    var tense: bool = float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
     if tense:
         # A tense encounter can become a disagreement; it is remembered by both sides.
         a.update_relationship(str(nearest.get("npc_id")), -0.035)
