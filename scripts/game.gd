@@ -564,8 +564,8 @@ func _on_send_chat(_submitted_text: String = "") -> void:
 
 # Layout slot -> authored house model. Their fronts face +Z, towards the camera.
 # The central hall uses the dedicated procedural "Village Hall" profile.
-# The four specialist GLBs remain assigned to their matching plots.
-const HERO_HOUSES := {5: "townhouse", 2: "smithy", 6: "merchant", 7: "lodge"}
+# The five authored GLBs remain assigned to their matching plots.
+const HERO_HOUSES := {0: "cottage", 5: "townhouse", 2: "smithy", 6: "merchant", 7: "lodge"}
 const STARTER_BUILDING_NAMES := [
     "Thatched Cottage", "Stone Cottage", "Blacksmith Forge", "Timber House",
     "Village Hall", "Market Hall", "Merchant House", "Village Inn",
@@ -577,7 +577,7 @@ func _populate_starting_village() -> void:
     # terrain-matched catalog entries, and no deduction from the player's starting resources.
     # Organic village plan: the Village Hall is the anchor, with an open square
     # in front, homes in small clusters, and noisy workshops on the outer edge.
-    # Keep specialist indices 2, 5, 6 and 7 aligned with HERO_HOUSES/model_id.
+    # Keep specialist indices 0, 2, 5, 6 and 7 aligned with HERO_HOUSES/model_id.
     # Index 4 intentionally stays procedural so it uses the larger hall profile.
     var layout := [
         Vector3(-10.0, 0.0, -8.0),  # west family cottage
