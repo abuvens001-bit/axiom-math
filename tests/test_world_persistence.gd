@@ -62,8 +62,6 @@ func _run() -> void:
 
     var restored_game = GAME_SCENE.instantiate()
     root.add_child(restored_game)
-    await process_frame
-    await physics_frame
 
     _check(int(restored_game.get("gold")) == 777 and int(restored_game.get("wood")) == 321, "gold and wood resources restore")
     _check(int(restored_game.get("food")) == 456 and int(restored_game.get("stone")) == 654, "food and stone resources restore")
