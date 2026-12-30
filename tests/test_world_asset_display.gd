@@ -22,8 +22,8 @@ func _run() -> void:
         push_error("Gameplay camera is missing.")
         quit(1)
         return
-    if camera.rotation_degrees.x <= 0.0:
-        push_error("Gameplay camera must point down toward the terrain, not upward into the sky.")
+    if camera.rotation_degrees.x >= 0.0:
+        push_error("Gameplay camera must use a negative X pitch to look down toward the terrain.")
         quit(1)
         return
     var failures := 0
