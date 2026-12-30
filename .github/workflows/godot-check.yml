@@ -83,7 +83,7 @@ jobs:
         with:
           name: nexora-npc-embodied-report
           path: build/npc_embodied_report.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
       - name: Upload NPC training report
         uses: actions/upload-artifact@v4
