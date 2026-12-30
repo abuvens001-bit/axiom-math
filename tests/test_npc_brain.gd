@@ -62,7 +62,7 @@ func _run_tests() -> void:
     _check(is_equal_approx(knight.morale, 1.0), "morale is clamped to its valid range")
 
     var persistent_id := "ci_memory_roundtrip_test"
-    var persistent_path := "user://npc_memory/" + persistent_id + ".json"
+    var persistent_path := "user://npc_memory/" + persistent_id.to_utf8_buffer().hex_encode() + ".json"
     var persistent_brain = BRAIN_SCRIPT.new("village_family", persistent_id)
     persistent_brain.set_identity(persistent_id)
     persistent_brain.record_experience("helped_neighbor", {"zone": "village"})
@@ -73,6 +73,16 @@ func _run_tests() -> void:
     _check(restored_brain.experience_points == 1, "NPC experience survives save/load")
     _check(restored_brain.memories.size() == 1, "NPC episodic memory survives save/load")
     _check(is_equal_approx(float(restored_brain.gameplay_q.get("rain|seek_shelter", 0.0)), 0.75), "NPC learned gameplay values survive save/load")
+    var unsafe_id := "../outside"
+    var unsafe_brain = BRAIN_SCRIPT.new("village_family", unsafe_id)
+    unsafe_brain.record_experience("safe_filename_test")
+    var unsafe_path: String = unsafe_brain.call("_memory_file_path")
+    _check(unsafe_path.begins_with("user://npc_memory/") and not unsafe_path.contains("../"), "NPC IDs are encoded before becoming save paths")
+    _check(FileAccess.file_exists(unsafe_path), "NPC with path-like identity saves inside the memory directory")
+    var unsafe_restored = BRAIN_SCRIPT.new("village_family", unsafe_id)
+    unsafe_restored.set_identity(unsafe_id)
+    _check(unsafe_restored.experience_points == 1, "encoded NPC save path restores the matching identity")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(unsafe_path))
     DirAccess.remove_absolute(ProjectSettings.globalize_path(persistent_path))
 
     print("NPC BRAIN TESTS: %d checks, %d failures" % [checks, failures])
