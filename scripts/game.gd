@@ -835,13 +835,23 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if a == null or b == null:
         return
     var relationship := a.get_relationship(str(nearest.get("npc_id")))
-    var positive_delta := 0.018 if relationship >= -0.25 else 0.008
-    a.update_relationship(str(nearest.get("npc_id")), positive_delta)
-    b.update_relationship(str(npc.get("npc_id")), positive_delta)
-    a.satisfy_need("social", 0.12)
-    b.satisfy_need("social", 0.08)
-    a.remember("conversation_encounter", {"with": str(nearest.get("npc_id")), "relationship": a.get_relationship(str(nearest.get("npc_id")))})
-    b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
+    var tense := float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
+    if tense:
+        # A tense encounter can become a disagreement; it is remembered by both sides.
+        a.update_relationship(str(nearest.get("npc_id")), -0.035)
+        b.update_relationship(str(npc.get("npc_id")), -0.035)
+        a.stress = minf(1.0, float(a.stress) + 0.08)
+        b.stress = minf(1.0, float(b.stress) + 0.08)
+        a.remember("disagreement", {"with": str(nearest.get("npc_id")), "cause": "both_residents_under_stress"})
+        b.remember("disagreement", {"with": str(npc.get("npc_id")), "cause": "both_residents_under_stress"})
+    else:
+        var positive_delta := 0.018 if relationship >= -0.25 else 0.008
+        a.update_relationship(str(nearest.get("npc_id")), positive_delta)
+        b.update_relationship(str(npc.get("npc_id")), positive_delta)
+        a.satisfy_need("social", 0.12)
+        b.satisfy_need("social", 0.08)
+        a.remember("conversation_encounter", {"with": str(nearest.get("npc_id")), "relationship": a.get_relationship(str(nearest.get("npc_id")))})
+        b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
 
 func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
