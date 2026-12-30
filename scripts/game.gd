@@ -152,6 +152,10 @@ var village_event_index := 0
 var erosion_noise := FastNoiseLite.new()
 var motion_blur_material: ShaderMaterial
 var previous_camera_position := Vector3.ZERO
+const TAP_SLOP := 16.0
+var touches := {}
+var touch_travel := 0.0
+var touch_is_gesture := false
 const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", "family_separated", "supplies_low"]
 
 func _ready() -> void:
@@ -566,13 +570,18 @@ func _spawn_starting_units() -> void:
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
+    # Touches arrive as touch events; skip the mouse events Godot emulates from them.
+    if event is InputEventMouse and event.device == -1:
+        return
     if event is InputEventMouseButton:
         if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
             _select_or_move(event.position)
         elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
             _move_selected(event.position)
-    elif event is InputEventScreenTouch and event.pressed:
-        _select_or_move(event.position)
+    elif event is InputEventScreenTouch:
+        _handle_touch(event)
+    elif event is InputEventScreenDrag:
+        _handle_drag(event)
     elif event is InputEventKey and event.pressed:
         var move := Vector3.ZERO
         if event.keycode == KEY_W: move.z -= 1
@@ -580,6 +589,46 @@ func _unhandled_input(event: InputEvent) -> void:
         if event.keycode == KEY_A: move.x -= 1
         if event.keycode == KEY_D: move.x += 1
         camera.position += move * 1.2
+
+# A tap selects or orders, one finger drags the map, two fingers zoom.
+func _handle_touch(event: InputEventScreenTouch) -> void:
+    if event.pressed:
+        if touches.is_empty():
+            touch_travel = 0.0
+            touch_is_gesture = false
+        else:
+            touch_is_gesture = true
+        touches[event.index] = event.position
+    elif touches.erase(event.index):
+        if touches.is_empty() and not touch_is_gesture and not event.canceled:
+            _select_or_move(event.position)
+
+func _handle_drag(event: InputEventScreenDrag) -> void:
+    if not touches.has(event.index):
+        return
+    var previous: Vector2 = touches[event.index]
+    touches[event.index] = event.position
+    if touches.size() == 1:
+        touch_travel += previous.distance_to(event.position)
+        if touch_travel < TAP_SLOP:
+            return
+        touch_is_gesture = true
+        var shift := _ground_under(previous) - _ground_under(event.position)
+        camera.position.x = clampf(camera.position.x + shift.x, -40.0, 40.0)
+        camera.position.z = clampf(camera.position.z + shift.z, -20.0, 65.0)
+    elif touches.size() == 2:
+        for index in touches:
+            if index != event.index:
+                var other: Vector2 = touches[index]
+                var spread := event.position.distance_to(other) - previous.distance_to(other)
+                var target := camera.position - camera.global_basis.z * spread * 0.05
+                if target.y >= 10.0 and target.y <= 55.0:
+                    camera.position = target
+
+func _ground_under(screen_pos: Vector2) -> Vector3:
+    var origin := camera.project_ray_origin(screen_pos)
+    var direction := camera.project_ray_normal(screen_pos)
+    return origin - direction * (origin.y / minf(direction.y, -0.05))
 
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
