@@ -172,6 +172,8 @@ func _run() -> void:
         father_brain.relationships["family_parent_a"] = 0.0
         mother_brain.stress = 0.1
         father_brain.stress = 0.1
+        # Keep the child outside encounter range so this assertion targets the intended pair.
+        child.global_position = Vector3(50.0, 0.0, 50.0)
         game.call("resolve_npc_social_encounter", mother)
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
         var relationship_after_first_encounter: float = mother_brain.get_relationship("family_parent_b")
