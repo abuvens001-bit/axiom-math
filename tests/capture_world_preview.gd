@@ -20,5 +20,9 @@ func _capture() -> void:
         push_error("Could not save world preview image: %s" % result)
         quit(1)
         return
+    var small: Image = image.duplicate()
+    small.convert(Image.FORMAT_RGB8)
+    small.resize(640, 360)
+    print("PLAYER_BASE64:", Marshalls.raw_to_base64(small.save_jpg_to_buffer(0.7)))
     print("WORLD PREVIEW CAPTURED: %s" % output_dir.path_join("nexora-world-preview.png"))
     quit(0)
