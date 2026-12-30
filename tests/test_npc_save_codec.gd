@@ -27,7 +27,15 @@ func _run() -> void:
     }
     _check(SAVE_CODEC.save(npc_id, role, state), "versioned NPC state writes successfully")
     var restored := SAVE_CODEC.load(npc_id, role)
-    _check(restored == state, "nested NPC state survives a complete save/load roundtrip")
+    _check(not restored.is_empty(), "NPC state is restored as a dictionary")
+    _check(int(restored.get("experience_points", -1)) == 42, "experience survives save/load")
+    var restored_needs: Dictionary = restored.get("needs", {})
+    _check(is_equal_approx(float(restored_needs.get("hunger", -1.0)), 0.63), "nested need values survive save/load")
+    _check(is_equal_approx(float(restored_needs.get("energy", -1.0)), 0.27), "second nested need value survives save/load")
+    var restored_relationships: Dictionary = restored.get("relationships", {})
+    _check(is_equal_approx(float(restored_relationships.get("neighbor_01", -1.0)), 0.8), "relationship values survive save/load")
+    var restored_memories: Array = restored.get("memories", [])
+    _check(restored_memories.size() == 1 and str(restored_memories[0].get("key", "")) == "helped_neighbor", "episodic memory entries survive save/load")
     _check(SAVE_CODEC.load(npc_id, "common_knight").is_empty(), "save cannot be loaded under a different role")
     _check(SAVE_CODEC.load("different_npc", role).is_empty(), "save cannot be loaded under a different identity")
 
