@@ -672,6 +672,7 @@ func get_village_schedule_time() -> Dictionary:
 func get_npc_schedule(npc: Node) -> Dictionary:
     var clock := get_village_schedule_time()
     var hour := int(clock["hour"])
+    var minute := int(clock["minute"])
     var role := str(npc.get("npc_role"))
     var npc_id := str(npc.get("npc_id"))
     var home_by_id := {
@@ -696,49 +697,104 @@ func get_npc_schedule(npc: Node) -> Dictionary:
     elif npc_id == "knight_01":
         work = "work_training_yard"
         work_action = "train_and_guard"
-    elif role == "village_family":
-        work = "work_schoolyard"
-        work_action = "study_and_play"
 
-    var activity := "sleep"
-    var poi_id := home
-    var action := "sleep"
-    if hour >= 5 and hour < 6:
-        activity = "morning_routine"
-        action = "wash_and_prepare"
+    # Only essential obligations are fixed. All other hours are autonomous free time.
+    var activity := "free_roam"
+    var action := "choose_freely"
+    var poi_id := ""
+    var mandatory := false
+    if hour >= 22 or hour < 5:
+        activity = "sleep"
+        action = "sleep"
+        poi_id = home
+        mandatory = true
     elif hour >= 6 and hour < 7:
         activity = "breakfast"
-        poi_id = "meal_hall"
         action = "eat_breakfast"
-    elif (hour >= 7 and hour < 12) or (hour >= 13 and hour < 17):
-        activity = "work"
-        poi_id = work
-        action = work_action
+        poi_id = "meal_hall"
+        mandatory = true
     elif hour >= 12 and hour < 13:
         activity = "lunch"
-        poi_id = "meal_hall"
         action = "eat_lunch"
-    elif hour >= 17 and hour < 19:
-        activity = "social_time"
-        poi_id = "village_square" if role != "village_family" else home
-        action = "talk_and_rest"
+        poi_id = "meal_hall"
+        mandatory = true
     elif hour >= 19 and hour < 20:
         activity = "dinner"
-        poi_id = "meal_hall"
         action = "eat_dinner"
-    elif hour >= 20 and hour < 21:
-        activity = "family_time"
-        poi_id = home
-        action = "spend_time_at_home"
+        poi_id = "meal_hall"
+        mandatory = true
+    elif (hour >= 8 and hour < 12) or (hour >= 13 and hour < 17):
+        activity = "work"
+        action = work_action
+        poi_id = work
+        mandatory = true
+
     return {
         "npc_id": npc_id,
         "role": role,
         "hour": hour,
-        "minute": int(clock["minute"]),
+        "minute": minute,
         "activity": activity,
         "action": action,
         "poi_id": poi_id,
-        "target": get_village_poi_position(poi_id)
+        "mandatory": mandatory,
+        "target": get_village_poi_position(poi_id) if mandatory else Vector3.ZERO
+    }
+
+func get_npc_autonomous_goal(npc: Node) -> Dictionary:
+    var npc_id := str(npc.get("npc_id"))
+    var role := str(npc.get("npc_role"))
+    var home_by_id := {
+        "family_parent_a": "home_mother",
+        "family_parent_b": "home_father",
+        "family_child": "home_child",
+        "commander_01": "home_commander",
+        "knight_01": "home_knight"
+    }
+    var home := str(home_by_id.get(npc_id, "village_square"))
+    var choices: Array[Dictionary] = []
+    if role == "village_family":
+        choices = [
+            {"poi_id":"village_square","action":"socialize"},
+            {"poi_id":"family_shelter","action":"relax"},
+            {"poi_id":"meal_hall","action":"visit_inn"},
+            {"poi_id":"work_garden","action":"help_garden"},
+            {"poi_id":"work_schoolyard","action":"visit_schoolyard"},
+            {"poi_id":home,"action":"visit_home"}
+        ]
+        if npc_id == "family_child":
+            choices.append({"poi_id":"work_training_yard","action":"watch_training"})
+    elif role == "elite_commander":
+        choices = [
+            {"poi_id":"village_square","action":"talk_to_residents"},
+            {"poi_id":"work_watchtower","action":"check_watch"},
+            {"poi_id":"meal_hall","action":"visit_inn"},
+            {"poi_id":"work_training_yard","action":"observe_training"},
+            {"poi_id":home,"action":"rest_at_home"}
+        ]
+    else:
+        choices = [
+            {"poi_id":"village_square","action":"socialize"},
+            {"poi_id":"meal_hall","action":"visit_inn"},
+            {"poi_id":"work_training_yard","action":"practice_optional"},
+            {"poi_id":"work_watchtower","action":"check_watch"},
+            {"poi_id":home,"action":"rest_at_home"}
+        ]
+    var previous := str(npc.get("current_poi_id"))
+    var available: Array[Dictionary] = []
+    for choice in choices:
+        if str(choice["poi_id"]) != previous or choices.size() == 1:
+            available.append(choice)
+    if available.is_empty():
+        available = choices
+    var selected: Dictionary = available[rng.randi_range(0, available.size() - 1)]
+    var selected_poi := str(selected["poi_id"])
+    return {
+        "activity":"free_roam",
+        "action":str(selected["action"]),
+        "poi_id":selected_poi,
+        "target":get_village_poi_position(selected_poi),
+        "mandatory":false
     }
 
 func _spawn_starting_units() -> void:
