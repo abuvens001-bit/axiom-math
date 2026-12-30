@@ -198,7 +198,7 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
 
 func _physics_process(delta: float) -> void:
     think_clock += delta
-    if think_clock >= 1.5 and not has_destination:
+    if think_clock >= 1.5:
         think_clock = 0.0
         _think()
 
@@ -361,7 +361,14 @@ func _think() -> void:
                 velocity.x = 0.0
                 velocity.z = 0.0
             return
-        # Outside mandatory windows, clear the timetable override and let the NPC choose.
+        # Outside mandatory windows, clear an expired obligation once, then
+        # preserve the autonomous goal until the NPC reaches it.
+        if not current_schedule_key.is_empty():
+            has_destination = false
+            velocity.x = 0.0
+            velocity.z = 0.0
+        elif has_destination:
+            return
         current_schedule_key = ""
         current_activity = "free_roam"
         current_activity_action = ""
