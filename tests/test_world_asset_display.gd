@@ -25,5 +25,14 @@ func _run() -> void:
         if not is_instance_valid(model) or model.find_children("*", "MeshInstance3D", true, false).is_empty():
             push_error("An imported gameplay model is missing or has no renderable mesh.")
             failures += 1
+    var null_mesh_nodes: Array[String] = []
+    var stack: Array[Node] = [world]
+    while not stack.is_empty():
+        var current: Node = stack.pop_back()
+        if current is MeshInstance3D and (current as MeshInstance3D).mesh == null:
+            null_mesh_nodes.append(str(current.get_path()))
+        for child in current.get_children():
+            stack.append(child)
+    print("WORLD_MESH_DIAGNOSTIC: null_mesh_instances=%d paths=%s" % [null_mesh_nodes.size(), ", ".join(null_mesh_nodes)])
     print("GAME WORLD MODEL TEST: imported=%d failures=%d" % [display.imported_models.size(), failures])
     quit(1 if failures > 0 else 0)
