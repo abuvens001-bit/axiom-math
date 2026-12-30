@@ -157,7 +157,7 @@ for x in [-3.4,3.4]:
 world=bpy.context.scene.world or bpy.data.worlds.new("overcast village sky"); bpy.context.scene.world=world; world.color=(.22,.22,.22)
 bpy.ops.object.light_add(type="AREA",location=(2,-8,12)); bpy.context.object.data.energy=1800; bpy.context.object.data.shape="DISK"; bpy.context.object.data.size=8
 bpy.ops.object.camera_add(location=(12,-17,12)); cam=bpy.context.object; target=Vector((0,0,4)); cam.rotation_euler=(target-cam.location).to_track_quat("-Z","Y").to_euler(); cam.data.lens=48; bpy.context.scene.camera=cam
-scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE_NEXT"; scene.eevee.taa_render_samples=48
+scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"
 scene.render.resolution_x=1500; scene.render.resolution_y=1200; scene.render.resolution_percentage=100
 scene.render.image_settings.file_format="PNG"; scene.render.filepath=os.path.join(OUT,"townhouse_preview.png")
 bpy.ops.render.render(write_still=True)
