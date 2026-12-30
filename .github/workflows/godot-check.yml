@@ -2,8 +2,10 @@
 name: Godot project validation
 
 on:
+  # Feature-branch pushes are already covered by pull_request; running both
+  # creates duplicate expensive Blender/Godot/Android jobs for every commit.
   push:
-    branches: [main, feature/nexora-npc-student-brain]
+    branches: [main]
   pull_request:
 
 jobs:
