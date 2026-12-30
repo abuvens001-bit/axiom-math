@@ -17,7 +17,7 @@ func _run() -> void:
         push_error("Unwanted imported showcase models are still attached to the gameplay world.")
         quit(1)
         return
-    var camera := world.get_node_or_null("Camera3D") as Camera3D
+    var camera := world.get("camera") as Camera3D
     if camera == null:
         push_error("Gameplay camera is missing.")
         quit(1)
