@@ -24,11 +24,24 @@ var pending_learning_action := ""
 var think_clock := 0.0
 var patrol_index := 0
 var patrol_offsets := [Vector3(5, 0, 0), Vector3(5, 0, 5), Vector3(0, 0, 5), Vector3.ZERO]
+const NAV_RAY_LENGTH := 2.6
+const NAV_SIDE_ANGLE := 1.05
+const NAV_REWARD_INTERVAL := 0.5
+var navigation_stuck_clock := 0.0
+var navigation_reward_clock := 0.0
+var last_goal_distance := INF
+var last_navigation_state := "clear"
+var last_navigation_action := "forward"
+var last_progress_position := Vector3.ZERO
 
 func _ready() -> void:
     add_to_group("units")
     brain = BRAIN_SCRIPT.new(npc_role)
     home_position = global_position
+    up_direction = Vector3.UP
+    floor_max_angle = deg_to_rad(48.0)
+    floor_snap_length = 0.3
+    last_progress_position = global_position
 
     var collider := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
@@ -184,28 +197,119 @@ func _physics_process(delta: float) -> void:
         think_clock = 0.0
         _think()
 
-    if has_destination:
-        var target := Vector3(destination.x, global_position.y, destination.z)
-        var offset := target - global_position
-        if offset.length() > 0.15:
-            velocity = offset.normalized() * speed
-            move_and_slide()
-            _update_body_animation(true)
-            rotation.y = atan2(-offset.x, -offset.z)
-        else:
-            velocity = Vector3.ZERO
-            _update_body_animation(false)
-            has_destination = false
-            if brain != null:
-                if not pending_learning_action.is_empty():
-                    brain.observe_gameplay(pending_learning_state, pending_learning_action, 1.0, pending_learning_state)
-                    pending_learning_state = ""
-                    pending_learning_action = ""
-                else:
-                    brain.observe_gameplay("moving_to_destination", "reached_destination", 1.0, "destination_reached")
-    else:
-        velocity = Vector3.ZERO
+    if not is_on_floor():
+        velocity.y -= 9.8 * delta
+    elif velocity.y < 0.0:
+        velocity.y = 0.0
+
+    if not has_destination:
+        velocity.x = move_toward(velocity.x, 0.0, speed * 5.0 * delta)
+        velocity.z = move_toward(velocity.z, 0.0, speed * 5.0 * delta)
+        move_and_slide()
+        _update_body_animation(Vector2(velocity.x, velocity.z).length() > 0.15)
+        return
+
+    var to_goal := Vector3(destination.x - global_position.x, 0.0, destination.z - global_position.z)
+    var goal_distance := to_goal.length()
+    if goal_distance <= 0.22:
+        velocity.x = 0.0
+        velocity.z = 0.0
+        move_and_slide()
         _update_body_animation(false)
+        has_destination = false
+        navigation_stuck_clock = 0.0
+        navigation_reward_clock = 0.0
+        if brain != null:
+            brain.observe_gameplay(last_navigation_state, last_navigation_action, 2.0, "goal_reached", false)
+            brain.save_memory()
+        pending_learning_state = ""
+        pending_learning_action = ""
+        return
+
+    var desired_direction := to_goal.normalized()
+    var perception := _sense_navigation(desired_direction)
+    var forward_blocked := bool(perception["forward"])
+    var left_blocked := bool(perception["left"])
+    var right_blocked := bool(perception["right"])
+    var move_direction := desired_direction
+    var action := "forward"
+
+    if forward_blocked:
+        var left_clearance := not left_blocked
+        var right_clearance := not right_blocked
+        var choose_left := left_clearance and (not right_clearance or _learned_side_score("avoid_left") >= _learned_side_score("avoid_right"))
+        var side_direction := desired_direction.rotated(Vector3.UP, -NAV_SIDE_ANGLE if choose_left else NAV_SIDE_ANGLE)
+        move_direction = (desired_direction * 0.30 + side_direction * 1.0).normalized()
+        action = "avoid_left" if choose_left else "avoid_right"
+        if left_blocked and right_blocked:
+            move_direction = side_direction
+            action = "probe_left" if choose_left else "probe_right"
+
+    last_navigation_state = "%s_f%d_l%d_r%d" % [
+        "grounded" if is_on_floor() else "airborne",
+        int(forward_blocked), int(left_blocked), int(right_blocked)
+    ]
+    last_navigation_action = action
+
+    var previous_distance := goal_distance
+    velocity.x = move_direction.x * speed
+    velocity.z = move_direction.z * speed
+    move_and_slide()
+
+    var actual_motion := Vector3(velocity.x, 0.0, velocity.z)
+    if actual_motion.length() > 0.08:
+        rotation.y = atan2(-actual_motion.x, -actual_motion.z)
+    _update_body_animation(actual_motion.length() > 0.15)
+
+    var new_goal_distance := Vector2(destination.x - global_position.x, destination.z - global_position.z).length()
+    var progress := previous_distance - new_goal_distance
+    navigation_stuck_clock = 0.0 if progress > 0.015 else navigation_stuck_clock + delta
+    navigation_reward_clock += delta
+    if navigation_reward_clock >= NAV_REWARD_INTERVAL:
+        navigation_reward_clock = 0.0
+        var reward := clampf(progress * 0.35, -0.35, 0.35) - (0.12 if is_on_wall() else 0.0)
+        if navigation_stuck_clock >= 1.2:
+            reward -= 0.6
+        if brain != null:
+            brain.observe_gameplay(last_navigation_state, last_navigation_action, reward, last_navigation_state, false)
+    last_goal_distance = new_goal_distance
+    last_progress_position = global_position
+
+
+func _sense_navigation(desired_direction: Vector3) -> Dictionary:
+    var result := {"forward": false, "left": false, "right": false}
+    if get_world_3d() == null:
+        return result
+    var space := get_world_3d().direct_space_state
+    var origin := global_position + Vector3.UP * 0.8
+    var directions := {
+        "forward": desired_direction,
+        "left": desired_direction.rotated(Vector3.UP, -NAV_SIDE_ANGLE),
+        "right": desired_direction.rotated(Vector3.UP, NAV_SIDE_ANGLE)
+    }
+    for key in directions:
+        var direction: Vector3 = directions[key]
+        var query := PhysicsRayQueryParameters3D.create(
+            origin,
+            origin + direction * NAV_RAY_LENGTH,
+            collision_mask
+        )
+        query.exclude = [get_rid()]
+        query.collide_with_areas = false
+        var hit := space.intersect_ray(query)
+        result[key] = not hit.is_empty()
+    return result
+
+
+func _learned_side_score(action: String) -> float:
+    if brain == null:
+        return 0.0
+    var state_prefix := "grounded_f1"
+    var best := 0.0
+    for key in brain.gameplay_q:
+        if str(key).begins_with(state_prefix) and str(key).ends_with("|" + action):
+            best = maxf(best, float(brain.gameplay_q[key]))
+    return best
 
 func _think() -> void:
     if brain == null:
@@ -280,12 +384,18 @@ func _patrol_next_point() -> void:
 func _set_ai_destination(point: Vector3) -> void:
     destination = point
     has_destination = true
+    last_goal_distance = Vector2(destination.x - global_position.x, destination.z - global_position.z).length()
+    navigation_stuck_clock = 0.0
+    navigation_reward_clock = 0.0
 
 func set_destination(point: Vector3) -> void:
     pending_learning_state = ""
     pending_learning_action = ""
     destination = point
     has_destination = true
+    last_goal_distance = Vector2(destination.x - global_position.x, destination.z - global_position.z).length()
+    navigation_stuck_clock = 0.0
+    navigation_reward_clock = 0.0
     if brain != null:
         brain.remember("last_order", {"type": "move", "position": point})
 
