@@ -1091,6 +1091,10 @@ func _world_vector_from_save(value: Variant, fallback: Vector3) -> Vector3:
     return Vector3(x, y, z)
 
 func _load_world_state() -> void:
+    for existing in buildings.duplicate():
+        if is_instance_valid(existing) and existing.has_meta("player_built") and bool(existing.get_meta("player_built")):
+            buildings.erase(existing)
+            existing.queue_free()
     var saved := SAVE_CODEC.load(WORLD_SAVE_ID, WORLD_SAVE_ROLE)
     if saved.is_empty():
         return
@@ -1142,11 +1146,12 @@ func _save_world_state(force: bool = false) -> void:
     for building in buildings:
         if not is_instance_valid(building) or not building.has_meta("player_built") or not bool(building.get_meta("player_built")):
             continue
+        var building_rarity_color: Color = building.get("rarity_color")
         saved_buildings.append({
             "building_name": str(building.get("building_name")),
             "terrain_type": str(building.get("terrain_type")),
             "rarity": str(building.get("rarity")),
-            "rarity_color": (building.get("rarity_color") as Color).to_html(true),
+            "rarity_color": building_rarity_color.to_html(true),
             "special_trait": str(building.get("special_trait")),
             "roof_variant": int(building.get("roof_variant")),
             "variant_seed": int(building.get("variant_seed")),
