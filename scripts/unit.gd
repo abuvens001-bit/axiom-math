@@ -336,29 +336,51 @@ func _think() -> void:
     var village_world := get_tree().get_first_node_in_group("village_world")
     if village_world != null and village_world.has_method("get_npc_schedule"):
         var schedule: Dictionary = village_world.call("get_npc_schedule", self)
-        var schedule_key := "%s|%s|%s" % [str(schedule.get("activity", "")), str(schedule.get("poi_id", "")), str(schedule.get("action", ""))]
-        if schedule_key == current_schedule_key:
+        var is_mandatory := bool(schedule.get("mandatory", false))
+        if is_mandatory:
+            var schedule_key := "%s|%s|%s" % [str(schedule.get("activity", "")), str(schedule.get("poi_id", "")), str(schedule.get("action", ""))]
+            if schedule_key == current_schedule_key:
+                return
+            current_schedule_key = schedule_key
+            current_activity = str(schedule.get("activity", ""))
+            current_activity_action = str(schedule.get("action", ""))
+            current_poi_id = str(schedule.get("poi_id", ""))
+            activity_elapsed_seconds = 0.0
+            brain.remember("daily_obligation", {
+                "activity": current_activity,
+                "action": current_activity_action,
+                "poi_id": current_poi_id,
+                "hour": int(schedule.get("hour", 0)),
+                "minute": int(schedule.get("minute", 0))
+            })
+            var target: Vector3 = schedule.get("target", Vector3.ZERO)
+            if target != Vector3.ZERO and Vector2(target.x - global_position.x, target.z - global_position.z).length() > 1.1:
+                _set_ai_destination(target)
+            else:
+                has_destination = false
+                velocity.x = 0.0
+                velocity.z = 0.0
             return
-        current_schedule_key = schedule_key
-        current_activity = str(schedule.get("activity", "idle"))
-        current_activity_action = str(schedule.get("action", ""))
-        current_poi_id = str(schedule.get("poi_id", ""))
+        # Outside mandatory windows, clear the timetable override and let the NPC choose.
+        current_schedule_key = ""
+        current_activity = "free_roam"
+        current_activity_action = ""
+        current_poi_id = ""
         activity_elapsed_seconds = 0.0
-        brain.remember("daily_schedule", {
-            "activity": current_activity,
-            "action": current_activity_action,
-            "poi_id": current_poi_id,
-            "hour": int(schedule.get("hour", 0)),
-            "minute": int(schedule.get("minute", 0))
-        })
-        var target: Vector3 = schedule.get("target", Vector3.ZERO)
-        if target != Vector3.ZERO and Vector2(target.x - global_position.x, target.z - global_position.z).length() > 1.1:
-            _set_ai_destination(target)
-        else:
-            has_destination = false
-            velocity.x = 0.0
-            velocity.z = 0.0
-        return
+        if village_world.has_method("get_npc_autonomous_goal"):
+            var autonomous_goal: Dictionary = village_world.call("get_npc_autonomous_goal", self)
+            var autonomous_target: Vector3 = autonomous_goal.get("target", Vector3.ZERO)
+            current_activity = str(autonomous_goal.get("activity", "free_roam"))
+            current_activity_action = str(autonomous_goal.get("action", ""))
+            current_poi_id = str(autonomous_goal.get("poi_id", ""))
+            if autonomous_target != Vector3.ZERO:
+                brain.remember("autonomous_choice", {
+                    "activity": current_activity,
+                    "action": current_activity_action,
+                    "poi_id": current_poi_id
+                })
+                _set_ai_destination(autonomous_target)
+                return
     var context := {}
     if npc_role == "village_family":
         var village_world := get_tree().get_first_node_in_group("village_world")
