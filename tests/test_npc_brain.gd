@@ -63,7 +63,7 @@ func _run_tests() -> void:
     _check(is_equal_approx(knight.morale, 1.0), "morale is clamped to its valid range")
 
     var persistent_id := "ci_memory_roundtrip_test"
-    var persistent_path: String = SAVE_CODEC.call("_path_for", persistent_id)
+    var persistent_path: String = SAVE_CODEC._path_for(persistent_id)
     var persistent_brain = BRAIN_SCRIPT.new("village_family", persistent_id)
     persistent_brain.set_identity(persistent_id)
     persistent_brain.record_experience("helped_neighbor", {"zone": "village"})
@@ -90,7 +90,7 @@ func _run_tests() -> void:
     var unsafe_id := "../outside"
     var unsafe_brain = BRAIN_SCRIPT.new("village_family", unsafe_id)
     unsafe_brain.record_experience("safe_filename_test")
-    var unsafe_path: String = SAVE_CODEC.call("_path_for", unsafe_id)
+    var unsafe_path: String = SAVE_CODEC._path_for(unsafe_id)
     _check(unsafe_path.begins_with("user://npc_saves/") and not unsafe_path.contains("../"), "NPC IDs are encoded before becoming save paths")
     _check(FileAccess.file_exists(unsafe_path), "NPC with path-like identity saves inside the save directory")
     var unsafe_restored = BRAIN_SCRIPT.new("village_family", unsafe_id)
