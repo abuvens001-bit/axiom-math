@@ -1,3 +1,4 @@
+# Includes the NPC runtime and complete village save/restore regression suite.
 name: Godot project validation
 
 on:
