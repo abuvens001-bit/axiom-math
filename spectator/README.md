@@ -39,7 +39,7 @@ The smoke test checks the HTTP page, token rejection, target discovery, camera-c
 
 ## Important limits
 
-- This is a LAN observer, not a hosted public service. A computer (or other device) must be running the game and this observer continuously; the GitHub Actions runner is temporary and cannot serve as a permanent host.
+- This is a LAN observer, not a hosted public service. A computer (or other device) must be running the game and this observer continuously; the GitHub Actions runner is temporary and cannot serve as a permanent host. If the game is running in Kaggle or another cloud notebook, the LAN address instructions above do not apply: the notebook needs a supported secure public tunnel or a separately hosted HTTPS/WSS gateway. Do not expose the raw HTTP/WebSocket ports to the public internet.
 - HTTP and WebSocket traffic are unencrypted. Keep it on a trusted local network; do not expose ports 8080/8081 directly to the public internet. Remote access needs a properly configured HTTPS/WSS reverse proxy.
 - The Godot script still needs a successful runtime smoke test and visual inspection of the captured frame before this feature can be called verified.
 - The spectator SubViewport captures the 3D world, not CanvasLayer HUD elements.
