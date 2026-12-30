@@ -834,6 +834,10 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var b: Variant = nearest.get("brain")
     if a == null or b == null:
         return
+    if not a.can_start_social_encounter() or not b.can_start_social_encounter():
+        return
+    a.mark_social_encounter()
+    b.mark_social_encounter()
     var relationship: float = float(a.get_relationship(str(nearest.get("npc_id"))))
     var tense: bool = float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
     if tense:
