@@ -197,6 +197,8 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
             (body_mesh.material_override as StandardMaterial3D).albedo_color = Color(0.24, 0.34, 0.72)
 
 func _physics_process(delta: float) -> void:
+    if brain != null:
+        brain.advance_needs(delta, has_destination)
     think_clock += delta
     if think_clock >= 1.5:
         think_clock = 0.0
@@ -294,6 +296,8 @@ func _tick_daily_activity(delta: float) -> void:
     var village_world := get_tree().get_first_node_in_group("village_world")
     if village_world != null and village_world.has_method("perform_npc_activity"):
         village_world.call("perform_npc_activity", self, current_activity_action)
+        if village_world.has_method("resolve_npc_social_encounter"):
+            village_world.call("resolve_npc_social_encounter", self)
 
 func _sense_navigation(desired_direction: Vector3) -> Dictionary:
     var result := {"forward": false, "left": false, "right": false}
