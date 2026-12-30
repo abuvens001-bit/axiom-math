@@ -770,47 +770,70 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
     var choices: Array[Dictionary] = []
     if role == "village_family":
         choices = [
-            {"poi_id":"village_square","action":"socialize"},
-            {"poi_id":"family_shelter","action":"relax"},
-            {"poi_id":"meal_hall","action":"visit_inn"},
-            {"poi_id":"work_garden","action":"help_garden"},
-            {"poi_id":"work_schoolyard","action":"visit_schoolyard"},
-            {"poi_id":home,"action":"visit_home"}
+            {"poi_id":"meal_hall","action":"visit_inn","need":"hunger"},
+            {"poi_id":home,"action":"rest_at_home","need":"energy"},
+            {"poi_id":"family_shelter","action":"relax","need":"calm"},
+            {"poi_id":"village_square","action":"socialize","need":"social"},
+            {"poi_id":"work_garden","action":"help_garden","need":"duty"},
+            {"poi_id":"work_schoolyard","action":"visit_schoolyard","need":"curiosity"},
+            {"poi_id":"work_training_yard","action":"watch_training","need":"curiosity"}
         ]
         if npc_id == "family_child":
-            choices.append({"poi_id":"work_training_yard","action":"watch_training"})
+            choices.append({"poi_id":"family_shelter","action":"play","need":"curiosity","personality_bonus":0.12})
     elif role == "elite_commander":
         choices = [
-            {"poi_id":"village_square","action":"talk_to_residents"},
-            {"poi_id":"work_watchtower","action":"check_watch"},
-            {"poi_id":"meal_hall","action":"visit_inn"},
-            {"poi_id":"work_training_yard","action":"observe_training"},
-            {"poi_id":home,"action":"rest_at_home"}
+            {"poi_id":home,"action":"rest_at_home","need":"energy"},
+            {"poi_id":"meal_hall","action":"visit_inn","need":"hunger"},
+            {"poi_id":"village_square","action":"talk_to_residents","need":"social"},
+            {"poi_id":"work_watchtower","action":"check_watch","need":"duty"},
+            {"poi_id":"work_training_yard","action":"observe_training","need":"curiosity"}
         ]
     else:
         choices = [
-            {"poi_id":"village_square","action":"socialize"},
-            {"poi_id":"meal_hall","action":"visit_inn"},
-            {"poi_id":"work_training_yard","action":"practice_optional"},
-            {"poi_id":"work_watchtower","action":"check_watch"},
-            {"poi_id":home,"action":"rest_at_home"}
+            {"poi_id":home,"action":"rest_at_home","need":"energy"},
+            {"poi_id":"meal_hall","action":"visit_inn","need":"hunger"},
+            {"poi_id":"village_square","action":"socialize","need":"social"},
+            {"poi_id":"work_training_yard","action":"practice_optional","need":"duty"},
+            {"poi_id":"work_watchtower","action":"check_watch","need":"curiosity"}
         ]
-    var previous := str(npc.get("current_poi_id"))
-    var available: Array[Dictionary] = []
-    for choice in choices:
-        if str(choice["poi_id"]) != previous or choices.size() == 1:
-            available.append(choice)
-    if available.is_empty():
-        available = choices
-    var selected: Dictionary = available[rng.randi_range(0, available.size() - 1)]
-    var selected_poi := str(selected["poi_id"])
+    var brain: Variant = npc.get("brain")
+    var selected: Dictionary = brain.choose_autonomous_candidate(choices) if brain != null and brain.has_method("choose_autonomous_candidate") else choices[rng.randi_range(0, choices.size() - 1)]
+    var selected_poi := str(selected.get("poi_id", "village_square"))
     return {
         "activity":"free_roam",
-        "action":str(selected["action"]),
+        "action":str(selected.get("action", "wander")),
         "poi_id":selected_poi,
+        "need":str(selected.get("need", "")),
         "target":get_village_poi_position(selected_poi),
         "mandatory":false
     }
+
+func resolve_npc_social_encounter(npc: Node) -> void:
+    if npc == null or not is_instance_valid(npc):
+        return
+    var nearest: Node = null
+    var nearest_distance := 3.2
+    for other in units:
+        if other == npc or not is_instance_valid(other):
+            continue
+        var distance := npc.global_position.distance_to(other.global_position)
+        if distance < nearest_distance:
+            nearest = other
+            nearest_distance = distance
+    if nearest == null:
+        return
+    var a: Variant = npc.get("brain")
+    var b: Variant = nearest.get("brain")
+    if a == null or b == null:
+        return
+    var relationship := a.get_relationship(str(nearest.get("npc_id")))
+    var positive_delta := 0.018 if relationship >= -0.25 else 0.008
+    a.update_relationship(str(nearest.get("npc_id")), positive_delta)
+    b.update_relationship(str(npc.get("npc_id")), positive_delta)
+    a.satisfy_need("social", 0.12)
+    b.satisfy_need("social", 0.08)
+    a.remember("conversation_encounter", {"with": str(nearest.get("npc_id")), "relationship": a.get_relationship(str(nearest.get("npc_id")))})
+    b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
 
 func _spawn_starting_units() -> void:
     var commander = UNIT_SCRIPT.new()
