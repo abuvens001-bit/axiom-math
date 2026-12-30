@@ -174,6 +174,12 @@ func _run() -> void:
         father_brain.stress = 0.1
         game.call("resolve_npc_social_encounter", mother)
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
+        var relationship_after_first_encounter: float = mother_brain.get_relationship("family_parent_b")
+        game.call("resolve_npc_social_encounter", mother)
+        _check(is_equal_approx(mother_brain.get_relationship("family_parent_b"), relationship_after_first_encounter), "NPCs cannot repeatedly farm relationship gains during the social cooldown")
+        mother_brain.advance_needs(45.0, false)
+        father_brain.advance_needs(45.0, false)
+        _check(mother_brain.can_start_social_encounter() and father_brain.can_start_social_encounter(), "social cooldown expires as game time advances")
         mother_brain.life_goal = "help_neighbors"
         mother_brain.hunger = 0.0
         mother_brain.energy = 1.0
