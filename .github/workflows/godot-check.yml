@@ -78,6 +78,15 @@ jobs:
         run: godot --headless --path . -s res://tests/test_npc_training.gd
       - name: Validate NPC perception, physical obstacle avoidance and embodied feedback
         run: godot --headless --path . -s res://tests/test_npc_embodied.gd
+      - name: Train every NPC in generated medieval village for one million varied episodes
+        run: godot --headless --path . -s res://tests/test_npc_village_million.gd
+      - name: Upload million-episode village NPC training report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-npc-village-million-report
+          path: build/npc_village_million_report.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload NPC embodied physics report
         uses: actions/upload-artifact@v4
         with:
