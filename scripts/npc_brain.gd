@@ -48,6 +48,8 @@ var personality := {"sociability":0.5,"curiosity":0.5,"discipline":0.5,"bravery"
 var relationships: Dictionary = {}
 var recent_decisions: Array[String] = []
 var life_goal := "help_the_village"
+var social_cooldown_remaining := 0.0
+const SOCIAL_ENCOUNTER_COOLDOWN := 45.0
 
 func initialize_personality() -> void:
     var seed_value: int = absi(hash(npc_id))
@@ -69,11 +71,18 @@ func initialize_personality() -> void:
 
 func advance_needs(delta: float, is_active: bool = false) -> void:
     var scale := maxf(delta, 0.0)
+    social_cooldown_remaining = maxf(0.0, social_cooldown_remaining - scale)
     hunger = clampf(hunger + scale * 0.00042, 0.0, 1.0)
     energy = clampf(energy - scale * (0.00012 if is_active else 0.000035), 0.0, 1.0)
     social_need = clampf(social_need + scale * (0.00016 * (1.1 - float(personality.get("sociability", 0.5)))), 0.0, 1.0)
     curiosity = clampf(curiosity + scale * 0.00008, 0.0, 1.0)
     stress = clampf(stress + scale * (0.00005 if is_active else -0.00003), 0.0, 1.0)
+
+func can_start_social_encounter() -> bool:
+    return social_cooldown_remaining <= 0.0
+
+func mark_social_encounter() -> void:
+    social_cooldown_remaining = SOCIAL_ENCOUNTER_COOLDOWN
 
 func satisfy_need(need: String, amount: float = 0.2) -> void:
     match need:
@@ -268,7 +277,8 @@ func save_memory() -> void:
         "skill_level": skill_level, "trust": trust, "mood": mood,
         "memories": memories, "gameplay_q": gameplay_q, "chat_history": chat_history,
         "needs": {"hunger": hunger, "energy": energy, "social_need": social_need, "curiosity": curiosity, "stress": stress},
-        "personality": personality, "relationships": relationships, "life_goal": life_goal
+        "personality": personality, "relationships": relationships, "life_goal": life_goal,
+        "social_cooldown_remaining": social_cooldown_remaining
     }, "\t"))
 
 func load_memory() -> void:
@@ -293,6 +303,7 @@ func load_memory() -> void:
     stress = float(saved_needs.get("stress", stress))
     relationships = parsed.get("relationships", {})
     life_goal = str(parsed.get("life_goal", life_goal))
+    social_cooldown_remaining = maxf(0.0, float(parsed.get("social_cooldown_remaining", 0.0)))
     var saved_personality: Dictionary = parsed.get("personality", {})
     if not saved_personality.is_empty():
         personality = saved_personality
