@@ -58,6 +58,7 @@ jobs:
         run: |
           godot --headless --path . --check-only --script res://scripts/npc_brain.gd
           godot --headless --path . --check-only --script res://scripts/unit.gd
+          godot --headless --path . --check-only --script res://scripts/npc_factory.gd
       - name: Validate original, animated and rigged character GLBs
         run: godot --headless --path . -s res://tests/test_asset_import.gd
       - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
@@ -87,6 +88,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_village_events.gd
       - name: Validate NPC brain profiles and decisions
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
+      - name: Validate reusable NPC factory and profile contract
+        run: godot --headless --path . -s res://tests/test_npc_factory.gd
       - name: Validate one million simulated gameplay-feedback episodes, NPC memory and chat
         run: godot --headless --path . -s res://tests/test_npc_training.gd
       - name: Validate NPC perception, physical obstacle avoidance and embodied feedback
