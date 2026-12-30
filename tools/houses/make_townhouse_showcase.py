@@ -49,11 +49,21 @@ for x in [-3.28,3.28]:
  cube("upper side wall",(x,0,5.45),(.22,7.7,2.8),plaster)
 cube("rear ground wall",(0,3.82,2.45),(6.55,.22,3.0),plaster)
 cube("rear upper wall",(0,3.82,5.45),(6.55,.22,2.8),plaster)
-# front wall sections leave central door and upper windows
+# Front lower storey: preserve a centered doorway opening.
 for z,h in [(2.35,2.35),(3.55,.7)]:
  cube("front wall left",(-2.05,-3.82,z),(2.45,.22,h),plaster)
  cube("front wall right",(2.05,-3.82,z),(2.45,.22,h),plaster)
 cube("front lintel above entry",(0,-3.82,3.75),(1.75,.25,.28),timber)
+# Upper storey front facade: solid plaster wall with two actual window openings.
+# The window frames sit in the openings; wall segments fill the areas around them.
+cube("upper front wall lower band",(0,-3.82,4.55),(6.55,.22,.62),plaster)
+cube("upper front wall upper band",(0,-3.82,6.43),(6.55,.22,.58),plaster)
+cube("upper front wall left pier",(-2.96,-3.82,5.55),(.64,.22,1.28),plaster)
+cube("upper front wall center pier",(0,-3.82,5.55),(3.02,.22,1.28),plaster)
+cube("upper front wall right pier",(2.96,-3.82,5.55),(.64,.22,1.28),plaster)
+# Recessed dark backing gives the window openings depth rather than a hollow see-through gap.
+for wx in [-2.1,2.1]:
+ cube("upper window recessed backing",(wx,-3.69,5.55),(1.04,.08,1.18),timber,.015)
 # internal partitions
 cube("ground room partition",(0.9,.15,2.35),(.16,7.1,2.7),plaster)
 cube("upper room partition",(-.8,.25,5.35),(.14,7.0,2.45),plaster)
