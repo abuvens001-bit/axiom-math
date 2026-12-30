@@ -281,6 +281,16 @@ scene.render.filepath=os.path.join(OUT,"townhouse_roof_without_gable_braces.png"
 bpy.ops.render.render(write_still=True)
 for ob in hidden_gable_braces:
     ob.hide_render = False
+# Diagnostic render: test whether gable infill protrudes through the roof.
+hidden_gable_walls = []
+for ob in bpy.data.objects:
+    if ob.name.startswith(("front triangular plaster gable", "rear triangular plaster gable")):
+        ob.hide_render = True
+        hidden_gable_walls.append(ob)
+scene.render.filepath=os.path.join(OUT,"townhouse_roof_without_gable_walls.png")
+bpy.ops.render.render(write_still=True)
+for ob in hidden_gable_walls:
+    ob.hide_render = False
 # Produce a dedicated cutaway inspection image so interior circulation can be reviewed.
 cutaway_prefixes = (
     "individual overlapping terracotta roof tile", "concealed roof rafter",
