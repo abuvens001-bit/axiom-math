@@ -187,7 +187,8 @@ for side in [-1,1]:
  # Reverse the face winding so the roof surface normal points outwards/upwards.
  # The old winding pointed down, making the underlay invisible from above and
  # allowing the concealed rafters to show through the tile courses.
- mesh.from_pydata(verts,[],[(0,3,2,1)])
+ face=(0,3,2,1) if side > 0 else (0,1,2,3)
+ mesh.from_pydata(verts,[],[face])
  mesh.update()
  assert len(mesh.polygons)==1 and mesh.polygons[0].normal.z > 0.0, "roof underlay normal must face upward"
  mesh.materials.append(roof_underlay)
