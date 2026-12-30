@@ -90,6 +90,10 @@ jobs:
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
       - name: Validate reusable NPC factory and profile contract
         run: godot --headless --path . -s res://tests/test_npc_factory.gd
+      - name: Validate embodied NPC runtime save and restoration
+        run: godot --headless --path . -s res://tests/test_npc_runtime_persistence.gd
+      - name: Validate village world, resources and player-built structure persistence
+        run: godot --headless --path . -s res://tests/test_world_persistence.gd
       - name: Validate one million simulated gameplay-feedback episodes, NPC memory and chat
         run: godot --headless --path . -s res://tests/test_npc_training.gd
       - name: Validate NPC perception, physical obstacle avoidance and embodied feedback
