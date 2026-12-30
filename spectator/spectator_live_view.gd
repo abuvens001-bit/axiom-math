@@ -61,7 +61,7 @@ func _ready() -> void:
     _cam3d.name = "SpectatorCamera"
     _cam3d.current = true
     _vp.add_child(_cam3d)
-    print("Spectator Live View listening on %s:%d (WebSocket %d)" % [bind, HTTP_PORT, WS_PORT])
+    print("Spectator: http://%s:%d (WebSocket %d)" % [bind, HTTP_PORT, WS_PORT])
 
 func _process(delta: float) -> void:
     _poll_http()
