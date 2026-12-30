@@ -39,10 +39,19 @@ for z in [.18,.48,.76]:
   x+=w
 # floors
 cube("ground floor oak planks",(0,0,.94),(6.65,7.75,.18),wood,.025)
-cube("upper floor oak deck",(0,0,4.05),(6.65,7.75,.22),wood,.025)
+# Upper floor deck is split around a real stairwell opening.
+# Opening bounds: X [-2.875, -0.15], Y [-2.05, -0.65].
+cube("upper floor deck left section",(-3.10,0,4.05),(.45,7.75,.22),wood,.025)
+cube("upper floor deck right section",(1.5875,0,4.05),(3.475,7.75,.22),wood,.025)
+cube("upper floor deck front bridge",(-1.5125,-2.9625,4.05),(2.725,1.825,.22),wood,.025)
+cube("upper floor deck rear bridge",(-1.5125,1.6125,4.05),(2.725,4.525,.22),wood,.025)
 for y in [i*.42-3.65 for i in range(18)]:
  cube("floorboard seam",(0,y,1.04),(6.55,.018,.008),wood2,0)
- cube("upper floorboard seam",(0,y,4.17),(6.55,.018,.008),wood2,0)
+ if -2.05 < y < -.65:
+  cube("upper floorboard seam left",( -3.10,y,4.17),(.43,.018,.008),wood2,0)
+  cube("upper floorboard seam right",(1.5875,y,4.17),(3.455,.018,.008),wood2,0)
+ else:
+  cube("upper floorboard seam",(0,y,4.17),(6.55,.018,.008),wood2,0)
 # walls segmented to preserve windows/door opening; front y=-4
 for x in [-3.28,3.28]:
  cube("side lime plaster wall",(x,0,2.45),(.22,7.7,3.0),plaster)
