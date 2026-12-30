@@ -40,6 +40,8 @@ var last_navigation_action := "forward"
 var last_progress_position := Vector3.ZERO
 var runtime_save_clock := 0.0
 const RUNTIME_SAVE_INTERVAL := 2.5
+# House doorways are about 0.9 m clear, so the body must be narrower than that.
+const BODY_RADIUS := 0.3
 
 func _ready() -> void:
     add_to_group("units")
@@ -52,7 +54,7 @@ func _ready() -> void:
 
     var collider := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
-    shape.radius = 0.48
+    shape.radius = BODY_RADIUS
     shape.height = 1.5
     collider.shape = shape
     collider.position.y = 0.8

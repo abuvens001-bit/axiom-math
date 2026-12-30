@@ -38,7 +38,7 @@ func _walker(at: Vector3) -> CharacterBody3D:
     var body := CharacterBody3D.new()
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.28
+    capsule.radius = load("res://scripts/unit.gd").BODY_RADIUS # as wide as a resident
     capsule.height = 1.4
     collision.shape = capsule
     collision.position.y = 0.72
@@ -73,7 +73,7 @@ func _climb(from: Vector3, to: Vector3) -> Vector3:
 func _reachable(house: Node3D, start: Vector3) -> Array:
     var space := house.get_world_3d().direct_space_state
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.28
+    capsule.radius = load("res://scripts/unit.gd").BODY_RADIUS
     capsule.height = 1.25
     var query := PhysicsShapeQueryParameters3D.new()
     query.shape = capsule
