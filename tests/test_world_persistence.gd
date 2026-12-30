@@ -19,6 +19,7 @@ func _check(condition: bool, message: String) -> void:
         push_error("FAIL: " + message)
 
 func _run() -> void:
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_CODEC._path_for("nexora_village_world")))
     var first_game = GAME_SCENE.instantiate()
     root.add_child(first_game)
     await process_frame
