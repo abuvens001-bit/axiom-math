@@ -61,5 +61,19 @@ func _run_tests() -> void:
     knight.set_morale(1.5)
     _check(is_equal_approx(knight.morale, 1.0), "morale is clamped to its valid range")
 
+    var persistent_id := "ci_memory_roundtrip_test"
+    var persistent_path := "user://npc_memory/" + persistent_id + ".json"
+    var persistent_brain = BRAIN_SCRIPT.new("village_family", persistent_id)
+    persistent_brain.set_identity(persistent_id)
+    persistent_brain.record_experience("helped_neighbor", {"zone": "village"})
+    persistent_brain.gameplay_q["rain|seek_shelter"] = 0.75
+    persistent_brain.save_memory()
+    var restored_brain = BRAIN_SCRIPT.new("village_family", persistent_id)
+    restored_brain.set_identity(persistent_id)
+    _check(restored_brain.experience_points == 1, "NPC experience survives save/load")
+    _check(restored_brain.memories.size() == 1, "NPC episodic memory survives save/load")
+    _check(is_equal_approx(float(restored_brain.gameplay_q.get("rain|seek_shelter", 0.0)), 0.75), "NPC learned gameplay values survive save/load")
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(persistent_path))
+
     print("NPC BRAIN TESTS: %d checks, %d failures" % [checks, failures])
     quit(1 if failures > 0 else 0)
