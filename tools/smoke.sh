@@ -11,3 +11,5 @@ curl -fsS http://127.0.0.1:8080/ > /dev/null
 MIN_FPS="${MIN_FPS:-2}" SAVE_FRAME=spectator_frame.jpg \
   node --experimental-websocket tools/check.mjs ws://127.0.0.1:8081 "" 20
 if grep -E "SCRIPT ERROR|Parse Error" spectator.log; then exit 1; fi
+# Копия кадра в логе, чтобы проверить картинку без скачивания артефакта.
+echo "FRAME_BASE64:$(base64 -w0 spectator_frame.jpg)"
