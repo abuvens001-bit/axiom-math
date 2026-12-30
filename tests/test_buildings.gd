@@ -126,6 +126,47 @@ func _run_tests() -> void:
         await process_frame
     _check(roof_tests_passed, "all 10 roof variants instantiate with a mesh and collision")
 
+    var detailed_house := BUILDING_SCRIPT.new()
+    detailed_house.building_name = "Village Cottage"
+    detailed_house.terrain_type = "Plains"
+    detailed_house.variant_seed = 991
+    root.add_child(detailed_house)
+    await process_frame
+    var detail_names := {}
+    var detail_multimeshes := {}
+    for child in detailed_house.get_children():
+        detail_names[child.name] = true
+        if child is MultiMeshInstance3D and child.multimesh != null:
+            detail_multimeshes[child.name] = child.multimesh.instance_count
+    _check(detail_names.has("Raised stone foundation"), "detailed house has raised stone foundation")
+    _check(detail_names.has("Pitched medieval roof") and detail_names.has("Roof ridge cap"), "detailed house has pitched roof and ridge cap")
+    _check(detail_names.has("Inset window glass") and detail_names.has("Oak entrance door"), "detailed house has windows and entrance door")
+    _check(detail_multimeshes.get("Exposed timber frame", 0) >= 8, "timber frame is batched with multiple instances")
+    _check(detail_multimeshes.get("Roof tile detailing", 0) >= 20, "roof tile detail is batched with multiple instances")
+    detailed_house.queue_free()
+    await process_frame
+
+    var forge := BUILDING_SCRIPT.new()
+    forge.building_name = "Village Forge"
+    root.add_child(forge)
+    await process_frame
+    var forge_has_chimney := forge.get_node_or_null("Forge chimney") != null and forge.get_node_or_null("Chimney crown") != null
+    _check(forge_has_chimney, "forge generates its dedicated chimney and crown")
+    forge.queue_free()
+    await process_frame
+
+    var mill := BUILDING_SCRIPT.new()
+    mill.building_name = "Water Mill"
+    root.add_child(mill)
+    await process_frame
+    var mill_sails := 0
+    for child in mill.get_children():
+        if child.name == "Mill sail":
+            mill_sails += 1
+    _check(mill.get_node_or_null("Mill axle") != null and mill_sails == 4, "mill generates axle and four sails")
+    mill.queue_free()
+    await process_frame
+
     print("BUILDING TESTS: %d checks, %d failures" % [checks, failures])
     game.queue_free()
     await process_frame
