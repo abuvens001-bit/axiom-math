@@ -76,6 +76,15 @@ jobs:
         run: godot --headless --path . -s res://tests/test_npc_brain.gd
       - name: Validate one million simulated gameplay-feedback episodes, NPC memory and chat
         run: godot --headless --path . -s res://tests/test_npc_training.gd
+      - name: Validate NPC perception, physical obstacle avoidance and embodied feedback
+        run: godot --headless --path . -s res://tests/test_npc_embodied.gd
+      - name: Upload NPC embodied physics report
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-npc-embodied-report
+          path: user://npc_embodied_report.json
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload NPC training report
         uses: actions/upload-artifact@v4
         with:
