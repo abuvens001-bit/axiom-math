@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install Blender (free, distribution package)
         run: |
           sudo apt-get update
@@ -24,7 +24,7 @@ jobs:
           blender -b --python-exit-code 1 --python tools/houses/make_houses.py -- "$PWD/assets/3d/houses"
           echo "SHEET_BASE64:$(base64 -w0 assets/3d/houses/preview/sheet.jpg)"
           echo "CUTAWAY_BASE64:$(base64 -w0 assets/3d/houses/preview/inside.jpg)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: nexora-houses
           path: |
@@ -38,7 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
       - name: Cache Cargo dependencies
@@ -58,7 +58,7 @@ jobs:
           test -s assets/3d/base/man_base_character_rigged.glb
           file assets/3d/base/man_base_character_rigged.glb
       - name: Upload generated and base character GLB assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-character-motion-assets
           path: |
@@ -75,14 +75,14 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Download generated and base character GLBs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nexora-character-motion-assets
           path: assets/3d
       - name: Download house models
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nexora-houses
           path: assets/3d/houses
@@ -111,7 +111,7 @@ jobs:
       - name: Validate deterministic starter village in the actual gameplay scene
         run: godot --headless --path . -s res://tests/test_npc_starter_village.gd
       - name: Upload starter village validation report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-starter-village-report
           path: build/npc_starter_village_report.json
@@ -136,21 +136,21 @@ jobs:
       - name: Train every NPC in generated medieval village for one million varied episodes
         run: godot --headless --path . -s res://tests/test_npc_village_million.gd
       - name: Upload million-episode village NPC training report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-npc-village-million-report
           path: build/npc_village_million_report.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload NPC embodied physics report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-npc-embodied-report
           path: build/npc_embodied_report.json
           if-no-files-found: error
           retention-days: 30
       - name: Upload NPC training report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-npc-training-report
           path: build/npc_training_report.json
@@ -172,7 +172,7 @@ jobs:
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_houses.gd
       - name: Upload house village and interior screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-house-screenshots
           path: |
@@ -184,7 +184,7 @@ jobs:
       - name: Capture current NEXORA world screenshot
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
       - name: Upload current NEXORA world screenshot
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-current-world-preview
           path: build/nexora-world-preview.png
@@ -200,7 +200,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 bash tools/smoke.sh
       - name: Upload spectator frame and log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-spectator-check
           path: |
@@ -214,7 +214,7 @@ jobs:
           zip -qr build/nexora-project-with-assets.zip . -x '.git/*' '.godot/*' 'build/*'
           test -s build/nexora-project-with-assets.zip
       - name: Upload playable project source with all 3D assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-project-with-assets
           path: build/nexora-project-with-assets.zip
@@ -231,14 +231,14 @@ jobs:
       image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Download generated and base character GLBs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nexora-character-motion-assets
           path: assets/3d
       - name: Download house models
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nexora-houses
           path: assets/3d/houses
@@ -259,7 +259,7 @@ jobs:
           command -v python3 || { apt-get update && apt-get install -y python3; }
           python3 tools/check_house_apk.py build/nexora-debug.apk
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-android-debug-apk
           path: build/nexora-debug.apk
@@ -306,7 +306,7 @@ jobs:
           "$apksigner" verify --verbose build/nexora-debug.apk
           sha256sum build/nexora-debug.apk build/nexora-release-unsigned.apk
       - name: Upload unsigned release APK for audit only (do not install)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nexora-release-audit-only-unsigned
           path: build/nexora-release-unsigned.apk
