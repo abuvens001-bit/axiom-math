@@ -18,6 +18,8 @@ func _check(condition: bool, message: String) -> void:
         push_error("FAIL: " + message)
 
 func _run() -> void:
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_CODEC._path_for("runtime_commander")))
+    DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_CODEC._path_for("runtime_knight")))
     var leader = UNIT_SCRIPT.new()
     root.add_child(leader)
     leader.configure_npc("elite_commander", null, {}, "runtime_commander", "commander")
