@@ -143,6 +143,12 @@ func _run_tests() -> void:
     _check(detail_names.has("Inset window glass") and detail_names.has("Oak entrance door"), "detailed house has windows and entrance door")
     _check(detail_multimeshes.get("Exposed timber frame", 0) >= 8, "timber frame is batched with multiple instances")
     _check(detail_multimeshes.get("Roof tile detailing", 0) >= 20, "roof tile detail is batched with multiple instances")
+    var roof_tiles := detailed_house.get_node_or_null("Roof tile detailing") as MultiMeshInstance3D
+    var tiles_follow_pitch := false
+    if roof_tiles != null and roof_tiles.multimesh != null and roof_tiles.multimesh.instance_count > 0:
+        var tile_basis := roof_tiles.multimesh.get_instance_transform(0).basis
+        tiles_follow_pitch = absf(tile_basis.x.y) > 0.01
+    _check(tiles_follow_pitch, "roof tile instances are tilted to follow the roof pitch")
     detailed_house.queue_free()
     await process_frame
 
