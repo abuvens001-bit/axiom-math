@@ -896,7 +896,7 @@ func _spawn_starting_units() -> void:
         if villager == null:
             push_error("Could not create starter villager: " + str(member["id"]))
             continue
-        villager.family_home_position = Vector3(-4.0, _height_at(-4.0, 5.8), 5.8)
+        villager.set("family_home_position", Vector3(-4.0, _height_at(-4.0, 5.8), 5.8))
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
