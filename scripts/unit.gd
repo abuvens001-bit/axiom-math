@@ -212,6 +212,7 @@ func _physics_process(delta: float) -> void:
         velocity.z = move_toward(velocity.z, 0.0, speed * 5.0 * delta)
         move_and_slide()
         _update_body_animation(Vector2(velocity.x, velocity.z).length() > 0.15)
+        _tick_daily_activity(delta)
         return
 
     var to_goal := Vector3(destination.x - global_position.x, 0.0, destination.z - global_position.z)
@@ -280,6 +281,19 @@ func _physics_process(delta: float) -> void:
     last_goal_distance = new_goal_distance
     last_progress_position = global_position
 
+
+
+func _tick_daily_activity(delta: float) -> void:
+    if current_activity.is_empty() or current_activity == "idle" or current_activity_action.is_empty():
+        return
+    activity_elapsed_seconds += delta
+    # Activities resolve periodically while the NPC is physically at its assigned POI.
+    if activity_elapsed_seconds < 12.0:
+        return
+    activity_elapsed_seconds = 0.0
+    var village_world := get_tree().get_first_node_in_group("village_world")
+    if village_world != null and village_world.has_method("perform_npc_activity"):
+        village_world.call("perform_npc_activity", self, current_activity_action)
 
 func _sense_navigation(desired_direction: Vector3) -> Dictionary:
     var result := {"forward": false, "left": false, "right": false}
