@@ -463,13 +463,21 @@ func _think() -> void:
                 brain.remember("urgent_autonomous_response", {"action": event_action})
                 return
         elif npc_role == "elite_commander":
-            if brain.morale < 0.35 or _squad_is_spread():
-                var urgent_decision: Dictionary = brain.decide({
-                    "squad_morale": brain.morale,
-                    "squad_spread": _squad_is_spread(),
-                    "supplies_low": false
-                })
+            var urgent_context: Dictionary = {}
+            if village_world.has_method("get_village_context"):
+                urgent_context = village_world.call("get_village_context")
+            urgent_context["squad_morale"] = brain.morale
+            urgent_context["squad_spread"] = _squad_is_spread()
+            var supplies_low := bool(urgent_context.get("supplies_low", false))
+            if brain.morale < 0.35 or _squad_is_spread() or supplies_low:
+                var urgent_decision: Dictionary = brain.decide(urgent_context)
                 var urgent_action := str(urgent_decision.get("action", ""))
+                if urgent_action == "return_to_camp":
+                    _set_ai_destination(home_position)
+                    pending_learning_state = str(urgent_decision.get("state", ""))
+                    pending_learning_action = urgent_action
+                    brain.remember("urgent_autonomous_response", {"action": urgent_action, "reason": urgent_decision.get("reason", "")})
+                    return
                 if urgent_action in ["rally_squad", "regroup_squad"]:
                     var urgent_state := str(urgent_decision.get("state", ""))
                     if not urgent_state.is_empty():
@@ -522,9 +530,10 @@ func _think() -> void:
         pending_learning_action = family_action
         return
     if npc_role == "elite_commander":
+        if village_world != null and village_world.has_method("get_village_context"):
+            context = village_world.call("get_village_context")
         context["squad_morale"] = brain.morale
         context["squad_spread"] = _squad_is_spread()
-        context["supplies_low"] = false
         var decision: Dictionary = brain.decide(context)
         var commander_action := str(decision.get("action", "patrol_home"))
         pending_learning_state = str(decision.get("state", ""))
