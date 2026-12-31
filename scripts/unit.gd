@@ -82,6 +82,8 @@ func _ready() -> void:
     dialogue_label.font_size = 30
     dialogue_label.outline_size = 8
     dialogue_label.pixel_size = 0.004
+    dialogue_label.width = 440.0
+    dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     dialogue_label.modulate = Color(1.0, 0.97, 0.82, 1.0)
     dialogue_label.visible = false
     add_child(dialogue_label)
