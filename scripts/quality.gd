@@ -27,6 +27,10 @@ func setup(owner_world: Node3D, layer: CanvasLayer) -> void:
         mode = str(config.get_value("graphics", "mode", "auto"))
     if PRESETS.has(mode):
         level = mode
+    # Streaming renders the world a second time, so keep the game itself light.
+    if OS.get_environment("SPECTATOR") == "1":
+        mode = "low"
+        level = "low"
     Engine.max_fps = 60
     label = Button.new()
     label.name = "GraphicsButton"

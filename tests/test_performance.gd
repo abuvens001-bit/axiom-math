@@ -38,6 +38,11 @@ func _run() -> void:
         [Vector3(22, 20, 18), Vector3(-6, 0, -12)], [Vector3(20, 75, 105), Vector3(-5, 0, -5)]]
     var sheet := Image.create(1280, 720, false, Image.FORMAT_RGB8)
     for i in range(views.size()):
+        # The first picture is what a phone shows by default, the rest use High.
+        world.quality.level = "medium" if i == 0 else "high"
+        world.quality.apply()
+        for overlay in overlays:
+            overlay.visible = false
         world.camera.look_at_from_position(views[i][0], views[i][1])
         world._update_house_detail()
         for k in range(4):

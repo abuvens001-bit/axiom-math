@@ -397,7 +397,7 @@ func _make_lighting() -> void:
     sun.directional_shadow_max_distance = 75.0
     sun.shadow_bias = 0.06
     sun.rotation_degrees = Vector3(-55, -30, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 0.98
     add_child(sun)
     var env := WorldEnvironment.new()
     var environment := Environment.new()
@@ -409,7 +409,7 @@ func _make_lighting() -> void:
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.78, 0.68)
-    environment.ambient_light_energy = 0.65
+    environment.ambient_light_energy = 0.48
     # Height fog and sky scattering approximate atmospheric perspective on mobile renderers.
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.63, 0.73, 0.82)
@@ -596,6 +596,8 @@ func _populate_starting_village() -> void:
         building.variant_seed = 20261230 + index
         building.position = Vector3(spot.x, _height_at(spot.x, spot.z), spot.z)
         building.rotation.y = LAYOUT.facing(index)
+        if building.model_id.is_empty():
+            building.rotation.y += PI # the procedural kit has its front on -Z
         building.scale = Vector3.ONE * 1.08
         if HERO_HOUSES.has(index):
             building.model_id = HERO_HOUSES[index]
@@ -614,8 +616,8 @@ func _make_village_roads() -> void:
     road_root.name = "VillageRoadNetwork"
     add_child(road_root)
 
-    var cobble := _road_material(Color(0.62, 0.58, 0.50), true)
-    var dirt := _road_material(Color(0.50, 0.38, 0.24), false)
+    var cobble := _road_material(Color(0.47, 0.44, 0.38), true)
+    var dirt := _road_material(Color(0.45, 0.33, 0.21), false)
 
     var plaza_st := SurfaceTool.new()
     plaza_st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -762,6 +764,7 @@ func _create_village_pois() -> void:
         material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
         material.albedo_color = Color(0.25, 0.9, 0.45) if str(spec["kind"]) == "work" else (Color(0.95, 0.75, 0.2) if str(spec["kind"]) == "meal" else Color(0.3, 0.7, 1.0))
         visual.material_override = material
+        visual.visible = false # planning marker, not part of the scenery
         marker.add_child(visual)
         add_child(marker)
         village_pois[str(poi_id)] = marker
