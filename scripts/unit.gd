@@ -451,8 +451,6 @@ func _think() -> void:
             var event_decision: Dictionary = brain.decide(event_context)
             var event_action := str(event_decision.get("action", "return_home"))
             if event_action != "return_home":
-                pending_learning_state = str(event_decision.get("state", ""))
-                pending_learning_action = event_action
                 var event_targets := {
                     "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
                     "seek_shelter": home_position + Vector3(-2.0, 0.0, -2.0),
@@ -460,6 +458,8 @@ func _think() -> void:
                     "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
                 }
                 _set_ai_destination(event_targets.get(event_action, home_position))
+                pending_learning_state = str(event_decision.get("state", ""))
+                pending_learning_action = event_action
                 brain.remember("urgent_autonomous_response", {"action": event_action})
                 return
         elif npc_role == "elite_commander":
@@ -510,9 +510,9 @@ func _think() -> void:
             "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
         }
         var target: Vector3 = family_targets.get(family_action, home_position)
+        _set_ai_destination(target)
         pending_learning_state = family_state
         pending_learning_action = family_action
-        _set_ai_destination(target)
         return
     if npc_role == "elite_commander":
         context["squad_morale"] = brain.morale
@@ -532,8 +532,12 @@ func _think() -> void:
                 _issue_guard_order()
             "return_to_camp":
                 _set_ai_destination(home_position)
+                pending_learning_state = str(decision.get("state", ""))
+                pending_learning_action = commander_action
             _:
                 _patrol_next_point()
+                pending_learning_state = str(decision.get("state", ""))
+                pending_learning_action = commander_action
     else:
         if commander != null and is_instance_valid(commander):
             context["commander_visible"] = true
@@ -545,6 +549,8 @@ func _think() -> void:
         if knight_action == "follow_commander" and commander != null and is_instance_valid(commander):
             var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
             _set_ai_destination(follow_point)
+            pending_learning_state = str(decision.get("state", ""))
+            pending_learning_action = knight_action
         elif not pending_learning_state.is_empty():
             brain.observe_gameplay(pending_learning_state, knight_action, 0.5, "guard_post", false)
             brain.save_memory()
