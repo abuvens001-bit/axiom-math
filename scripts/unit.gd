@@ -39,6 +39,9 @@ var last_navigation_state := "clear"
 var last_navigation_action := "forward"
 var last_progress_position := Vector3.ZERO
 var runtime_save_clock := 0.0
+var dialogue_label: Label3D
+var dialogue_remaining := 0.0
+const DIALOGUE_DURATION := 4.2
 const RUNTIME_SAVE_INTERVAL := 2.5
 # House doorways are about 0.9 m clear, so the body must be narrower than that.
 const BODY_RADIUS := 0.3
@@ -71,6 +74,17 @@ func _ready() -> void:
     body_mesh.material_override = mat
     add_child(body_mesh)
     _attach_humanoid_body()
+    dialogue_label = Label3D.new()
+    dialogue_label.name = "DialogueBubble"
+    dialogue_label.position = Vector3(0.0, 2.35, 0.0)
+    dialogue_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    dialogue_label.no_depth_test = true
+    dialogue_label.font_size = 30
+    dialogue_label.outline_size = 8
+    dialogue_label.pixel_size = 0.004
+    dialogue_label.modulate = Color(1.0, 0.97, 0.82, 1.0)
+    dialogue_label.visible = false
+    add_child(dialogue_label)
 
     selection_ring = MeshInstance3D.new()
     var ring := TorusMesh.new()
@@ -85,6 +99,13 @@ func _ready() -> void:
     selection_ring.visible = false
     add_child(selection_ring)
 
+
+func show_dialogue_line(line: String) -> void:
+    if dialogue_label == null or line.strip_edges().is_empty():
+        return
+    dialogue_label.text = line
+    dialogue_label.visible = true
+    dialogue_remaining = DIALOGUE_DURATION
 
 func _attach_humanoid_body() -> void:
     # The same rigged humanoid body is shared by NPC archetypes; each keeps its own brain and memory.
@@ -202,6 +223,10 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
             (body_mesh.material_override as StandardMaterial3D).albedo_color = Color(0.24, 0.34, 0.72)
 
 func _physics_process(delta: float) -> void:
+    if dialogue_remaining > 0.0:
+        dialogue_remaining = maxf(0.0, dialogue_remaining - delta)
+        if dialogue_remaining <= 0.0 and dialogue_label != null:
+            dialogue_label.visible = false
     if brain != null:
         brain.advance_needs(delta, has_destination)
     runtime_save_clock += delta
