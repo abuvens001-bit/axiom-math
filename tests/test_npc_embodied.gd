@@ -106,6 +106,14 @@ func _run_test() -> void:
         var varied: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
         distinct_lines[str(varied.get("speaker_line", ""))] = true
     _check(distinct_lines.size() >= 3, "different deterministic seeds produce varied dialogue instead of one fixed exchange")
+    npc.set("current_activity_action", "tend_crops")
+    var activity_context_seen := false
+    for seed in range(1, 80):
+        var activity_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden", "speaker_activity": "tend_crops"})
+        if str(activity_exchange.get("speaker_line", "")).contains("грядки"):
+            activity_context_seen = true
+            break
+    _check(activity_context_seen, "NPC dialogue can draw directly from the speaker's current work activity")
     partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
