@@ -176,9 +176,9 @@ func _run_test() -> void:
     _check(str(CONVERSATION_SCRIPT.new(33).call("_choose_response_strategy", "self_disclosure", "new", brain_b)) == "empathize", "sociable listeners respond empathetically to personal disclosures")
     _check(str(CONVERSATION_SCRIPT.new(34).call("_choose_response_strategy", "observation", "hostile", brain_b)) == "challenge", "hostile relationships can produce a reasoned challenge instead of automatic agreement")
     _check(str(CONVERSATION_SCRIPT.new(35).call("_choose_response_strategy", "proposal", "trusted", brain_b)) == "accept_proposal", "trusted relationships make cooperative acceptance more likely")
-    brain_b.personality["curiosity"] = original_curiosity_b
-    brain_b.personality["discipline"] = original_discipline_b
-    brain_b.personality["sociability"] = original_sociability_b
+    brain_b.personality["curiosity"] = strategy_original_curiosity_b
+    brain_b.personality["discipline"] = strategy_original_discipline_b
+    brain_b.personality["sociability"] = strategy_original_sociability_b
 
     brain_a.relationships["conversation_test_b"] = 0.82
     brain_b.relationships["conversation_test_a"] = 0.76
