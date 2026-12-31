@@ -79,7 +79,7 @@ func _run_test() -> void:
     _check(all_lines_valid, "every generated conversational turn contains a valid line")
     _check(float(exchange.get("duration", 0.0)) > 0.0, "dialogue turns expose a positive pacing interval")
     _check(str(exchange.get("intent", "")) in ["question", "proposal", "self_disclosure", "observation"], "conversation classifies the opening speech act")
-    _check(str(exchange.get("tone", "")) in ["warm", "neutral", "guarded", "tense"], "conversation exposes a relationship-aware emotional tone")
+    _check(str(exchange.get("tone", "")) in ["warm", "neutral", "guarded", "tense", "playful"], "conversation exposes a relationship-aware emotional tone")
     _check(str(conversation.call("_classify_intent", "Давай проверим это вместе.")) == "proposal", "dialogue intent classifier recognizes a concrete suggestion")
     var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
@@ -125,6 +125,19 @@ func _run_test() -> void:
             listener_activity_seen = true
             break
     _check(listener_activity_seen, "the listener's reply can reflect their own different work task")
+    var original_sociability_a := float(brain_a.personality.get("sociability", 0.5))
+    var original_sociability_b := float(brain_b.personality.get("sociability", 0.5))
+    brain_a.personality["sociability"] = 0.95
+    brain_b.personality["sociability"] = 0.95
+    var playful_exchange_seen := false
+    for seed in range(1, 120):
+        var playful: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+        if bool(playful.get("humor", false)) and str(playful.get("tone", "")) == "playful":
+            playful_exchange_seen = true
+            break
+    _check(playful_exchange_seen, "highly sociable, calm NPCs sometimes introduce a contextual joke")
+    brain_a.personality["sociability"] = original_sociability_a
+    brain_b.personality["sociability"] = original_sociability_b
     partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
