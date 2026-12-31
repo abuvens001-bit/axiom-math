@@ -38,7 +38,7 @@ func _walker(at: Vector3) -> CharacterBody3D:
     var body := CharacterBody3D.new()
     var collision := CollisionShape3D.new()
     var capsule := CapsuleShape3D.new()
-    capsule.radius = 0.28
+    capsule.radius = load("res://scripts/unit.gd").BODY_RADIUS # as wide as a resident
     capsule.height = 1.4
     collision.shape = capsule
     collision.position.y = 0.72
@@ -68,6 +68,39 @@ func _climb(from: Vector3, to: Vector3) -> Vector3:
     var reached := body.position
     body.free()
     return reached
+
+# Flood fill of everywhere a person can stand on one floor, starting at `start`.
+func _reachable(house: Node3D, start: Vector3) -> Array:
+    var space := house.get_world_3d().direct_space_state
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = load("res://scripts/unit.gd").BODY_RADIUS
+    capsule.height = 1.25
+    var query := PhysicsShapeQueryParameters3D.new()
+    query.shape = capsule
+    var step := 0.1
+    var seen := {Vector2i.ZERO: true}
+    var queue: Array[Vector2i] = [Vector2i.ZERO]
+    var cells: Array = []
+    while not queue.is_empty() and cells.size() < 3000:
+        var cell: Vector2i = queue.pop_back()
+        var point := start + Vector3(cell.x * step, 0, cell.y * step)
+        cells.append(point)
+        for move in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+            var next: Vector2i = cell + move
+            if seen.has(next):
+                continue
+            seen[next] = true
+            var target := start + Vector3(next.x * step, 0, next.y * step)
+            if absf(target.x) > 3.0 or absf(target.z) > 2.5:
+                continue
+            query.transform = Transform3D(Basis.IDENTITY, target + Vector3(0, 0.82, 0))
+            var down := PhysicsRayQueryParameters3D.create(target + Vector3(0, 0.3, 0), target + Vector3(0, -0.45, 0))
+            if space.intersect_shape(query, 1).is_empty() and not space.intersect_ray(down).is_empty():
+                queue.append(next)
+    return cells
+
+func _near(cells: Array, point: Vector3) -> bool:
+    return cells.any(func(c): return Vector2(c.x - point.x, c.z - point.z).length() < 0.16)
 
 func _check_model(id: String, sizes: Dictionary) -> void:
     _check(ResourceLoader.exists(DIR + id + ".glb"), id + " model is imported")
@@ -173,6 +206,16 @@ func _check_house(id: String) -> void:
     for stair in data["stairs"]:
         var reached: Vector3 = await _climb(_vec(stair["from"]) + Vector3(0, 0.05, 0), _vec(stair["to"]))
         _check(reached.y > float(stair["to"][1]) - 0.25, "%s: stairs lead upstairs (reached %s)" % [id, reached])
+        var down: Vector3 = await _climb(reached + Vector3(0, 0.02, 0), _vec(stair["from"]))
+        _check(down.y < 0.45, "%s: stairs lead back down (reached %s)" % [id, down])
+        var landing := Vector3(float(stair["to"][0]) + 0.1, float(stair["to"][1]), float(stair["to"][2]))
+        var upstairs := _reachable(house, landing)
+        for passage in data["passages"]:
+            if float(passage["from"][1]) > 1.0:
+                _check(_near(upstairs, _vec(passage["from"])) and _near(upstairs, _vec(passage["to"])),
+                    "%s: both upper rooms are reachable from the stairs (%d spots)" % [id, upstairs.size()])
+        var beside := Vector3(0.4, float(stair["to"][1]) + 0.05, float(stair["to"][2]) + 0.8)
+        _check(await _blocked(beside, beside + Vector3(0, 0, -0.8)), id + ": a railing guards the stairwell")
 
     house.set_door_open("Door_0", true, true)
     var lamps: Array = house.get_children().filter(func(n): return n is OmniLight3D)
@@ -289,7 +332,7 @@ func _run() -> void:
     _check(house.is_door_open("Door_0"), "tapping the cottage door opens it")
 
     if not headless:
-        var sheet := Image.create(1280, 1080, false, Image.FORMAT_RGB8)
+        var sheet := Image.create(1280, 1440, false, Image.FORMAT_RGB8)
         var cell := 0
         for building in world.buildings:
             if not building.has_interior:
@@ -304,13 +347,21 @@ func _run() -> void:
             inside.resize(640, 360)
             sheet.blit_rect(inside, Rect2i(0, 0, 640, 360), Vector2i((cell % 2) * 640, (cell / 2) * 360))
             cell += 1
+            if building.view_level == 2: # also show the furnished upper storey
+                building.set_view_level(1)
+                var above: Vector3 = building.global_position + Vector3(0, 3.0, 0)
+                world.camera.look_at_from_position(above + front * 3.6 + Vector3(0, 6.0, 0), above)
+                var upper := await _picture("res://build/inside-%s-upper.png" % building.model_id, 1280)
+                upper.resize(640, 360)
+                sheet.blit_rect(upper, Rect2i(0, 0, 640, 360), Vector2i((cell % 2) * 640, (cell / 2) * 360))
+                cell += 1
             building.set_view_level(0)
-        # The sixth cell shows the doors themselves, standing open.
+        # The last cell shows the doors themselves, standing open.
         var front_view: Vector3 = house.global_position + Vector3(0, 1.3, 0)
         world.camera.look_at_from_position(front_view + house.global_basis.z.normalized() * 6.0 + Vector3(1.0, 0.8, 0), front_view)
         var opened := await _picture("res://build/door-open.png", 1280)
         opened.resize(640, 360)
-        sheet.blit_rect(opened, Rect2i(0, 0, 640, 360), Vector2i(640, 720))
+        sheet.blit_rect(opened, Rect2i(0, 0, 640, 360), Vector2i(640, 1080))
         sheet.save_png("res://build/houses-interiors.png")
         print("INSIDE_BASE64:", Marshalls.raw_to_base64(sheet.save_jpg_to_buffer(0.68)))
     world.queue_free()
