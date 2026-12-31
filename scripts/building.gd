@@ -55,6 +55,9 @@ func _load_model() -> bool:
     model.name = "HouseModel"
     add_child(model)
     _share_materials(model)
+    var far := model.find_child("Far", true, false) as Node3D
+    if far != null:
+        far.visible = false
     var index := 0
     for box in data["collision"]:
         var collision := _box_shape(_vec(box["size"]))
@@ -153,6 +156,14 @@ func set_view_level(level: int) -> void:
     for door in doors.values():
         if door["upper"]:
             door["body"].visible = level < 2
+    var far := model.find_child("Far", true, false) as Node3D
+    if far != null and level > 0:
+        far.visible = false
+        for group in ["Shell", "Interior"]:
+            (model.find_child(group, true, false) as Node3D).visible = true
+        for door in doors.values():
+            if not door["upper"]:
+                door["body"].visible = true
     # A hidden roof must not swallow taps aimed at the rooms.
     for shape in _roof_shapes:
         shape.disabled = level > 0
@@ -173,6 +184,78 @@ func _update_interior() -> void:
     if interior != null:
         for node in interior.find_children("*", "MeshInstance3D", true, false):
             node.visibility_range_end = 0.0 if opened else INTERIOR_VISIBLE_RANGE
+
+# Merges the procedural kit into one vertex-coloured mesh: one draw call a house.
+func bake_static() -> void:
+    var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var colors := PackedColorArray()
+    var parts: Array = []
+    for child in get_children():
+        if child is MeshInstance3D:
+            parts.append([child, child.mesh, [child.transform], child.material_override])
+        elif child is MultiMeshInstance3D:
+            var transforms: Array = []
+            for i in range(child.multimesh.instance_count):
+                transforms.append(child.transform * child.multimesh.get_instance_transform(i))
+            parts.append([child, child.multimesh.mesh, transforms, child.material_override])
+    for part in parts:
+        var mesh: Mesh = part[1]
+        var material := part[3] as StandardMaterial3D
+        var color := material.albedo_color if material != null else Color(0.6, 0.6, 0.6)
+        for surface in range(mesh.get_surface_count()):
+            var arrays := mesh.surface_get_arrays(surface)
+            var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+            var point_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+            var indices := PackedInt32Array()
+            if arrays[Mesh.ARRAY_INDEX] != null:
+                indices = arrays[Mesh.ARRAY_INDEX]
+            if indices.is_empty():
+                indices = PackedInt32Array(range(points.size()))
+            for transform in part[2]:
+                var turn: Basis = transform.basis.inverse().transposed()
+                for index in indices:
+                    vertices.append(transform * points[index])
+                    normals.append((turn * point_normals[index]).normalized())
+                    colors.append(color)
+        part[0].free()
+    if vertices.is_empty():
+        return
+    var baked := []
+    baked.resize(Mesh.ARRAY_MAX)
+    baked[Mesh.ARRAY_VERTEX] = vertices
+    baked[Mesh.ARRAY_NORMAL] = normals
+    baked[Mesh.ARRAY_COLOR] = colors
+    var merged := ArrayMesh.new()
+    merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, baked)
+    var merged_material := _mat(Color.WHITE)
+    merged_material.vertex_color_use_as_albedo = true
+    merged_material.vertex_color_is_srgb = true
+    merged.surface_set_material(0, merged_material)
+    var node := MeshInstance3D.new()
+    node.name = "BakedHouse"
+    node.mesh = merged
+    add_child(node)
+
+# Far houses use a one-draw-call stand-in; near or opened ones show full detail.
+func update_detail(eye: Vector3, distance: float) -> void:
+    if not has_interior:
+        return
+    var model := get_node("HouseModel")
+    var far := model.find_child("Far", true, false) as Node3D
+    if far == null:
+        return
+    var opened := view_level > 0
+    for door in doors.values():
+        opened = opened or door["open"]
+    var near := opened or eye.distance_to(global_position) < distance
+    far.visible = not near
+    for group in ["Shell", "Upper", "Roof", "Interior"]:
+        var node := model.find_child(group, true, false) as Node3D
+        if node != null:
+            node.visible = near and not (group == "Roof" and view_level > 0) and not (group == "Upper" and view_level > 1)
+    for door in doors.values():
+        door["body"].visible = near and not (door["upper"] and view_level > 1)
 
 func _select_profile() -> void:
     var n := building_name.to_lower()

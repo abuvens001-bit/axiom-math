@@ -29,19 +29,25 @@ func _run() -> void:
         push_error("Runtime terrain control texture cache was not assigned.")
         failures += 1
     # Front faces are clockwise seen from above, so the XZ cross product points down.
-    var faces := PackedVector3Array()
-    for node in world.find_children("*", "CollisionShape3D", true, false):
-        var shape := (node as CollisionShape3D).shape
-        if shape is ConcavePolygonShape3D:
-            faces = (shape as ConcavePolygonShape3D).get_faces()
-            break
+    var chunks := 0
+    var triangles := 0
     var wrong := 0
-    for i in range(0, faces.size(), 3):
-        if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).y >= 0.0:
-            wrong += 1
-    print("TERRAIN WINDING: triangles=%d wrong=%d" % [faces.size() / 3, wrong])
-    if faces.is_empty() or wrong > 0:
-        push_error("Terrain triangles are missing or face downwards.")
+    for node in world.get_node("Terrain").get_children():
+        var faces := (node as MeshInstance3D).mesh.get_faces()
+        chunks += 1
+        for i in range(0, faces.size(), 3):
+            var normal := (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i])
+            if absf(normal.y) < 0.0001:
+                continue # the vertical skirts between detail levels
+            triangles += 1
+            if normal.y >= 0.0:
+                wrong += 1
+    print("TERRAIN WINDING: chunks=%d triangles=%d wrong=%d" % [chunks, triangles, wrong])
+    if chunks != 128 or triangles == 0 or wrong > 0:
+        push_error("Terrain chunks are missing or face downwards.")
+        failures += 1
+    if not world.get_node("TerrainBody").get_child(0).shape is HeightMapShape3D:
+        push_error("The terrain has no height map collision.")
         failures += 1
     var grass := world.get_node_or_null("GPU_Instanced_Grass") as MultiMeshInstance3D
     var rocks := world.get_node_or_null("GPU_Instanced_Rocks") as MultiMeshInstance3D

@@ -104,7 +104,8 @@ def material(name):
 
 # ---------------------------------------------------------------- geometry
 class House:
-    def __init__(self, seed):
+    def __init__(self, seed, far=False):
+        self.far = far  # a light stand-in shown from a distance
         self.rng = random.Random(seed)
         self.parts = {}  # (group, material) -> (verts, faces, uvs); one mesh each
         # Groups: Shell, Upper and Roof (hideable for a look inside), Interior, Door_N.
@@ -132,6 +133,10 @@ class House:
 
     def box(self, mat, center, size, basis=None, bevel=0.0):
         basis = basis or Matrix.Identity(3)
+        if self.far:
+            if max(size) < 0.2:
+                return
+            bevel = 0.0
         h = [s / 2 for s in size]
         b = min(bevel, min(h) * 0.6)
         signs = [(sx, sy, sz) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
@@ -206,6 +211,8 @@ class House:
         ridge, across = (Y, X) if turn else (X, Y)
         length, span = (depth, width) if turn else (width, depth)
         centre = Vector((cx, cy, eave))
+        if self.far:
+            row_len, tile_w, gutter = row_len * 2.4, tile_w * 5, False
         half = span / 2 + over
         slope = math.hypot(half, rise * half / (span / 2))
         top = rise
@@ -300,13 +307,13 @@ class House:
             return [(s, e) for s, e in parts if e - s > 0.06]
 
         if stone_to is not None:  # individual stones on the outer face
-            rows = max(1, round((stone_to - z0) / 0.2))
+            rows = max(1, round((stone_to - z0) / (0.45 if self.far else 0.2)))
             h = (stone_to - z0) / rows
             for row in range(rows):
                 for start, end in free(z0 + h * row, z0 + h * (row + 1)):
                     t = start
                     while t < end - 0.05:
-                        w = min(0.4 * self.rng.uniform(0.65, 1.35), end - t)
+                        w = min((1.3 if self.far else 0.4) * self.rng.uniform(0.65, 1.35), end - t)
                         deep = self.rng.uniform(0.07, 0.12)
                         self.box("stone", at(t + w / 2, z0 + h * (row + 0.5), thick / 2 + deep / 2 - 0.02),
                                  span(w - 0.025, deep, h - 0.025), bevel=0.028)
@@ -844,6 +851,40 @@ def link(name, data=None):
     return obj
 
 
+def far_mesh(name):
+    """One vertex-coloured mesh of the outside, for viewing from a distance."""
+    house = House(sum(map(ord, name)), far=True)
+    HOUSES[name](house)
+    shade = random.Random(7)
+    verts, faces, colors = [], [], []
+    for (group, mat), (v, f, _) in house.parts.items():
+        if group == "Interior":
+            continue
+        rgb = (58, 74, 92) if mat == "glass" else PALETTE[mat]
+        offset = len(verts)
+        verts.extend(v)
+        for face in f:
+            faces.append([offset + i for i in face])
+            k = shade.uniform(0.86, 1.08)
+            colors += [[min((c / 255 * k) ** 2.2, 1.0) for c in rgb] + [1.0]] * len(face)
+    mesh = bpy.data.meshes.new("Far_mesh")
+    mesh.from_pydata(verts, [], faces)
+    layer = mesh.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="CORNER")
+    for item, value in zip(layer.data, colors):
+        item.color = value
+    far = bpy.data.materials.new("far_vertex_color")
+    far.use_nodes = True
+    attribute = far.node_tree.nodes.new("ShaderNodeVertexColor")
+    attribute.layer_name = "Col"
+    bsdf = far.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = 0.95
+    far.node_tree.links.new(attribute.outputs["Color"], bsdf.inputs["Base Color"])
+    mesh.materials.append(far)
+    mesh.update()
+    obj = link("Far", mesh)
+    return obj, sum(len(face) - 2 for face in faces)
+
+
 def build(name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     house = House(sum(map(ord, name)))
@@ -867,11 +908,14 @@ def build(name):
         obj.parent = groups[group]
         if group in upper:
             hidden.append(obj)
+    far, far_triangles = far_mesh(name)
+    far.hide_render = True
     path = os.path.join(OUT, name + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True, export_tangents=True)
     render(name, "", (8.2, -13.0, 7.6), 2.6, [])
     render(name, "_inside", (2.5, -8.0, 10.5), 0.8, hidden)
     info = inspect_glb(path)
+    info["far_triangles"] = far_triangles
     info["collision"] = [{"position": godot(c), "size": extent(s), "tilt": round(t, 4), "group": g}
                          for c, s, t, g in house.collision]
     info["doors"] = [{"name": d["name"], "hinge": godot(d["hinge"]), "offset": godot(d["center"]),

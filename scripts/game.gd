@@ -6,7 +6,10 @@ const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
 const WORLD_SAVE_ID := "nexora_village_world"
 const WORLD_SAVE_ROLE := "village_world"
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
-const TERRAIN_SHADER = preload("res://shaders/terrain_triplanar.gdshader")
+const LAYOUT = preload("res://scripts/world_layout.gd")
+const TERRAIN_SCRIPT = preload("res://scripts/terrain.gd")
+const VEGETATION_SCRIPT = preload("res://scripts/vegetation.gd")
+const QUALITY_SCRIPT = preload("res://scripts/quality.gd")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
@@ -156,6 +159,13 @@ var village_event_index := 0
 var village_time_minutes := 6.0 * 60.0
 var village_pois: Dictionary = {}
 var erosion_noise := FastNoiseLite.new()
+var terrain
+var vegetation
+var quality: Node
+var sun_light: DirectionalLight3D
+var ui_layer: CanvasLayer
+var detail_clock := 0.0
+var house_detail_distance := 52.0
 var motion_blur_material: ShaderMaterial
 var previous_camera_position := Vector3.ZERO
 const TAP_SLOP := 16.0
@@ -182,9 +192,16 @@ func _ready() -> void:
     _load_world_state()
     _spawn_starting_units()
     _update_hud()
+    quality = QUALITY_SCRIPT.new()
+    add_child(quality)
+    quality.setup(self, ui_layer)
 
 func _process(delta: float) -> void:
     _update_motion_blur(delta)
+    detail_clock += delta
+    if detail_clock >= 0.2 and camera != null:
+        detail_clock = 0.0
+        _update_house_detail()
     world_save_clock += delta
     if world_save_clock >= WORLD_SAVE_INTERVAL:
         world_save_clock = 0.0
@@ -221,27 +238,42 @@ func _setup_erosion_noise() -> void:
     erosion_noise.domain_warp_amplitude = 3.2
     erosion_noise.domain_warp_frequency = 0.022
 
-# Level building pads under the five houses with walk-in interiors, so the
-# ground never pokes through their floors. Keep in step with the village layout.
-const HOUSE_PADS: Array[Vector2] = [Vector2(-10, -8), Vector2(8, 0), Vector2(-18, 12), Vector2(13, 10), Vector2(0, 30)]
+# Every plot gets a level pad, so no ground pokes through a floor.
 const PAD_FLAT_RADIUS := 4.6
 const PAD_BLEND_RADIUS := 7.0
+var _pad_heights := PackedFloat32Array()
 
 func _height_at(x: float, z: float) -> float:
+    if _pad_heights.is_empty():
+        for plot in LAYOUT.PLOTS:
+            _pad_heights.append(_natural_height_at(plot.x, plot.y))
+    var point := Vector2(x, z)
     var height := _natural_height_at(x, z)
-    for pad in HOUSE_PADS:
-        var distance := pad.distance_to(Vector2(x, z))
+    var blended := height
+    for i in range(LAYOUT.PLOTS.size()):
+        var distance: float = LAYOUT.PLOTS[i].distance_to(point)
+        if distance <= PAD_FLAT_RADIUS:
+            return _pad_heights[i]
         if distance < PAD_BLEND_RADIUS:
-            var weight := 1.0 - smoothstep(PAD_FLAT_RADIUS, PAD_BLEND_RADIUS, distance)
-            height = lerpf(height, _natural_height_at(pad.x, pad.y), weight)
-    return height
+            blended = lerpf(blended, _pad_heights[i], 1.0 - smoothstep(PAD_FLAT_RADIUS, PAD_BLEND_RADIUS, distance))
+    return blended
 
+# Gentle ground under the village, rolling country around it, hills at the rim
+# and a carved river bed.
 func _natural_height_at(x: float, z: float) -> float:
     var broad := erosion_noise.get_noise_2d(x, z)
     var detail := erosion_noise.get_noise_2d(x * 2.7 + 81.0, z * 2.7 - 37.0)
     var ridge := 1.0 - absf(erosion_noise.get_noise_2d(x * 0.55, z * 0.55))
+    var away := Vector2(x, z - 10.0).length()
+    var wild := smoothstep(30.0, 75.0, away)
     var base := sin(x * 0.16) * 0.35 + cos(z * 0.13) * 0.30
-    return base + broad * 2.35 + detail * 0.32 + pow(ridge, 3.0) * 0.55
+    var height := (base + broad * 2.35 + detail * 0.32 + pow(ridge, 3.0) * 0.55) * lerpf(0.32, 1.0, wild)
+    height += smoothstep(72.0, 125.0, away) * (2.5 + pow(ridge, 2.0) * 7.0)
+    var river := LAYOUT.river_distance(Vector2(x, z))
+    if river < 7.0:
+        var bank := maxf(height, LAYOUT.WATER_LEVEL + 0.45)
+        height = lerpf(-1.55, bank, smoothstep(2.4, 6.5, river))
+    return height
 
 func _terrain_at(pos: Vector3) -> String:
     var h := _height_at(pos.x, pos.z)
@@ -258,104 +290,24 @@ func _terrain_at(pos: Vector3) -> String:
     return "Plains"
 
 func _make_world() -> void:
-    # Procedural rolling terrain mesh with matching collision.
-    var st := SurfaceTool.new()
-    st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    var size := 80.0
-    var steps := 80
-    for z in range(steps):
-        for x in range(steps):
-            var x0 := -size / 2.0 + size * float(x) / steps
-            var z0 := -size / 2.0 + size * float(z) / steps
-            var x1 := -size / 2.0 + size * float(x + 1) / steps
-            var z1 := -size / 2.0 + size * float(z + 1) / steps
-            _add_terrain_quad(st, Vector3(x0, _height_at(x0,z0), z0), Vector3(x1, _height_at(x1,z0), z0), Vector3(x1, _height_at(x1,z1), z1), Vector3(x0, _height_at(x0,z1), z1))
-    st.generate_normals()
-    var terrain_mesh := st.commit()
-    var terrain_body := StaticBody3D.new()
-    var terrain_visual := MeshInstance3D.new()
-    terrain_visual.mesh = terrain_mesh
-    var terrain_mat := ShaderMaterial.new()
-    terrain_mat.shader = TERRAIN_SHADER
-    terrain_control_texture = _build_terrain_control_map()
-    terrain_mat.set_shader_parameter("terrain_control_map", terrain_control_texture)
-    terrain_visual.material_override = terrain_mat
-    terrain_body.add_child(terrain_visual)
-    var collision := CollisionShape3D.new()
-    collision.shape = terrain_mesh.create_trimesh_shape()
-    terrain_body.add_child(collision)
-    add_child(terrain_body)
+    terrain = TERRAIN_SCRIPT.new()
+    terrain_control_texture = terrain.build(self, _height_at)
     _scatter_terrain_instances()
-
-func _add_terrain_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-    var col_a := _terrain_color(a)
-    var col_b := _terrain_color(b)
-    var col_c := _terrain_color(c)
-    var col_d := _terrain_color(d)
-    # Godot treats clockwise triangles (seen from above) as front faces.
-    st.set_color(col_a); st.set_uv(_terrain_uv(a)); st.add_vertex(a)
-    st.set_color(col_b); st.set_uv(_terrain_uv(b)); st.add_vertex(b)
-    st.set_color(col_c); st.set_uv(_terrain_uv(c)); st.add_vertex(c)
-    st.set_color(col_a); st.set_uv(_terrain_uv(a)); st.add_vertex(a)
-    st.set_color(col_c); st.set_uv(_terrain_uv(c)); st.add_vertex(c)
-    st.set_color(col_d); st.set_uv(_terrain_uv(d)); st.add_vertex(d)
-
-func _terrain_color(p: Vector3) -> Color:
-    var t := _terrain_at(p)
-    match t:
-        "Forest": return Color(0.20, 0.36, 0.18)
-        "Highlands": return Color(0.48, 0.47, 0.43)
-        "Riverlands": return Color(0.34, 0.48, 0.40)
-        "Marsh": return Color(0.38, 0.45, 0.28)
-        _: return Color(0.43, 0.56, 0.30)
-
-
-func _terrain_uv(p: Vector3) -> Vector2:
-    return Vector2((p.x + 40.0) / 80.0, (p.z + 40.0) / 80.0)
-
-func _build_terrain_control_map() -> ImageTexture:
-    const RES := 256
-    var image := Image.create(RES, RES, false, Image.FORMAT_RGBA8)
-    for py in range(RES):
-        for px in range(RES):
-            var x := (float(px) / float(RES - 1) - 0.5) * 80.0
-            var z := (float(py) / float(RES - 1) - 0.5) * 80.0
-            var h := _height_at(x, z)
-            var dx := (_height_at(x + 0.35, z) - _height_at(x - 0.35, z)) / 0.7
-            var dz := (_height_at(x, z + 0.35) - _height_at(x, z - 0.35)) / 0.7
-            var slope: float = clampf(Vector2(dx, dz).length() * 0.7, 0.0, 1.0)
-            var forest := x < -9.0 and z < 8.0
-            var highland := (x > 9.0 and z > -5.0) or h > 0.55
-            var marsh := z > 11.0
-            var river := z < -11.0
-            var grass := 0.78
-            var soil := 0.18
-            var wet := 0.0
-            if forest:
-                grass = 0.72; soil = 0.22
-            elif highland:
-                grass = 0.22; soil = 0.18
-            elif marsh or river:
-                grass = 0.48; soil = 0.18; wet = 0.30
-            var rock: float = clampf(slope * 1.25 + (0.25 if highland else 0.0), 0.0, 0.92)
-            grass *= 1.0 - rock
-            soil *= 1.0 - rock
-            wet *= 1.0 - rock
-            image.set_pixel(px, py, Color(grass, soil, rock, wet))
-    return ImageTexture.create_from_image(image)
+    vegetation = VEGETATION_SCRIPT.new()
+    vegetation.build(self, terrain)
 
 func _scatter_terrain_instances() -> void:
     var grass_mesh := _make_grass_mesh()
     var rock_mesh := _make_rock_mesh()
     grass_multimesh_instance = _make_multimesh(grass_mesh, 1250, 0xA11CE, true)
     grass_multimesh_instance.name = "GPU_Instanced_Grass"
-    grass_multimesh_instance.visibility_range_end = 44.0
+    grass_multimesh_instance.visibility_range_end = 70.0
     grass_multimesh_instance.visibility_range_end_margin = 8.0
     grass_multimesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
     add_child(grass_multimesh_instance)
     rock_multimesh_instance = _make_multimesh(rock_mesh, 260, 0xB01D)
     rock_multimesh_instance.name = "GPU_Instanced_Rocks"
-    rock_multimesh_instance.visibility_range_end = 70.0
+    rock_multimesh_instance.visibility_range_end = 95.0
     rock_multimesh_instance.visibility_range_end_margin = 12.0
     rock_multimesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
     add_child(rock_multimesh_instance)
@@ -375,8 +327,7 @@ func _make_multimesh(mesh: Mesh, amount: int, seed_value: int, is_grass: bool = 
         var sx := (_height_at(x + 0.25, z) - _height_at(x - 0.25, z)) / 0.5
         var sz := (_height_at(x, z + 0.25) - _height_at(x, z - 0.25)) / 0.5
         var slope := Vector2(sx, sz).length()
-        var under_house := HOUSE_PADS.any(func(pad): return pad.distance_to(Vector2(x, z)) < PAD_FLAT_RADIUS)
-        if (is_grass and slope > 0.72) or under_house:
+        if (is_grass and slope > 0.72) or LAYOUT.is_reserved(Vector2(x, z), 0.2):
             y -= 1000.0
         var scale := random.randf_range(0.65, 1.45)
         var basis := Basis(Vector3.UP, random.randf_range(0.0, TAU)).scaled(Vector3(scale, scale * random.randf_range(0.8, 1.3), scale))
@@ -416,8 +367,8 @@ func _make_grass_mesh() -> ArrayMesh:
 
 func _make_rock_mesh() -> ArrayMesh:
     var sphere := SphereMesh.new()
-    sphere.radius = 0.42
-    sphere.height = 0.72
+    sphere.radius = 0.2
+    sphere.height = 0.28
     sphere.radial_segments = 7
     sphere.rings = 4
     var mesh := ArrayMesh.new()
@@ -436,10 +387,15 @@ func _make_camera() -> void:
     camera.rotation_degrees = Vector3(-48, 0, 0)
     camera.current = true
     camera.fov = 55
+    camera.far = 260.0
     add_child(camera)
 
 func _make_lighting() -> void:
     var sun := DirectionalLight3D.new()
+    sun_light = sun
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+    sun.directional_shadow_max_distance = 75.0
+    sun.shadow_bias = 0.06
     sun.rotation_degrees = Vector3(-55, -30, 0)
     sun.light_energy = 1.25
     add_child(sun)
@@ -457,21 +413,34 @@ func _make_lighting() -> void:
     # Height fog and sky scattering approximate atmospheric perspective on mobile renderers.
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.63, 0.73, 0.82)
-    environment.fog_density = 0.006
-    environment.fog_sun_scatter = 0.32
-    environment.fog_aerial_perspective = 0.35
+    environment.fog_density = 0.0022
+    environment.fog_sun_scatter = 0.12
+    environment.fog_aerial_perspective = 0.2
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.environment = environment
     add_child(env)
 
 
 func _make_water() -> void:
-    var water_mesh := PlaneMesh.new()
-    water_mesh.size = Vector2(70.0, 9.0)
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var sides: Array[Vector2] = []
+    for i in range(LAYOUT.RIVER.size()):
+        var before: Vector2 = LAYOUT.RIVER[maxi(i - 1, 0)]
+        var after: Vector2 = LAYOUT.RIVER[mini(i + 1, LAYOUT.RIVER.size() - 1)]
+        sides.append((after - before).normalized().orthogonal() * 4.6)
+    for i in range(LAYOUT.RIVER.size() - 1):
+        var a: Vector2 = LAYOUT.RIVER[i]
+        var b: Vector2 = LAYOUT.RIVER[i + 1]
+        var corners := [a + sides[i], b + sides[i + 1], b - sides[i + 1], a - sides[i]]
+        for index in [0, 1, 2, 0, 2, 3]:
+            var corner: Vector2 = corners[index]
+            st.set_normal(Vector3.UP)
+            st.set_uv(corner * 0.1)
+            st.add_vertex(Vector3(corner.x, LAYOUT.WATER_LEVEL, corner.y))
     var water := MeshInstance3D.new()
     water.name = "AnimatedRiverWater"
-    water.mesh = water_mesh
-    water.position = Vector3(0.0, -0.10, -19.0)
+    water.mesh = st.commit()
     var material := ShaderMaterial.new()
     material.shader = WATER_SHADER
     water.material_override = material
@@ -479,6 +448,7 @@ func _make_water() -> void:
 
 func _make_motion_blur() -> void:
     var layer := CanvasLayer.new()
+    layer.name = "MotionBlur"
     layer.layer = 0
     var overlay := ColorRect.new()
     overlay.name = "MotionBlurOverlay"
@@ -488,6 +458,7 @@ func _make_motion_blur() -> void:
     motion_blur_material.shader = MOTION_BLUR_SHADER
     motion_blur_material.set_shader_parameter("blur_amount", 0.0)
     overlay.material = motion_blur_material
+    overlay.visible = false
     layer.add_child(overlay)
     add_child(layer)
     previous_camera_position = camera.position
@@ -498,6 +469,9 @@ func _update_motion_blur(_delta: float) -> void:
     var movement := camera.position - previous_camera_position
     previous_camera_position = camera.position
     var speed := movement.length()
+    var overlay := get_node_or_null("MotionBlur/MotionBlurOverlay") as ColorRect
+    if overlay != null:
+        overlay.visible = speed >= 0.015 and not OS.has_feature("mobile") and quality != null and quality.level == "high"
     if speed < 0.015:
         motion_blur_material.set_shader_parameter("blur_amount", 0.0)
         return
@@ -507,6 +481,7 @@ func _update_motion_blur(_delta: float) -> void:
 
 func _make_ui() -> void:
     var layer := CanvasLayer.new()
+    ui_layer = layer
     add_child(layer)
     var panel := PanelContainer.new()
     panel.position = Vector2(16, 14)
@@ -578,10 +553,12 @@ func _on_send_chat(_submitted_text: String = "") -> void:
     chat_input.clear()
 
 
-# Layout slot -> authored house model. Their fronts face +Z, towards the camera.
-# The central hall uses the dedicated procedural "Village Hall" profile.
-# The five authored GLBs remain assigned to their matching plots.
-const HERO_HOUSES := {0: "cottage", 5: "townhouse", 2: "smithy", 6: "merchant", 7: "lodge"}
+# Layout slot -> authored house model. Their fronts face +Z and are turned to the street.
+# The hall, inn-side stable, farm house and granary stay procedural.
+const HERO_HOUSES := {
+    0: "cottage", 1: "cottage", 2: "smithy", 3: "townhouse",
+    5: "townhouse", 6: "merchant", 7: "lodge", 8: "lodge",
+}
 const STARTER_BUILDING_NAMES := [
     "Thatched Cottage", "Stone Cottage", "Blacksmith Forge", "Timber House",
     "Village Hall", "Market Hall", "Merchant House", "Village Inn",
@@ -595,20 +572,9 @@ func _populate_starting_village() -> void:
     # in front, homes in small clusters, and noisy workshops on the outer edge.
     # Keep specialist indices 0, 2, 5, 6 and 7 aligned with HERO_HOUSES/model_id.
     # Index 4 intentionally stays procedural so it uses the larger hall profile.
-    var layout := [
-        Vector3(-10.0, 0.0, -8.0),  # west family cottage
-        Vector3(-15.0, 0.0, 0.0),   # west residential plot
-        Vector3(-18.0, 0.0, 12.0),  # smithy on the outer western edge
-        Vector3(15.0, 0.0, -8.0),   # east residential plot
-        Vector3(0.0, 0.0, 0.0),     # central Village Hall
-        Vector3(8.0, 0.0, 0.0),     # market townhouse beside the square
-        Vector3(13.0, 0.0, 10.0),   # merchant beside the eastern market lane
-        Vector3(0.0, 0.0, 30.0),    # lodge at the far end of the main street
-        Vector3(-10.0, 0.0, 22.0),  # west outer home
-        Vector3(15.0, 0.0, 22.0),   # east outer home
-        Vector3(-18.0, 0.0, 32.0),  # west farm/work plot
-        Vector3(18.0, 0.0, 32.0)    # east farm/work plot
-    ]
+    var layout: Array[Vector3] = []
+    for plot in LAYOUT.PLOTS:
+        layout.append(Vector3(plot.x, 0.0, plot.y))
     for index in range(layout.size()):
         var spot: Vector3 = layout[index]
         var terrain := _terrain_at(spot)
@@ -629,12 +595,13 @@ func _populate_starting_village() -> void:
         building.roof_variant = index % ROOF_NAMES.size()
         building.variant_seed = 20261230 + index
         building.position = Vector3(spot.x, _height_at(spot.x, spot.z), spot.z)
-        building.rotation.y = float(index % 4) * PI * 0.5
+        building.rotation.y = LAYOUT.facing(index)
         building.scale = Vector3.ONE * 1.08
         if HERO_HOUSES.has(index):
             building.model_id = HERO_HOUSES[index]
-            building.rotation.y = float(index % 3 - 1) * 0.22
         add_child(building)
+        if building.model_id.is_empty() and DisplayServer.get_name() != "headless":
+            building.bake_static()
         buildings.append(building)
     if hint_label != null:
         hint_label.text = "Starter village ready • 12 buildings • 5 residents"
@@ -647,80 +614,127 @@ func _make_village_roads() -> void:
     road_root.name = "VillageRoadNetwork"
     add_child(road_root)
 
+    var cobble := _road_material(Color(0.62, 0.58, 0.50), true)
+    var dirt := _road_material(Color(0.50, 0.38, 0.24), false)
+
     var plaza_st := SurfaceTool.new()
     plaza_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for z in range(8):
-        for x in range(12):
-            var x0 := -6.0 + float(x)
-            var x1 := x0 + 1.0
-            var z0 := 4.0 + float(z)
-            var z1 := z0 + 1.0
-            var a := Vector3(x0, _height_at(x0, z0) + 0.045, z0)
-            var b := Vector3(x1, _height_at(x1, z0) + 0.045, z0)
-            var c := Vector3(x1, _height_at(x1, z1) + 0.045, z1)
-            var d := Vector3(x0, _height_at(x0, z1) + 0.045, z1)
-            # Reverse the terrain quad winding so the plaza faces upward.
-            plaza_st.add_vertex(a); plaza_st.add_vertex(c); plaza_st.add_vertex(b)
-            plaza_st.add_vertex(a); plaza_st.add_vertex(d); plaza_st.add_vertex(c)
-    plaza_st.generate_normals()
+    var area: Rect2 = LAYOUT.PLAZA
+    for z in range(int(area.size.y)):
+        for x in range(int(area.size.x)):
+            var corner := area.position + Vector2(x, z)
+            _road_quad(plaza_st, corner, corner + Vector2(1, 0), corner + Vector2(1, 1), corner + Vector2(0, 1), 0.05)
     var plaza := MeshInstance3D.new()
     plaza.name = "CentralMarketSquare"
     plaza.mesh = plaza_st.commit()
-    var plaza_material := StandardMaterial3D.new()
-    plaza_material.albedo_color = Color(0.48, 0.40, 0.29)
-    plaza_material.roughness = 1.0
-    plaza.material_override = plaza_material
+    plaza.material_override = cobble
     road_root.add_child(plaza)
 
-    var lane_material := StandardMaterial3D.new()
-    lane_material.albedo_color = Color(0.36, 0.29, 0.20)
-    lane_material.roughness = 1.0
-    _make_road_strip(road_root, "HallApproach", PackedVector2Array([Vector2(0, 2.0), Vector2(0, 4.0)]), 2.2, lane_material)
-    _make_road_strip(road_root, "MainStreet", PackedVector2Array([Vector2(0, 12.0), Vector2(0, 18.0), Vector2(0, 26.0)]), 2.8, lane_material)
-    _make_road_strip(road_root, "WestLane", PackedVector2Array([Vector2(-6.0, 8.0), Vector2(-12.0, 8.0), Vector2(-16.0, 12.0)]), 2.0, lane_material)
-    _make_road_strip(road_root, "EastMarketLane", PackedVector2Array([Vector2(6.0, 8.0), Vector2(11.0, 8.0), Vector2(13.0, 10.0)]), 2.0, lane_material)
-    _make_road_strip(road_root, "EastResidentialLane", PackedVector2Array([Vector2(11.0, 8.0), Vector2(15.0, 1.0), Vector2(15.0, -5.0)]), 1.8, lane_material)
-    _make_road_strip(road_root, "WestWorkLane", PackedVector2Array([Vector2(-12.0, 8.0), Vector2(-18.0, 18.0), Vector2(-18.0, 27.0)]), 1.8, lane_material)
-    _make_road_strip(road_root, "FarmLane", PackedVector2Array([Vector2(0.0, 26.0), Vector2(-8.0, 31.0), Vector2(-18.0, 32.0)]), 1.8, lane_material)
-    _make_road_strip(road_root, "EastFarmLane", PackedVector2Array([Vector2(0.0, 26.0), Vector2(9.0, 31.0), Vector2(18.0, 32.0)]), 1.8, lane_material)
+    var lift := 0.055
+    for road in LAYOUT.ROADS:
+        lift = 0.055 + fposmod(lift - 0.055 + 0.004, 0.028) # crossings never flicker
+        _make_road_strip(road_root, road[0], PackedVector2Array(road[3]), road[1], cobble if road[2] else dirt, lift)
 
 
-func _make_road_strip(parent: Node3D, road_name: String, points: PackedVector2Array, width: float, material: Material) -> void:
+func _road_material(color: Color, stones: bool) -> StandardMaterial3D:
+    var noise := FastNoiseLite.new()
+    noise.seed = 5 if stones else 9
+    if stones:
+        noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+        noise.frequency = 0.09
+        noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+    else:
+        noise.frequency = 0.035
+    var image := noise.get_seamless_image(128, 128)
+    image.convert(Image.FORMAT_RGB8)
+    for y in range(128):
+        for x in range(128):
+            var value := image.get_pixel(x, y).r
+            var shade := clampf(0.5 + value * 1.6, 0.55, 1.08) if stones else 0.8 + value * 0.35
+            image.set_pixel(x, y, Color(shade, shade, shade))
+    image.generate_mipmaps()
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.albedo_texture = ImageTexture.create_from_image(image)
+    material.uv1_scale = Vector3(0.45, 0.45, 1.0)
+    material.roughness = 1.0
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+    return material
+
+# a, b, c, d run clockwise seen from above.
+func _road_quad(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2, lift: float) -> void:
+    for p in [a, b, c, a, c, d]:
+        st.set_normal(Vector3.UP)
+        st.set_uv(p)
+        st.add_vertex(Vector3(p.x, terrain.surface(p.x, p.y) + lift, p.y))
+
+# Streets are cut into short pieces so they hug the ground, with softly uneven edges.
+func _make_road_strip(parent: Node3D, road_name: String, points: PackedVector2Array, width: float, material: Material, lift: float) -> void:
     if points.size() < 2:
         return
+    var line: Array[Vector2] = []
+    for i in range(points.size() - 1):
+        var steps := maxi(1, int(ceil(points[i].distance_to(points[i + 1]) / 0.8)))
+        for k in range(steps):
+            line.append(points[i].lerp(points[i + 1], float(k) / steps))
+    line.append(points[points.size() - 1])
+    var rows: Array = []
+    for i in range(line.size()):
+        var direction := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+        var side := Vector2(-direction.y, direction.x)
+        var row: Array[Vector2] = []
+        for k in range(4):
+            var offset := (k / 3.0 - 0.5) * width
+            if k == 0 or k == 3:
+                offset *= 1.0 + 0.09 * sin(i * 1.7 + k) + 0.05 * sin(i * 0.53)
+            row.append(line[i] - side * offset)
+        rows.append(row)
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for i in range(points.size() - 1):
-        var start := points[i]
-        var finish := points[i + 1]
-        var direction := (finish - start).normalized()
-        var side := Vector2(-direction.y, direction.x) * width * 0.5
-        var left_start := start + side
-        var right_start := start - side
-        var left_end := finish + side
-        var right_end := finish - side
-        var a := Vector3(left_start.x, _height_at(left_start.x, left_start.y) + 0.04, left_start.y)
-        var b := Vector3(left_end.x, _height_at(left_end.x, left_end.y) + 0.04, left_end.y)
-        var c := Vector3(right_end.x, _height_at(right_end.x, right_end.y) + 0.04, right_end.y)
-        var d := Vector3(right_start.x, _height_at(right_start.x, right_start.y) + 0.04, right_start.y)
-        st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
-        st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
-    st.generate_normals()
-    var road := MeshInstance3D.new()
-    road.name = road_name
-    road.mesh = st.commit()
-    road.material_override = material
-    parent.add_child(road)
+    for i in range(rows.size() - 1):
+        for k in range(3):
+            var a: Vector2 = rows[i][k]
+            var b: Vector2 = rows[i + 1][k]
+            var c: Vector2 = rows[i + 1][k + 1]
+            var d: Vector2 = rows[i][k + 1]
+            # Keep the face upwards whichever way the street runs.
+            if (b - a).cross(c - a) > 0.0:
+                _road_quad(st, a, b, c, d, lift)
+            else:
+                _road_quad(st, a, d, c, b, lift)
+    var mesh := MeshInstance3D.new()
+    mesh.name = road_name
+    mesh.mesh = st.commit()
+    mesh.material_override = material
+    mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    parent.add_child(mesh)
 
+
+func apply_quality(preset: Dictionary) -> void:
+    sun_light.shadow_enabled = preset["shadows"]
+    house_detail_distance = preset["house_detail"]
+    vegetation.set_quality(preset["density"], preset["range"], preset["shadows"])
+    for instance in [grass_multimesh_instance, rock_multimesh_instance]:
+        instance.multimesh.visible_instance_count = int(instance.multimesh.instance_count * float(preset["density"]))
+    _update_house_detail()
+
+func _update_house_detail() -> void:
+    for building in buildings:
+        if is_instance_valid(building) and building.has_interior:
+            building.update_detail(camera.global_position, house_detail_distance)
+
+func _doorstep(index: int) -> Vector3:
+    var point: Vector2 = LAYOUT.front_of(index, 3.8)
+    return Vector3(point.x, 0.0, point.y)
 
 func _create_village_pois() -> void:
     # Named, persistent navigation destinations used by the residents' daily schedules.
     var specs := {
         "home_mother": {"position": Vector3(-11.5, 0.0, -4.5), "kind": "home"},
-        "home_father": {"position": Vector3(-15.0, 0.0, 0.0), "kind": "home"},
+        "home_father": {"position": _doorstep(1), "kind": "home"},
         "home_child": {"position": Vector3(-10.0, 0.0, -4.0), "kind": "home"},
-        "home_commander": {"position": Vector3(15.0, 0.0, 22.0), "kind": "home"},
-        "home_knight": {"position": Vector3(15.0, 0.0, -8.0), "kind": "home"},
+        "home_commander": {"position": _doorstep(9), "kind": "home"},
+        "home_knight": {"position": _doorstep(3), "kind": "home"},
         "work_garden": {"position": Vector3(-18.0, 0.0, 32.0), "kind": "work"},
         "work_woodyard": {"position": Vector3(-23.0, 0.0, 12.0), "kind": "work"},
         "work_schoolyard": {"position": Vector3(-5.0, 0.0, 8.0), "kind": "work"},
@@ -1068,15 +1082,15 @@ func _handle_drag(event: InputEventScreenDrag) -> void:
             return
         touch_is_gesture = true
         var shift := _ground_under(previous) - _ground_under(event.position)
-        camera.position.x = clampf(camera.position.x + shift.x, -40.0, 40.0)
-        camera.position.z = clampf(camera.position.z + shift.z, -20.0, 65.0)
+        camera.position.x = clampf(camera.position.x + shift.x, -105.0, 105.0)
+        camera.position.z = clampf(camera.position.z + shift.z, -95.0, 130.0)
     elif touches.size() == 2:
         for index in touches:
             if index != event.index:
                 var other: Vector2 = touches[index]
                 var spread := event.position.distance_to(other) - previous.distance_to(other)
                 var target := camera.position - camera.global_basis.z * spread * 0.05
-                if target.y >= 10.0 and target.y <= 55.0:
+                if target.y >= 7.0 and target.y <= 70.0:
                     camera.position = target
 
 func _ground_under(screen_pos: Vector2) -> Vector3:
@@ -1203,8 +1217,9 @@ func _build_random() -> void:
 
 func _find_random_build_spot() -> Vector3:
     for attempt in range(60):
-        var candidate := Vector3(rng.randf_range(-34.0, 34.0), 0.0, rng.randf_range(-34.0, 34.0))
-        var clear := true
+        var candidate := Vector3(rng.randf_range(-44.0, 44.0), 0.0, rng.randf_range(-44.0, 44.0))
+        var spot := Vector2(candidate.x, candidate.z)
+        var clear: bool = LAYOUT.road_distance(spot) > 2.6 and LAYOUT.river_distance(spot) > 7.0
         for existing in buildings:
             if Vector2(existing.position.x, existing.position.z).distance_to(Vector2(candidate.x, candidate.z)) < 4.5:
                 clear = false

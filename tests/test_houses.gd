@@ -110,7 +110,12 @@ func _check_model(id: String, sizes: Dictionary) -> void:
     var surfaces := 0
     var textured := 0
     var interior_triangles := 0
+    var far := model.find_child("Far", true, false) as MeshInstance3D
+    _check(far != null and far.mesh.get_surface_count() == 1, id + " has a one-surface distant stand-in")
+    _check(int(report[id]["far_triangles"]) < int(report[id]["triangles"]) / 4, "%s stand-in is light (%d triangles)" % [id, int(report[id]["far_triangles"])])
     for node in model.find_children("*", "MeshInstance3D", true, false):
+        if node == far:
+            continue
         var mesh: Mesh = node.mesh
         var box := _relative(node, model) * mesh.get_aabb()
         bounds = box if first else bounds.merge(box)
@@ -238,7 +243,7 @@ func _placed(world: Node) -> Dictionary:
     var placed := {}
     for building in world.buildings:
         if building.get_node_or_null("HouseModel") != null:
-            placed[building.model_id] = [building.position, building.rotation.y]
+            placed[placed.size()] = [building.model_id, building.position, building.rotation.y]
     return placed
 
 func _picture(path: String, width: int) -> Image:
@@ -274,7 +279,7 @@ func _run() -> void:
     _remove_save()
     var world = await _new_world()
     var placed := _placed(world)
-    _check(placed.size() == 5, "the same five houses stand in the village")
+    _check(placed.size() == 8 and IDS.all(func(id): return placed.values().any(func(v): return v[0] == id)), "all five house designs stand on eight plots")
     world._save_world_state(true)
     world.queue_free()
     await process_frame
@@ -323,6 +328,10 @@ func _run() -> void:
 
     # A real tap on a door, through the camera, opens it.
     var house = world.buildings.filter(func(b): return b.model_id == "cottage")[0]
+    house.update_detail(house.global_position + Vector3(0, 200, 0), 30.0)
+    _check(house.get_node("HouseModel").find_child("Far", true, false).visible and not house.get_node("HouseModel").find_child("Shell", true, false).visible, "a distant house switches to its stand-in")
+    house.update_detail(house.global_position + Vector3(0, 8, 0), 30.0)
+    _check(house.get_node("HouseModel").find_child("Shell", true, false).visible, "a near house shows full detail")
     var door_body: Node3D = house.doors["Door_0"]["body"]
     var door_point: Vector3 = door_body.to_global(_vec(report["cottage"]["doors"][0]["offset"]))
     world.camera.look_at_from_position(door_point + house.global_basis.z.normalized() * 5.0 + Vector3(0, 0.5, 0), door_point)
@@ -334,9 +343,11 @@ func _run() -> void:
     if not headless:
         var sheet := Image.create(1280, 1440, false, Image.FORMAT_RGB8)
         var cell := 0
+        var shown := {}
         for building in world.buildings:
-            if not building.has_interior:
+            if not building.has_interior or shown.has(building.model_id):
                 continue
+            shown[building.model_id] = true
             for door_name in building.doors:
                 building.set_door_open(door_name, true, true)
             building.set_view_level(2 if building.get_node("HouseModel").find_child("Upper", true, false) != null else 1)
