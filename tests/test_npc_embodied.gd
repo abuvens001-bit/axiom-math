@@ -79,6 +79,26 @@ func _run_test() -> void:
     _check(float(exchange.get("duration", 0.0)) > 0.0, "dialogue turns expose a positive pacing interval")
     var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
+    var brain_a: Variant = npc.get("brain")
+    var brain_b: Variant = partner.get("brain")
+    brain_a.remember("npc_dialogue", {"with": "conversation_test_b", "topic": "урожае", "line": "Мы уже обсуждали грядки."})
+    var memory_exchange: Dictionary = CONVERSATION_SCRIPT.new(7).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+    _check(str(memory_exchange.get("memory_reference", "")) == "урожае", "conversation engine retrieves a real shared topic from NPC long-term memory")
+    brain_a.relationships["conversation_test_b"] = -0.8
+    brain_b.relationships["conversation_test_a"] = -0.8
+    brain_a.stress = 0.85
+    brain_b.stress = 0.78
+    var tense_exchange: Dictionary = CONVERSATION_SCRIPT.new(19).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+    _check(bool(tense_exchange.get("tense", false)), "high stress and mutual dislike produce a tense rather than automatically friendly exchange")
+    brain_a.relationships["conversation_test_b"] = 0.0
+    brain_b.relationships["conversation_test_a"] = 0.0
+    brain_a.stress = 0.12
+    brain_b.stress = 0.12
+    var distinct_lines := {}
+    for seed in range(1, 13):
+        var varied: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+        distinct_lines[str(varied.get("speaker_line", ""))] = true
+    _check(distinct_lines.size() >= 3, "different deterministic seeds produce varied dialogue instead of one fixed exchange")
     partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
