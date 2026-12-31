@@ -54,7 +54,9 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var data: Dictionary = TOPICS.get(poi, TOPICS["default"])
     var id_a := str(a.get("npc_id"))
     var id_b := str(b.get("npc_id"))
-    var pair_key := "|".join([id_a, id_b].min() + [id_a, id_b].max())
+    var pair_ids := [id_a, id_b]
+    pair_ids.sort()
+    var pair_key := str(pair_ids[0]) + "|" + str(pair_ids[1])
     var history: Array = pair_topic_history.get(pair_key, [])
     var relationship_ab := float(brain_a.get_relationship(id_b))
     var relationship_ba := float(brain_b.get_relationship(id_a))
