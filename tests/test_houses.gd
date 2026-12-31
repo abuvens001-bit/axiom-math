@@ -244,6 +244,8 @@ func _placed(world: Node) -> Dictionary:
     for building in world.buildings:
         if building.get_node_or_null("HouseModel") != null:
             placed[placed.size()] = [building.model_id, building.position, building.rotation.y]
+            var plot: int = world.LAYOUT.PLOTS.find(Vector2(building.position.x, building.position.z))
+            _check(plot >= 0 and is_equal_approx(wrapf(building.rotation.y - world.LAYOUT.facing(plot), -PI, PI) + 1.0, 1.0), building.model_id + " turns its front to the street")
     return placed
 
 func _picture(path: String, width: int) -> Image:

@@ -163,6 +163,7 @@ var terrain
 var vegetation
 var quality: Node
 var sun_light: DirectionalLight3D
+var world_environment: Environment
 var ui_layer: CanvasLayer
 var detail_clock := 0.0
 var house_detail_distance := 52.0
@@ -410,6 +411,7 @@ func _make_lighting() -> void:
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     environment.ambient_light_color = Color(0.72, 0.78, 0.68)
     environment.ambient_light_energy = 0.48
+    world_environment = environment
     # Height fog and sky scattering approximate atmospheric perspective on mobile renderers.
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.63, 0.73, 0.82)
@@ -596,7 +598,7 @@ func _populate_starting_village() -> void:
         building.variant_seed = 20261230 + index
         building.position = Vector3(spot.x, _height_at(spot.x, spot.z), spot.z)
         building.rotation.y = LAYOUT.facing(index)
-        if building.model_id.is_empty():
+        if not HERO_HOUSES.has(index): # model_id is only known after add_child
             building.rotation.y += PI # the procedural kit has its front on -Z
         building.scale = Vector3.ONE * 1.08
         if HERO_HOUSES.has(index):
@@ -714,6 +716,10 @@ func _make_road_strip(parent: Node3D, road_name: String, points: PackedVector2Ar
 
 func apply_quality(preset: Dictionary) -> void:
     sun_light.shadow_enabled = preset["shadows"]
+    # The Compatibility renderer blends a shadowed sun in a brighter separate
+    # pass, so unshadowed presets need more light to look the same.
+    sun_light.light_energy = 0.98 if preset["shadows"] else 1.7
+    world_environment.ambient_light_energy = 0.48 if preset["shadows"] else 0.8
     house_detail_distance = preset["house_detail"]
     vegetation.set_quality(preset["density"], preset["range"], preset["shadows"])
     for instance in [grass_multimesh_instance, rock_multimesh_instance]:
