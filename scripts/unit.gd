@@ -112,6 +112,9 @@ func face_towards(target: Vector3) -> void:
 func pause_for_conversation(duration: float) -> void:
     conversation_pause_remaining = maxf(conversation_pause_remaining, maxf(duration, 0.0))
 
+func end_conversation_pause() -> void:
+    conversation_pause_remaining = 0.0
+
 func show_dialogue_line(line: String) -> void:
     if dialogue_label == null or line.strip_edges().is_empty():
         return
