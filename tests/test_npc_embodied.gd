@@ -138,6 +138,30 @@ func _run_test() -> void:
     _check(playful_exchange_seen, "highly sociable, calm NPCs sometimes introduce a contextual joke")
     brain_a.personality["sociability"] = original_sociability_a
     brain_b.personality["sociability"] = original_sociability_b
+
+    # Active world events must survive competing small-talk, personality and activity signals.
+    brain_a.memories.clear()
+    brain_b.memories.clear()
+    brain_a.personality["sociability"] = 0.98
+    brain_b.personality["sociability"] = 0.98
+    var event_cases := [
+        {"event":"neighbor_needs_help", "speaker_marker":"Соседям", "reply_marker":"Кого именно"},
+        {"event":"weather_bad", "speaker_marker":"Погода быстро портится", "reply_marker":"Сначала проверю"},
+        {"event":"family_separated", "speaker_marker":"Семья давно", "reply_marker":"Я попробую найти"},
+        {"event":"supplies_low", "speaker_marker":"Припасы заканчиваются", "reply_marker":"Нужно проверить кладовую"}
+    ]
+    for event_index in range(event_cases.size()):
+        var event_case: Dictionary = event_cases[event_index]
+        var event_exchange: Dictionary = CONVERSATION_SCRIPT.new(800 + event_index).create_exchange(
+            npc,
+            partner,
+            {"event":event_case["event"], "poi_id":"work_garden", "speaker_activity":"tend_crops"}
+        )
+        _check(bool(event_exchange.get("event_driven", false)) and str(event_exchange.get("event", "")) == str(event_case["event"]), "active village event is preserved as the dialogue's primary context: " + str(event_case["event"]))
+        _check(str(event_exchange.get("speaker_line", "")).contains(str(event_case["speaker_marker"])), "NPC opens with a line about the actual world event: " + str(event_case["event"]))
+        _check(str(event_exchange.get("listener_line", "")).contains(str(event_case["reply_marker"])), "listener responds with an event-specific answer: " + str(event_case["event"]))
+    brain_a.personality["sociability"] = original_sociability_a
+    brain_b.personality["sociability"] = original_sociability_b
     partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
