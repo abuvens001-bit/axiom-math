@@ -51,6 +51,21 @@ const INTENT_RESPONSES := {
     "observation": ["Я тоже это заметил.","Возможно, ты прав. Стоит понаблюдать ещё немного.","Интересно, я раньше смотрел на это иначе."]
 }
 
+const RESPONSE_STRATEGY_LINES := {
+    "answer_question":["Насколько я знаю, дело обстоит именно так, но лучше проверить.","Я могу объяснить, что видел сам.","Точного ответа пока нет. Не хочу вводить тебя в заблуждение."],
+    "investigate_question":["Давай проверим вместе. Мне самому интересно узнать точно.","Я пока не уверен. Сначала посмотрю, что происходит на месте."],
+    "defer_question":["Не хочу сейчас гадать. Давай сначала разберёмся в фактах.","Пока не готов отвечать. Лучше проверить, чем ошибиться."],
+    "accept_proposal":["Я согласен. Можешь рассчитывать на меня.","Хорошая мысль. Давай сделаем это вместе."],
+    "evaluate_proposal":["Давай сначала проверим, хватит ли времени и припасов.","Идею понял. Нужно оценить последствия, прежде чем решать."],
+    "consider_proposal":["В этом есть смысл. Давай подумаем, с чего лучше начать.","Можно попробовать, если всё заранее согласуем."],
+    "empathize":["Понимаю, почему тебя это тревожит. Не обязательно решать всё одному.","Мне жаль, что тебе пришлось через это пройти. Я готов выслушать."],
+    "ask_more":["Что именно произошло? Если хочешь, расскажи подробнее.","Я хочу понять, что ты имеешь в виду. С чего всё началось?"],
+    "acknowledge":["Спасибо, что рассказал. Я тебя услышал.","Понимаю. Я не стану делать вид, будто это пустяк."],
+    "challenge":["Я вижу это иначе. Давай сравним, на чём основаны наши выводы.","Не уверен, что это верно. У меня есть причины сомневаться."],
+    "add_detail":["Я заметил ещё одну деталь, которая может быть важна.","Есть кое-что, что стоит учесть перед выводами."],
+    "agree":["Согласен, я тоже это заметил.","Да, похоже, ты прав. Я пришёл к похожему выводу."]
+}
+
 const EVENT_LINES := {
     "neighbor_needs_help":["Соседям сейчас нужна помощь. Не хочется оставлять их одних с этой проблемой.","Я видел, что у соседей сегодня непростой день."],
     "weather_bad":["Погода быстро портится. Надо подумать, что оставить на потом.","Ветер усиливается. Надеюсь, крыши выдержат."],
@@ -159,6 +174,31 @@ func _classify_intent(line: String) -> String:
         return "self_disclosure"
     return "observation"
 
+func _choose_response_strategy(intent: String, relationship_state: String, listener_brain: Variant) -> String:
+    var curiosity_value := float(listener_brain.personality.get("curiosity", 0.5)) if listener_brain != null else 0.5
+    var sociability_value := float(listener_brain.personality.get("sociability", 0.5)) if listener_brain != null else 0.5
+    var discipline_value := float(listener_brain.personality.get("discipline", 0.5)) if listener_brain != null else 0.5
+    match intent:
+        "question":
+            if relationship_state == "hostile":
+                return "defer_question"
+            return "investigate_question" if curiosity_value > 0.72 else "answer_question"
+        "proposal":
+            if relationship_state == "trusted":
+                return "accept_proposal"
+            if relationship_state in ["guarded", "hostile"] or discipline_value > 0.76:
+                return "evaluate_proposal"
+            return "consider_proposal"
+        "self_disclosure":
+            if sociability_value > 0.68:
+                return "empathize"
+            return "ask_more" if curiosity_value > 0.72 else "acknowledge"
+        "observation":
+            if relationship_state == "hostile":
+                return "challenge"
+            return "add_detail" if curiosity_value > 0.68 else "agree"
+    return "agree"
+
 func _activity_context_line(action: String) -> String:
     return str(ACTIVITY_LINES.get(action, ""))
 
@@ -239,6 +279,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         memory_reference = _last_shared_topic(brain_b, id_a)
     var references_memory := false
     var event_driven := false
+    var relationship_driven := false
     var event_memory_reference := _last_shared_event(brain_a, id_b)
     if event_memory_reference.is_empty():
         event_memory_reference = _last_shared_event(brain_b, id_a)
@@ -254,21 +295,27 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         references_memory = true
     elif RELATIONSHIP_OPENERS.has(relationship_state) and rng.randf() < 0.42:
         opener = _pick_not_recent(RELATIONSHIP_OPENERS[relationship_state], history)
+        relationship_driven = true
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
-    if not tense and not references_memory and not event_driven and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
+    if not tense and not references_memory and not event_driven and not relationship_driven and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
         opener = _pick_not_recent(humor_lines, history)
         humor = true
     var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
-    if not tense and not references_memory and not event_driven and not humor and not activity_line.is_empty() and rng.randf() < 0.22:
+    if not tense and not references_memory and not event_driven and not relationship_driven and not humor and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
-    elif not tense and not references_memory and not event_driven and not humor and not personal_line.is_empty() and rng.randf() < 0.28:
+    elif not tense and not references_memory and not event_driven and not relationship_driven and not humor and not personal_line.is_empty() and rng.randf() < 0.28:
         opener = personal_line
     var intent := _classify_intent(opener)
+    var response_strategy := _choose_response_strategy(intent, relationship_state, brain_b)
     var reply := _pick_not_recent(data["replies"], history)
-    var intent_responses: Array = INTENT_RESPONSES.get(intent, [])
-    if not intent_responses.is_empty() and rng.randf() < 0.55:
-        reply = _pick_not_recent(intent_responses, history)
+    var strategy_responses: Array = RESPONSE_STRATEGY_LINES.get(response_strategy, [])
+    if not strategy_responses.is_empty():
+        reply = _pick_not_recent(strategy_responses, history)
+    else:
+        var intent_responses: Array = INTENT_RESPONSES.get(intent, [])
+        if not intent_responses.is_empty():
+            reply = _pick_not_recent(intent_responses, history)
     var listener_personal := _personal_context_line(brain_b)
     if event_driven:
         reply = _pick_not_recent(EVENT_REPLIES[event], history)
@@ -312,6 +359,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "listener_line": reply,
         "topic": str(data["topic"]),
         "intent": intent,
+        "response_strategy": response_strategy,
         "tone": "tense" if tense else ("playful" if humor else ("warm" if relationship > 0.35 else ("guarded" if relationship < -0.2 or sociability < 0.25 else "neutral"))),
         "humor": humor,
         "tense": tense,
@@ -320,6 +368,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "event": event,
         "event_driven": event_driven,
         "relationship_state": relationship_state,
+        "relationship_driven": relationship_driven,
         "turns": turns,
         "duration": 1.9
     }
