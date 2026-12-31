@@ -77,6 +77,9 @@ func _run_test() -> void:
             all_lines_valid = false
     _check(all_lines_valid, "every generated conversational turn contains a valid line")
     _check(float(exchange.get("duration", 0.0)) > 0.0, "dialogue turns expose a positive pacing interval")
+    _check(str(exchange.get("intent", "")) in ["question", "proposal", "self_disclosure", "observation"], "conversation classifies the opening speech act")
+    _check(str(exchange.get("tone", "")) in ["warm", "neutral", "guarded", "tense"], "conversation exposes a relationship-aware emotional tone")
+    _check(str(conversation.call("_classify_intent", "Давай проверим это вместе.")) == "proposal", "dialogue intent classifier recognizes a concrete suggestion")
     var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
     var brain_a: Variant = npc.get("brain")
@@ -96,7 +99,7 @@ func _run_test() -> void:
     brain_a.stress = 0.85
     brain_b.stress = 0.78
     var tense_exchange: Dictionary = CONVERSATION_SCRIPT.new(19).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
-    _check(bool(tense_exchange.get("tense", false)), "high stress and mutual dislike produce a tense rather than automatically friendly exchange")
+    _check(bool(tense_exchange.get("tense", false)) and str(tense_exchange.get("tone", "")) == "tense", "high stress and mutual dislike produce a tense rather than automatically friendly exchange")
     brain_a.relationships["conversation_test_b"] = 0.0
     brain_b.relationships["conversation_test_a"] = 0.0
     brain_a.stress = 0.12
