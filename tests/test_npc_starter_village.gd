@@ -208,6 +208,11 @@ func _run() -> void:
         var mother_bubble: Label3D = mother.get_node_or_null("DialogueBubble") as Label3D
         _check(mother_bubble != null and mother_bubble.visible, "a real nearby NPC encounter displays the opening dialogue bubble")
         _check(not game.get("dialogue_queue").is_empty(), "the listener's next turn is queued for a paced conversation")
+        var conversation_poi := str(game.call("get_npc_conversation_poi", mother, father))
+        _check(game.get("village_pois").has(conversation_poi), "conversation context resolves to a real nearby named POI")
+        game.call("_advance_dialogue_queue", 10.0)
+        var father_bubble: Label3D = father.get_node_or_null("DialogueBubble") as Label3D
+        _check(father_bubble != null and father_bubble.visible, "the listener speaks after the opening line even after a long frame")
         var relationship_after_first_encounter: float = mother_brain.get_relationship("family_parent_b")
         game.call("resolve_npc_social_encounter", mother)
         _check(is_equal_approx(mother_brain.get_relationship("family_parent_b"), relationship_after_first_encounter), "NPCs cannot repeatedly farm relationship gains during the social cooldown")
