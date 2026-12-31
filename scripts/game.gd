@@ -1070,8 +1070,9 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var conversation_ids := [self_id, other_id]
     conversation_ids.sort()
     var conversation_id := str(conversation_ids[0]) + "|" + str(conversation_ids[1])
-    active_dialogue_npcs[self_id] = conversation_id
-    active_dialogue_npcs[other_id] = conversation_id
+    if turns.size() > 1:
+        active_dialogue_npcs[self_id] = conversation_id
+        active_dialogue_npcs[other_id] = conversation_id
     for turn_index in range(1, turns.size()):
         var turn: Dictionary = turns[turn_index]
         var participant := npc if int(turn.get("participant", 0)) == 0 else nearest
