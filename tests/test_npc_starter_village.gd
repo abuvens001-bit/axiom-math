@@ -207,11 +207,11 @@ func _run() -> void:
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
         var mother_bubble: Label3D = mother.get_node_or_null("DialogueBubble") as Label3D
         _check(mother_bubble != null and mother_bubble.visible, "a real nearby NPC encounter displays the opening dialogue bubble")
-        var mother_to_father := (father.global_position - mother.global_position).normalized()
+        var mother_to_father: Vector3 = (father.global_position - mother.global_position).normalized()
         _check((-mother.global_transform.basis.z).dot(mother_to_father) > 0.9, "NPC turns its body toward the conversation partner")
         _check(not game.get("dialogue_queue").is_empty(), "the listener's next turn is queued for a paced conversation")
         _check(game.call("is_npc_in_active_dialogue", mother) and game.call("is_npc_in_active_dialogue", father), "both participants stay reserved for the full conversation, not just their queued turn")
-        var queue_size_before_third_npc := game.get("dialogue_queue").size()
+        var queue_size_before_third_npc: int = game.get("dialogue_queue").size()
         child.global_position = mother.global_position + Vector3(0.0, 0.0, 1.0)
         game.call("resolve_npc_social_encounter", child)
         _check(game.get("dialogue_queue").size() == queue_size_before_third_npc and not game.call("is_npc_in_active_dialogue", child), "a third nearby NPC cannot interrupt or duplicate an active pair conversation")
