@@ -1012,7 +1012,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if b == null:
         return
     var context := get_village_context()
-    context["poi_id"] = get_npc_conversation_poi(npc, nearest)
+    context["poi_id"] = get_npc_conversation_poi(npc as Node3D, nearest as Node3D)
     context["speaker_activity"] = str(npc.get("current_activity_action"))
     context["listener_activity"] = str(nearest.get("current_activity_action"))
     var exchange: Dictionary = npc_conversation.create_exchange(npc, nearest, context)
