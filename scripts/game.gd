@@ -962,8 +962,21 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         return
     var nearest: Node = null
     var nearest_distance := 3.2
+    var npc_poi := str(npc.get("current_poi_id"))
     for other in units:
         if other == npc or not is_instance_valid(other):
+            continue
+        # Do not mix residents assigned to different work/social locations.
+        var other_poi := str(other.get("current_poi_id"))
+        if not npc_poi.is_empty() and not other_poi.is_empty() and npc_poi != other_poi:
+            continue
+        var already_conversing := false
+        for queued in dialogue_queue:
+            var queued_npc: Node = queued.get("npc") as Node
+            if queued_npc == npc or queued_npc == other:
+                already_conversing = true
+                break
+        if already_conversing:
             continue
         # Conversations happen only when both residents are physically together.
         var distance: float = npc.global_position.distance_to(other.global_position)
@@ -979,12 +992,18 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if not a.can_start_social_encounter() or not b.can_start_social_encounter():
         return
     var context := get_village_context()
-    context["poi_id"] = str(npc.get("current_poi_id"))
+    context["poi_id"] = npc_poi if npc_poi == str(nearest.get("current_poi_id")) else "default"
+    context["speaker_activity"] = str(npc.get("current_activity_action"))
+    context["listener_activity"] = str(nearest.get("current_activity_action"))
     var exchange: Dictionary = npc_conversation.create_exchange(npc, nearest, context)
     if exchange.is_empty():
         return
     a.mark_social_encounter()
     b.mark_social_encounter()
+    if npc.has_method("face_towards"):
+        npc.call("face_towards", nearest.global_position)
+    if nearest.has_method("face_towards"):
+        nearest.call("face_towards", npc.global_position)
     var other_id := str(nearest.get("npc_id"))
     var self_id := str(npc.get("npc_id"))
     var relationship: float = float(a.get_relationship(other_id))
@@ -1003,6 +1022,12 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var topic := str(exchange.get("topic", "разговор"))
     a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense})
     b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense})
+    var turns_for_memory: Array = exchange.get("turns", [])
+    for turn_index in range(2, turns_for_memory.size()):
+        var memory_turn: Dictionary = turns_for_memory[turn_index]
+        var memory_brain: Variant = a if int(memory_turn.get("participant", 0)) == 0 else b
+        var memory_other_id := other_id if int(memory_turn.get("participant", 0)) == 0 else self_id
+        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "tense": tense})
     var turns: Array = exchange.get("turns", [])
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
