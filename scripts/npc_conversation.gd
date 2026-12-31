@@ -65,6 +65,13 @@ const EVENT_REPLIES := {
     "supplies_low":["Нужно проверить кладовую и понять, чего не хватает в первую очередь.","Я могу помочь пересчитать запасы и найти, чем пополнить их."]
 }
 
+const EVENT_MEMORY_LINES := {
+    "neighbor_needs_help": "как мы помогали соседям",
+    "weather_bad": "как мы готовились к плохой погоде",
+    "family_separated": "как мы помогали семье снова собраться",
+    "supplies_low": "как мы разбирались с нехваткой припасов"
+}
+
 func _init(seed_value: int = 0) -> void:
     if seed_value == 0:
         rng.randomize()
@@ -109,6 +116,21 @@ func _recent_dialogue_lines(brain: Variant, other_id: String) -> Array:
             if not line.is_empty():
                 lines.append(line)
     return lines
+
+func _last_shared_event(brain: Variant, other_id: String) -> String:
+    if brain == null:
+        return ""
+    var memories: Array = brain.memories
+    for index in range(memories.size() - 1, -1, -1):
+        var entry: Dictionary = memories[index]
+        if str(entry.get("key", "")) != "npc_dialogue":
+            continue
+        var value: Dictionary = entry.get("value", {})
+        if str(value.get("with", "")) == other_id:
+            var remembered_event := str(value.get("event", ""))
+            if EVENT_MEMORY_LINES.has(remembered_event):
+                return remembered_event
+    return ""
 
 func _classify_intent(line: String) -> String:
     var normalized := line.strip_edges().to_lower()
@@ -199,13 +221,19 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         memory_reference = _last_shared_topic(brain_b, id_a)
     var references_memory := false
     var event_driven := false
-    if not memory_reference.is_empty() and rng.randf() < 0.34:
-        opener = "Кстати, мы уже говорили о теме «%s». Появилось что-то новое?" % memory_reference
-        references_memory = true
-    elif EVENT_LINES.has(event):
-        # A live world event outranks small talk, jokes and routine activity chatter.
+    var event_memory_reference := _last_shared_event(brain_a, id_b)
+    if event_memory_reference.is_empty():
+        event_memory_reference = _last_shared_event(brain_b, id_a)
+    if EVENT_LINES.has(event):
+        # A live world event always outranks remembered events and routine small talk.
         opener = _pick_not_recent(EVENT_LINES[event], history)
         event_driven = true
+    elif EVENT_MEMORY_LINES.has(event_memory_reference) and rng.randf() < 0.30:
+        opener = "Кстати, помнишь, %s? Узнал, чем всё закончилось?" % EVENT_MEMORY_LINES[event_memory_reference]
+        references_memory = true
+    elif not memory_reference.is_empty() and rng.randf() < 0.34:
+        opener = "Кстати, мы уже говорили о теме «%s». Появилось что-то новое?" % memory_reference
+        references_memory = true
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
     if not tense and not references_memory and not event_driven and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
@@ -266,6 +294,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "humor": humor,
         "tense": tense,
         "memory_reference": memory_reference,
+        "event_memory_reference": event_memory_reference,
         "event": event,
         "event_driven": event_driven,
         "turns": turns,
