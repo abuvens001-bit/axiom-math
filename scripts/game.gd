@@ -3,6 +3,8 @@ extends Node3D
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const NPC_FACTORY = preload("res://scripts/npc_factory.gd")
 const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
+const NPC_CONVERSATION_SCRIPT = preload("res://scripts/npc_conversation.gd")
+var npc_conversation := NPC_CONVERSATION_SCRIPT.new()
 const WORLD_SAVE_ID := "nexora_village_world"
 const WORLD_SAVE_ROLE := "village_world"
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
@@ -949,6 +951,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     for other in units:
         if other == npc or not is_instance_valid(other):
             continue
+        # Conversations happen only when both residents are physically together.
         var distance: float = npc.global_position.distance_to(other.global_position)
         if distance < nearest_distance:
             nearest = other
@@ -961,26 +964,37 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         return
     if not a.can_start_social_encounter() or not b.can_start_social_encounter():
         return
+    var context := get_village_context()
+    context["poi_id"] = str(npc.get("current_poi_id"))
+    var exchange: Dictionary = npc_conversation.create_exchange(npc, nearest, context)
+    if exchange.is_empty():
+        return
     a.mark_social_encounter()
     b.mark_social_encounter()
-    var relationship: float = float(a.get_relationship(str(nearest.get("npc_id"))))
-    var tense: bool = float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
+    var other_id := str(nearest.get("npc_id"))
+    var self_id := str(npc.get("npc_id"))
+    var relationship: float = float(a.get_relationship(other_id))
+    var tense := bool(exchange.get("tense", false)) or (float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15)
     if tense:
-        # A tense encounter can become a disagreement; it is remembered by both sides.
-        a.update_relationship(str(nearest.get("npc_id")), -0.035)
-        b.update_relationship(str(npc.get("npc_id")), -0.035)
-        a.stress = minf(1.0, float(a.stress) + 0.08)
-        b.stress = minf(1.0, float(b.stress) + 0.08)
-        a.remember("disagreement", {"with": str(nearest.get("npc_id")), "cause": "both_residents_under_stress"})
-        b.remember("disagreement", {"with": str(npc.get("npc_id")), "cause": "both_residents_under_stress"})
+        a.update_relationship(other_id, -0.025)
+        b.update_relationship(self_id, -0.025)
+        a.stress = minf(1.0, float(a.stress) + 0.035)
+        b.stress = minf(1.0, float(b.stress) + 0.035)
     else:
-        var positive_delta := 0.018 if relationship >= -0.25 else 0.008
-        a.update_relationship(str(nearest.get("npc_id")), positive_delta)
-        b.update_relationship(str(npc.get("npc_id")), positive_delta)
-        a.satisfy_need("social", 0.12)
+        var positive_delta := 0.012 if relationship >= -0.25 else 0.004
+        a.update_relationship(other_id, positive_delta)
+        b.update_relationship(self_id, positive_delta)
+        a.satisfy_need("social", 0.10)
         b.satisfy_need("social", 0.08)
-        a.remember("conversation_encounter", {"with": str(nearest.get("npc_id")), "relationship": a.get_relationship(str(nearest.get("npc_id")))})
-        b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
+    var topic := str(exchange.get("topic", "разговор"))
+    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense})
+    b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense})
+    if npc.has_method("show_dialogue_line"):
+        npc.call("show_dialogue_line", str(exchange.get("speaker_line", "")))
+    if nearest.has_method("show_dialogue_line"):
+        nearest.call("show_dialogue_line", str(exchange.get("listener_line", "")))
+    a.save_memory()
+    b.save_memory()
 
 func _spawn_starting_units() -> void:
     var commander := NPC_FACTORY.spawn(self, {
