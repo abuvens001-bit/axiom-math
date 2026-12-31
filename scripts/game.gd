@@ -1036,11 +1036,15 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         a.remember("disagreement", {"with": other_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
         b.remember("disagreement", {"with": self_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
     else:
-        var positive_delta := 0.012 if relationship >= -0.25 else 0.004
+        var tone := str(exchange.get("tone", "neutral"))
+        var positive_delta := 0.012 if tone == "warm" else (0.006 if tone == "neutral" else 0.002)
+        if relationship < -0.25:
+            positive_delta *= 0.5
         a.update_relationship(other_id, positive_delta)
         b.update_relationship(self_id, positive_delta)
-        a.satisfy_need("social", 0.10)
-        b.satisfy_need("social", 0.08)
+        var social_gain := 0.10 if tone == "warm" else (0.06 if tone == "neutral" else 0.025)
+        a.satisfy_need("social", social_gain)
+        b.satisfy_need("social", social_gain * 0.8)
     var topic := str(exchange.get("topic", "разговор"))
     a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
     b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
