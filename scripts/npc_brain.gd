@@ -224,7 +224,7 @@ func decide(context: Dictionary) -> Dictionary:
     elif role == "elite_commander":
         candidates = ["patrol_home", "regroup_squad", "rally_squad", "return_to_camp"]
     elif role == "common_knight":
-        candidates = ["follow_commander", "guard_post", "follow_order"]
+        candidates = ["follow_commander", "guard_post"]
     var learned_action := choose_gameplay_action(state, candidates, baseline_action)
     var baseline_score := float(gameplay_q.get(state + "|" + baseline_action, 0.0))
     var learned_score := float(gameplay_q.get(state + "|" + learned_action, 0.0))
