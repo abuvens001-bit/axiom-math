@@ -999,6 +999,9 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
         return
     var a: Variant = npc.get("brain")
+    # Do not pull residents away from a scheduled or urgent destination to make small talk.
+    if bool(npc.get("has_destination")):
+        return
     if a == null or not a.can_start_social_encounter() or is_npc_in_active_dialogue(npc):
         return
     var nearest: Node = null
@@ -1007,6 +1010,8 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         if other == npc or not is_instance_valid(other):
             continue
         var other_brain: Variant = other.get("brain")
+        if bool(other.get("has_destination")):
+            continue
         if other_brain == null or not other_brain.can_start_social_encounter() or is_npc_in_active_dialogue(other):
             continue
         # Conversations happen only when both residents are physically together.
@@ -1068,6 +1073,11 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
     var turn_delay := float(exchange.get("duration", 1.9))
+    var pause_duration := turn_delay * float(maxi(1, turns.size() - 1)) + 0.25
+    if npc.has_method("pause_for_conversation"):
+        npc.call("pause_for_conversation", pause_duration)
+    if nearest.has_method("pause_for_conversation"):
+        nearest.call("pause_for_conversation", pause_duration)
     var conversation_ids := [self_id, other_id]
     conversation_ids.sort()
     var conversation_id := str(conversation_ids[0]) + "|" + str(conversation_ids[1])
