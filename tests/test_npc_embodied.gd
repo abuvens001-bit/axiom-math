@@ -152,6 +152,38 @@ func _run_test() -> void:
     brain_a.relationships["conversation_test_b"] = 0.0
     brain_b.relationships["conversation_test_a"] = 0.0
 
+    var original_curiosity_b := float(brain_b.personality.get("curiosity", 0.5))
+    var original_discipline_b := float(brain_b.personality.get("discipline", 0.5))
+    var original_sociability_b := float(brain_b.personality.get("sociability", 0.5))
+    brain_b.personality["curiosity"] = 0.95
+    _check(str(CONVERSATION_SCRIPT.new(31).call("_choose_response_strategy", "question", "new", brain_b)) == "investigate_question", "curious listeners choose to investigate rather than give an unsupported answer")
+    brain_b.personality["discipline"] = 0.95
+    _check(str(CONVERSATION_SCRIPT.new(32).call("_choose_response_strategy", "proposal", "new", brain_b)) == "evaluate_proposal", "disciplined listeners evaluate a proposal before accepting it")
+    brain_b.personality["sociability"] = 0.95
+    _check(str(CONVERSATION_SCRIPT.new(33).call("_choose_response_strategy", "self_disclosure", "new", brain_b)) == "empathize", "sociable listeners respond empathetically to personal disclosures")
+    _check(str(CONVERSATION_SCRIPT.new(34).call("_choose_response_strategy", "observation", "hostile", brain_b)) == "challenge", "hostile relationships can produce a reasoned challenge instead of automatic agreement")
+    _check(str(CONVERSATION_SCRIPT.new(35).call("_choose_response_strategy", "proposal", "trusted", brain_b)) == "accept_proposal", "trusted relationships make cooperative acceptance more likely")
+    brain_b.personality["curiosity"] = original_curiosity_b
+    brain_b.personality["discipline"] = original_discipline_b
+    brain_b.personality["sociability"] = original_sociability_b
+
+    brain_a.relationships["conversation_test_b"] = 0.82
+    brain_b.relationships["conversation_test_a"] = 0.76
+    var relationship_opener_kept_priority := false
+    for seed in range(1, 121):
+        var priority_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(
+            npc,
+            partner,
+            {"event":"daily_routine", "poi_id":"work_garden", "speaker_activity":"tend_crops"}
+        )
+        var priority_line := str(priority_exchange.get("speaker_line", ""))
+        if bool(priority_exchange.get("relationship_driven", false)) and (priority_line.contains("снова встретились") or priority_line.contains("твоё мнение")):
+            relationship_opener_kept_priority = true
+            break
+    _check(relationship_opener_kept_priority, "relationship-specific opening lines are not overwritten by routine work chatter")
+    brain_a.relationships["conversation_test_b"] = 0.0
+    brain_b.relationships["conversation_test_a"] = 0.0
+
     var distinct_lines := {}
     for seed in range(1, 13):
         var varied: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
