@@ -1,6 +1,7 @@
 extends SceneTree
 
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
+const CONVERSATION_SCRIPT = preload("res://scripts/npc_conversation.gd")
 
 var checks := 0
 var failures := 0
@@ -49,6 +50,26 @@ func _run_test() -> void:
     npc.global_position = Vector3.ZERO
     await physics_frame
     await physics_frame
+
+    npc.set("current_poi_id", "work_garden")
+    npc.set("npc_id", "conversation_test_a")
+    npc.call("show_dialogue_line", "Проверка разговора")
+    var bubble := npc.get_node_or_null("DialogueBubble") as Label3D
+    _check(bubble != null and bubble.visible and bubble.text == "Проверка разговора", "NPC displays a visible world-space dialogue bubble")
+
+    var partner := UNIT_SCRIPT.new() as CharacterBody3D
+    partner.name = "ConversationTestPartner"
+    world.add_child(partner)
+    await physics_frame
+    partner.set("current_poi_id", "work_garden")
+    partner.set("npc_id", "conversation_test_b")
+    var conversation = CONVERSATION_SCRIPT.new(424242)
+    var exchange: Dictionary = conversation.create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+    _check(not exchange.is_empty(), "nearby NPCs produce a contextual dialogue exchange")
+    _check(str(exchange.get("topic", "")) == "урожае", "conversation topic follows the shared garden work location")
+    _check(not str(exchange.get("speaker_line", "")).is_empty() and not str(exchange.get("listener_line", "")).is_empty(), "both NPCs receive a non-empty dialogue turn")
+    var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+    _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
     _check(bool(perception.get("forward", false)), "NPC physics ray detects the wall in its real 3D world")
