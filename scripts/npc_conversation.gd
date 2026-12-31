@@ -167,6 +167,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         opener = _pick_not_recent(EVENT_LINES[event], history)
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
+    var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
     if not tense and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
     elif not tense and not personal_line.is_empty() and rng.randf() < 0.28:
@@ -177,6 +178,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
     elif references_memory:
         reply = ["Да, помню. Пока новых сведений нет, но я не забыл об этом.","Я тоже думал об этом после нашего прошлого разговора.","Есть небольшие новости, но сначала хочу всё проверить."][rng.randi_range(0, 2)]
+    elif not listener_activity_line.is_empty() and rng.randf() < 0.24:
+        reply = listener_activity_line
     elif not listener_personal.is_empty() and rng.randf() < 0.38:
         reply = listener_personal
     elif sociability < 0.3 and rng.randf() < 0.7:
