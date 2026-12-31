@@ -158,6 +158,7 @@ var village_event_index := 0
 var village_time_minutes := 6.0 * 60.0
 var village_pois: Dictionary = {}
 var dialogue_queue: Array[Dictionary] = []
+var active_dialogue_npcs: Dictionary = {}
 var erosion_noise := FastNoiseLite.new()
 var motion_blur_material: ShaderMaterial
 var previous_camera_position := Vector3.ZERO
@@ -976,14 +977,29 @@ func _advance_dialogue_queue(delta: float) -> void:
         if speaker != null and is_instance_valid(speaker) and speaker.has_method("show_dialogue_line"):
             speaker.call("show_dialogue_line", str(entry.get("line", "")))
         dialogue_queue.pop_front()
+        var conversation_id := str(entry.get("conversation_id", ""))
+        if not conversation_id.is_empty():
+            var conversation_still_queued := false
+            for pending in dialogue_queue:
+                if str(pending.get("conversation_id", "")) == conversation_id:
+                    conversation_still_queued = true
+                    break
+            if not conversation_still_queued:
+                active_dialogue_npcs.erase(str(entry.get("participant_a", "")))
+                active_dialogue_npcs.erase(str(entry.get("participant_b", "")))
     else:
         dialogue_queue[0] = entry
+
+func is_npc_in_active_dialogue(npc: Node) -> bool:
+    if npc == null or not is_instance_valid(npc):
+        return false
+    return active_dialogue_npcs.has(str(npc.get("npc_id")))
 
 func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
         return
     var a: Variant = npc.get("brain")
-    if a == null or not a.can_start_social_encounter():
+    if a == null or not a.can_start_social_encounter() or is_npc_in_active_dialogue(npc):
         return
     var nearest: Node = null
     var nearest_distance := 3.2
@@ -991,15 +1007,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         if other == npc or not is_instance_valid(other):
             continue
         var other_brain: Variant = other.get("brain")
-        if other_brain == null or not other_brain.can_start_social_encounter():
-            continue
-        var already_conversing := false
-        for queued in dialogue_queue:
-            var queued_npc: Node = queued.get("npc") as Node
-            if queued_npc == npc or queued_npc == other:
-                already_conversing = true
-                break
-        if already_conversing:
+        if other_brain == null or not other_brain.can_start_social_encounter() or is_npc_in_active_dialogue(other):
             continue
         # Conversations happen only when both residents are physically together.
         var distance: float = npc.global_position.distance_to(other.global_position)
@@ -1059,10 +1067,22 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
     var turn_delay := float(exchange.get("duration", 1.9))
+    var conversation_ids := [self_id, other_id]
+    conversation_ids.sort()
+    var conversation_id := str(conversation_ids[0]) + "|" + str(conversation_ids[1])
+    active_dialogue_npcs[self_id] = conversation_id
+    active_dialogue_npcs[other_id] = conversation_id
     for turn_index in range(1, turns.size()):
         var turn: Dictionary = turns[turn_index]
         var participant := npc if int(turn.get("participant", 0)) == 0 else nearest
-        dialogue_queue.append({"npc": participant, "line": str(turn.get("line", "")), "remaining": turn_delay})
+        dialogue_queue.append({
+            "npc": participant,
+            "line": str(turn.get("line", "")),
+            "remaining": turn_delay,
+            "conversation_id": conversation_id,
+            "participant_a": self_id,
+            "participant_b": other_id
+        })
     if npc.has_method("show_dialogue_line") and not turns.is_empty():
         npc.call("show_dialogue_line", str(turns[0].get("line", "")))
     a.save_memory()
