@@ -1042,14 +1042,14 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         a.satisfy_need("social", 0.10)
         b.satisfy_need("social", 0.08)
     var topic := str(exchange.get("topic", "разговор"))
-    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense})
-    b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense})
+    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
+    b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
     var turns_for_memory: Array = exchange.get("turns", [])
     for turn_index in range(2, turns_for_memory.size()):
         var memory_turn: Dictionary = turns_for_memory[turn_index]
         var memory_brain: Variant = a if int(memory_turn.get("participant", 0)) == 0 else b
         var memory_other_id := other_id if int(memory_turn.get("participant", 0)) == 0 else self_id
-        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "tense": tense})
+        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral"))})
     var turns: Array = exchange.get("turns", [])
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
