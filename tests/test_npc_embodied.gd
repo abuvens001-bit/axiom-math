@@ -68,9 +68,9 @@ func _run_test() -> void:
     npc.set("has_destination", false)
     npc.set("conversation_pause_remaining", 0.0)
     npc.set("think_clock", 0.0)
+    npc.set_destination(npc.global_position)
     npc.set("pending_learning_state", "daily_routine")
     npc.set("pending_learning_action", "return_home")
-    npc.set_destination(npc.global_position)
     await physics_frame
     var npc_brain: Variant = npc.get("brain")
     _check(float(npc_brain.gameplay_q.get("daily_routine|return_home", 0.0)) > 0.0, "reaching a real NPC goal feeds a positive outcome back into its role decision policy")
