@@ -35,6 +35,8 @@ func _run_tests() -> void:
 
     var knight_order: Dictionary = knight.decide({"order": "hold_position"})
     _check(knight_order["action"] == "follow_order", "ordinary knight prioritizes an explicit order")
+    _check(not knight.call("_should_explore", "daily_routine", 0.0), "zero exploration rate keeps policy decisions deterministic")
+    _check(knight.call("_should_explore", "daily_routine", 1.0), "full exploration rate reliably activates the exploration branch")
 
     var commander_patrol: Dictionary = commander.decide({})
     _check(commander_patrol["action"] == "patrol_home", "commander selects a patrol when the squad is stable")
