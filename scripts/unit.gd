@@ -100,6 +100,12 @@ func _ready() -> void:
     add_child(selection_ring)
 
 
+func face_towards(target: Vector3) -> void:
+    var flat_target := Vector3(target.x, global_position.y, target.z)
+    if global_position.distance_squared_to(flat_target) <= 0.0001:
+        return
+    look_at(flat_target, Vector3.UP)
+
 func show_dialogue_line(line: String) -> void:
     if dialogue_label == null or line.strip_edges().is_empty():
         return
