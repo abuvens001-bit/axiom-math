@@ -70,6 +70,7 @@ func _run_test() -> void:
     _check(not str(exchange.get("speaker_line", "")).is_empty() and not str(exchange.get("listener_line", "")).is_empty(), "both NPCs receive a non-empty dialogue turn")
     var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
+    partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
     _check(bool(perception.get("forward", false)), "NPC physics ray detects the wall in its real 3D world")
