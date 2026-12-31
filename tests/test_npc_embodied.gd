@@ -57,6 +57,10 @@ func _run_test() -> void:
     var bubble := npc.get_node_or_null("DialogueBubble") as Label3D
     _check(bubble != null and bubble.visible and bubble.text == "Проверка разговора", "NPC displays a visible world-space dialogue bubble")
     _check(bubble != null and bubble.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and bubble.width > 0.0, "long NPC dialogue lines wrap inside a readable world-space bubble")
+    npc.call("pause_for_conversation", 2.0)
+    npc.call("pause_for_conversation", 0.5)
+    _check(float(npc.get("conversation_pause_remaining")) >= 2.0, "a shorter dialogue pause request cannot shorten an active conversation pause")
+    npc.set("conversation_pause_remaining", 0.0)
 
     var partner := UNIT_SCRIPT.new() as CharacterBody3D
     partner.name = "ConversationTestPartner"
