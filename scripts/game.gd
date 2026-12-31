@@ -985,8 +985,18 @@ func _advance_dialogue_queue(delta: float) -> void:
                     conversation_still_queued = true
                     break
             if not conversation_still_queued:
-                active_dialogue_npcs.erase(str(entry.get("participant_a", "")))
-                active_dialogue_npcs.erase(str(entry.get("participant_b", "")))
+                var participant_a_id := str(entry.get("participant_a", ""))
+                var participant_b_id := str(entry.get("participant_b", ""))
+                active_dialogue_npcs.erase(participant_a_id)
+                active_dialogue_npcs.erase(participant_b_id)
+                # Release the physical pause at the exact final turn, even if frame timing drifted.
+                for resident in units:
+                    if resident == null or not is_instance_valid(resident):
+                        continue
+                    var resident_id := str(resident.get("npc_id"))
+                    if resident_id == participant_a_id or resident_id == participant_b_id:
+                        if resident.has_method("end_conversation_pause"):
+                            resident.call("end_conversation_pause")
     else:
         dialogue_queue[0] = entry
 
@@ -1074,6 +1084,9 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
     var turn_delay := float(exchange.get("duration", 1.9))
     var pause_duration := turn_delay * float(maxi(1, turns.size() - 1)) + 0.25
+    # Account for other pairs already waiting in the global turn queue.
+    for pending_line in dialogue_queue:
+        pause_duration += maxf(0.0, float(pending_line.get("remaining", 0.0)))
     if npc.has_method("pause_for_conversation"):
         npc.call("pause_for_conversation", pause_duration)
     if nearest.has_method("pause_for_conversation"):
