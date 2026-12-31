@@ -408,6 +408,9 @@ func _think() -> void:
             if schedule_key == current_schedule_key:
                 return
             current_schedule_key = schedule_key
+            # A mandatory routine supersedes any unfinished optional learning goal.
+            pending_learning_state = ""
+            pending_learning_action = ""
             current_activity = str(schedule.get("activity", ""))
             current_activity_action = str(schedule.get("action", ""))
             current_poi_id = str(schedule.get("poi_id", ""))
@@ -430,6 +433,8 @@ func _think() -> void:
         # Outside mandatory windows, clear an expired obligation once, then
         # preserve the autonomous goal until the NPC reaches it.
         if not current_schedule_key.is_empty():
+            pending_learning_state = ""
+            pending_learning_action = ""
             has_destination = false
             velocity.x = 0.0
             velocity.z = 0.0
