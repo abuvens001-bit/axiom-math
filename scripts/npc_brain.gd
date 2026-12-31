@@ -216,7 +216,20 @@ func decide(context: Dictionary) -> Dictionary:
     var rule_decision := _rule_based_decision(context)
     var baseline_action := str(rule_decision.get("action", ""))
     var state := str(rule_decision.get("state", ""))
-    if state.is_empty():
+    # Learned preferences may improve ordinary choices, but must never override
+    # urgent world events or squad-safety rules selected by the deterministic policy.
+    var urgent_world_event := role == "village_family" and (
+        bool(context.get("neighbor_needs_help", false))
+        or bool(context.get("weather_bad", false))
+        or bool(context.get("family_separated", false))
+        or bool(context.get("supplies_low", false))
+    )
+    var urgent_commander_state := role == "elite_commander" and (
+        float(context.get("squad_morale", morale)) < 0.35
+        or bool(context.get("supplies_low", false))
+        or bool(context.get("squad_spread", false))
+    )
+    if urgent_world_event or urgent_commander_state or state.is_empty():
         return rule_decision
     var candidates: Array = []
     if role == "village_family":
