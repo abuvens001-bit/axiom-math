@@ -147,6 +147,7 @@ var wood := 180
 var food := 120
 var stone := 100
 var economy_clock := 0.0
+var world_reset_pending := false
 var placing_kind := ""
 var build_button: Button
 var build_menu: VBoxContainer
@@ -189,6 +190,7 @@ const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", 
 func _ready() -> void:
     add_to_group("village_world")
     rng.randomize()
+    LAYOUT.generate(_choose_world_seed())
     _setup_erosion_noise()
     _make_world()
     _make_camera()
@@ -262,7 +264,7 @@ func get_npc_conversation_poi(a: Node3D, b: Node3D) -> String:
 
 func _setup_erosion_noise() -> void:
     # Domain-warped multi-octave noise creates natural ridges, valleys and eroded slopes.
-    erosion_noise.seed = 481516
+    erosion_noise.seed = 481516 if LAYOUT.SEED == 0 else LAYOUT.SEED
     erosion_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
     erosion_noise.frequency = 0.032
     erosion_noise.fractal_type = FastNoiseLite.FRACTAL_FBM
@@ -302,8 +304,9 @@ func _natural_height_at(x: float, z: float) -> float:
     var away := Vector2(x, z - 10.0).length()
     var wild := smoothstep(30.0, 75.0, away)
     var base := sin(x * 0.16) * 0.35 + cos(z * 0.13) * 0.30
-    var height := (base + broad * 2.35 + detail * 0.32 + pow(ridge, 3.0) * 0.55) * lerpf(0.32, 1.0, wild)
-    height += smoothstep(72.0, 125.0, away) * (2.5 + pow(ridge, 2.0) * 7.0)
+    var relief: float = LAYOUT.BIOMES[LAYOUT.BIOME]["hills"]
+    var height := (base + broad * 2.35 + detail * 0.32 + pow(ridge, 3.0) * 0.55) * lerpf(0.32, relief, wild)
+    height += smoothstep(72.0, 125.0, away) * (2.5 + pow(ridge, 2.0) * 7.0) * relief
     var river := LAYOUT.river_distance(Vector2(x, z))
     if river < 7.0:
         var bank := maxf(height, LAYOUT.WATER_LEVEL + 0.45)
@@ -534,6 +537,21 @@ func _make_ui() -> void:
     build_button.custom_minimum_size = Vector2(220, 46)
     build_button.pressed.connect(_toggle_build_menu)
     layer.add_child(build_button)
+
+    var confirm := ConfirmationDialog.new()
+    confirm.title = "Новый мир"
+    confirm.dialog_text = "Создать новый мир? Текущая деревня и память жителей будут удалены."
+    confirm.ok_button_text = "Создать"
+    confirm.cancel_button_text = "Отмена"
+    confirm.confirmed.connect(start_new_world)
+    layer.add_child(confirm)
+    var new_world := Button.new()
+    new_world.name = "NewWorldButton"
+    new_world.text = "Новый мир"
+    new_world.position = Vector2(510, 82)
+    new_world.custom_minimum_size = Vector2(150, 46)
+    new_world.pressed.connect(confirm.popup_centered)
+    layer.add_child(new_world)
 
     build_menu = VBoxContainer.new()
     build_menu.name = "BuildMenu"
@@ -783,6 +801,31 @@ func _doorstep(index: int) -> Vector3:
     var point: Vector2 = LAYOUT.front_of(index, 3.8)
     return Vector3(point.x, 0.0, point.y)
 
+# The nearest open ground to a wished-for spot: not in a house, river or field.
+func _open_spot(wanted: Vector2) -> Vector3:
+    for ring in range(0, 24):
+        for step in range(maxi(1, ring * 6)):
+            var p := wanted + Vector2.from_angle(TAU * step / maxf(1.0, ring * 6.0)) * ring * 1.2
+            var free: bool = LAYOUT.river_distance(p) > 6.0
+            for plot in LAYOUT.PLOTS:
+                free = free and p.distance_to(plot) > 4.6
+            if free:
+                return Vector3(p.x, 0.0, p.y)
+    return Vector3(0.0, 0.0, 8.0)
+
+# In generated worlds the daily destinations follow the new plan.
+func _generated_poi_positions() -> Dictionary:
+    var side: float = LAYOUT.FOREST_SIDE
+    var garden: Vector2 = LAYOUT.FIELDS[0].get_center() if not LAYOUT.FIELDS.is_empty() else Vector2(-18, 32)
+    return {
+        "home_mother": _doorstep(0), "home_child": _open_spot(LAYOUT.front_of(0, 4.6) + Vector2(1.2, 0)),
+        "home_father": _doorstep(1), "home_commander": _doorstep(9), "home_knight": _doorstep(3),
+        "work_garden": _open_spot(garden), "work_woodyard": _open_spot(Vector2(side * 27.0, 14.0)),
+        "work_schoolyard": _open_spot(Vector2(-5, 8)), "work_watchtower": _open_spot(Vector2(-side * 27.0, 22.0)),
+        "work_training_yard": _open_spot(Vector2(-side * 27.0, 32.0)), "meal_hall": _open_spot(Vector2(5, 14)),
+        "village_square": Vector3(0, 0, 8), "family_shelter": _open_spot(Vector2(side * 22.0, -6.0)),
+    }
+
 func _create_village_pois() -> void:
     # Named, persistent navigation destinations used by the residents' daily schedules.
     var specs := {
@@ -800,6 +843,10 @@ func _create_village_pois() -> void:
         "village_square": {"position": Vector3(0.0, 0.0, 8.0), "kind": "social"},
         "family_shelter": {"position": Vector3(-20.0, 0.0, -8.0), "kind": "shelter"}
     }
+    if LAYOUT.SEED != 0:
+        var moved := _generated_poi_positions()
+        for poi_id in moved:
+            specs[poi_id]["position"] = moved[poi_id]
     for poi_id in specs:
         var spec: Dictionary = specs[poi_id]
         var marker := Marker3D.new()
@@ -1159,11 +1206,45 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     a.save_memory()
     b.save_memory()
 
+func _start_point(authored: Vector2, generated: Vector2) -> Vector3:
+    var p := authored if LAYOUT.SEED == 0 else generated
+    return Vector3(p.x, _height_at(p.x, p.y), p.y)
+
+# A saved world keeps its seed; a brand new game gets a new one. Automated
+# runs use the hand-drawn village unless NEXORA_SEED says otherwise.
+func _choose_world_seed() -> int:
+    var forced := OS.get_environment("NEXORA_SEED")
+    if forced.is_valid_int():
+        return forced.to_int()
+    var saved := SAVE_CODEC.load(WORLD_SAVE_ID, WORLD_SAVE_ROLE)
+    if not saved.is_empty():
+        return int(saved.get("world_seed", 0))
+    var arguments := OS.get_cmdline_args()
+    if arguments.has("-s") or arguments.has("--script"):
+        return 0
+    return _new_seed()
+
+func _new_seed() -> int:
+    var random := RandomNumberGenerator.new()
+    random.randomize()
+    return random.randi_range(1, 2000000000)
+
+# Forgets the current world, its residents' memories and starts another one.
+func start_new_world(world_seed: int = -1, reload: bool = true) -> void:
+    var directory := DirAccess.open(SAVE_CODEC.SAVE_DIR)
+    if directory != null:
+        for file in directory.get_files():
+            directory.remove(file)
+    SAVE_CODEC.save(WORLD_SAVE_ID, WORLD_SAVE_ROLE, {"world_seed": world_seed if world_seed >= 0 else _new_seed()})
+    world_reset_pending = true
+    if reload:
+        get_tree().reload_current_scene()
+
 func _spawn_starting_units() -> void:
     var commander := NPC_FACTORY.spawn(self, {
         "role": "elite_commander",
         "npc_id": "commander_01",
-        "position": Vector3(-1.5, _height_at(-1.5, -4.0), -4.0)
+        "position": _start_point(Vector2(-1.5, -4.0), Vector2(-1.5, 6.0))
     })
     if commander == null:
         push_error("Could not create starter commander.")
@@ -1173,7 +1254,7 @@ func _spawn_starting_units() -> void:
     var knight := NPC_FACTORY.spawn(self, {
         "role": "common_knight",
         "npc_id": "knight_01",
-        "position": Vector3(1.5, _height_at(1.5, -4.0), -4.0),
+        "position": _start_point(Vector2(1.5, -4.0), Vector2(1.5, 6.0)),
         "leader": commander
     })
     if knight == null:
@@ -1188,6 +1269,8 @@ func _spawn_starting_units() -> void:
     ]
     for member in family_spawns:
         var spawn: Vector3 = member["position"]
+        if LAYOUT.SEED != 0:
+            spawn = Vector3(float(family_spawns.find(member)) * 1.6 - 1.6, 0.0, 10.6)
         var villager := NPC_FACTORY.spawn(self, {
             "role": "village_family",
             "npc_id": str(member["id"]),
@@ -1197,7 +1280,8 @@ func _spawn_starting_units() -> void:
         if villager == null:
             push_error("Could not create starter villager: " + str(member["id"]))
             continue
-        villager.set("family_home_position", Vector3(-11.5, _height_at(-11.5, -4.5), -4.5))
+        var home := get_village_poi_position("home_mother")
+        villager.set("family_home_position", home if LAYOUT.SEED != 0 else Vector3(-11.5, _height_at(-11.5, -4.5), -4.5))
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1405,7 +1489,7 @@ func begin_placement(kind: String) -> bool:
     return true
 
 # Why nothing can be built at this spot; empty when it can.
-func placement_problem(point: Vector3) -> String:
+func placement_problem(point: Vector3, kind: String = "") -> String:
     var spot := Vector2(point.x, point.z)
     if absf(spot.x) > 100.0 or absf(spot.y) > 100.0:
         return "слишком близко к краю мира"
@@ -1413,6 +1497,12 @@ func placement_problem(point: Vector3) -> String:
         return "здесь дорога"
     if LAYOUT.river_distance(spot) < 7.0:
         return "слишком близко к реке"
+    if kind == "quarry" and LAYOUT.stone_distance(spot) > 18.0:
+        return "каменоломня нужна у каменной породы"
+    if kind == "sawmill" and not LAYOUT.in_forest(spot):
+        return "лесопилка нужна в лесу"
+    if kind == "farm" and LAYOUT.river_distance(spot) > 80.0:
+        return "ферме нужна вода поблизости"
     for field in LAYOUT.FIELDS:
         if field.grow(2.5).has_point(spot):
             return "здесь поле"
@@ -1427,7 +1517,7 @@ func placement_problem(point: Vector3) -> String:
     return ""
 
 func place_building(kind: String, point: Vector3) -> bool:
-    var problem := placement_problem(point)
+    var problem := placement_problem(point, kind)
     if problem.is_empty() and not ECONOMY.missing(_stock(), kind).is_empty():
         problem = "не хватает ресурсов"
     if not problem.is_empty():
@@ -1563,6 +1653,8 @@ func _load_world_state() -> void:
     _update_hud()
 
 func _save_world_state(force: bool = false) -> void:
+    if world_reset_pending:
+        return
     if not force and DisplayServer.get_name() == "headless":
         return
     var saved_buildings: Array[Dictionary] = []
@@ -1591,6 +1683,7 @@ func _save_world_state(force: bool = false) -> void:
             "rotation": _world_vector_to_save(camera.rotation)
         }
     var state := {
+        "world_seed": LAYOUT.SEED,
         "gold": gold,
         "wood": wood,
         "food": food,

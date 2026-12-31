@@ -22,6 +22,8 @@ func build(world: Node3D, height_at: Callable) -> ImageTexture:
     material.shader = SHADER
     material.set_shader_parameter("terrain_control_map", control)
     material.set_shader_parameter("detail_noise", _noise_texture())
+    material.set_shader_parameter("grass_colour", LAYOUT.BIOMES[LAYOUT.BIOME]["grass"])
+    material.set_shader_parameter("meadow_colour", LAYOUT.BIOMES[LAYOUT.BIOME]["meadow"])
 
     var root := Node3D.new()
     root.name = "Terrain"

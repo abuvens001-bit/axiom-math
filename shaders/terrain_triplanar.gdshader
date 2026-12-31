@@ -7,6 +7,8 @@ uniform sampler2D detail_noise : filter_linear_mipmap, repeat_enable;
 uniform float triplanar_scale = 0.16;
 uniform float macro_scale = 0.012;
 uniform float height_blend_sharpness = 3.0;
+uniform vec3 grass_colour = vec3(0.17, 0.28, 0.08);
+uniform vec3 meadow_colour = vec3(0.30, 0.38, 0.12);
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -31,7 +33,7 @@ void fragment() {
     float rock = max(weights.b, smoothstep(0.16, 0.5, 1.0 - world_normal.y));
     float wet = weights.a;
 
-    vec3 grass_col = mix(vec3(0.17, 0.28, 0.08), vec3(0.30, 0.38, 0.12), macro);
+    vec3 grass_col = mix(grass_colour, meadow_colour, macro);
     vec3 soil_col = vec3(0.34, 0.24, 0.14);
     vec3 rock_col = vec3(0.37, 0.36, 0.32);
     vec3 wet_col = vec3(0.20, 0.25, 0.16);

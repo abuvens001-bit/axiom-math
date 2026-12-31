@@ -184,6 +184,8 @@ jobs:
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_houses.gd
       - name: Validate that each NPC brain drives its own character model
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_npc_characters.gd
+      - name: Validate that every new world is different and coherent
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_generation.gd
       - name: Measure rendering load at every graphics preset
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_performance.gd
       - name: Upload world screenshots

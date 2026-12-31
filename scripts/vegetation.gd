@@ -112,12 +112,13 @@ func _plant_forests() -> void:
             continue
         var away: float = p.distance_to(village)
         var density := groves.get_noise_2d(p.x, p.y) + smoothstep(30.0, 75.0, away) * 0.45 - 0.22
-        if p.x < -24.0: # the western forest
+        if p.x * LAYOUT.FOREST_SIDE > 24.0: # the great forest
             density += 0.3
+        density += float(LAYOUT.BIOMES[LAYOUT.BIOME]["trees"])
         if away < 34.0 or random.randf() > density:
             continue
         var height: float = terrain.surface(p.x, p.y)
-        var kind := "pine" if height > 2.2 or p.y < -45.0 else ("birch" if groves.get_noise_2d(p.y, p.x) > 0.15 else "oak")
+        var kind := "pine" if height > 2.2 or p.y < -45.0 or random.randf() < float(LAYOUT.BIOMES[LAYOUT.BIOME]["pine"]) else ("birch" if groves.get_noise_2d(p.y, p.x) > 0.15 else "oak")
         _place(kind, p, random.randf_range(0.75, 1.35))
         if random.randf() < 0.35:
             var near: Vector2 = p + Vector2(random.randf_range(-2, 2), random.randf_range(-2, 2))
@@ -130,6 +131,12 @@ func _plant_forests() -> void:
             var p = _free_spot(spec[2], area, 0.9)
             if p != null:
                 _place(spec[0], p, random.randf_range(spec[3], spec[4]))
+    # Rock outcrops mark where stone can be quarried.
+    for site in LAYOUT.STONE_SITES:
+        for k in range(46):
+            var p: Vector2 = site + Vector2.from_angle(random.randf() * TAU) * sqrt(random.randf()) * 7.0
+            if LAYOUT.road_distance(p) > 1.5 and LAYOUT.river_distance(p) > 4.0:
+                _place("boulder" if k % 3 != 0 else "pebble", p, random.randf_range(1.6, 3.4) if k < 7 else random.randf_range(0.7, 1.6))
     # Reeds and stones along both river banks.
     for i in range(LAYOUT.RIVER.size() - 1):
         var a: Vector2 = LAYOUT.RIVER[i]
@@ -385,6 +392,8 @@ func _village_details(world: Node3D) -> void:
         _collider(base, 1.0, 2.0)
     # Barrels and crates beside working buildings.
     for p in [Vector2(-3.4, 2.7), Vector2(3.3, 2.9), Vector2(-14.2, 13.8), Vector2(-14.6, 14.6), Vector2(10.4, 12.8), Vector2(11.2, 13.2), Vector2(2.9, 27.6), Vector2(-3.0, 28.0)]:
+        if not _prop_fits(p):
+            continue
         var base: Vector3 = at.call(p)
         if random.randf() < 0.6:
             _cone(base, 0.36, 0.27, 0.32, 9, wood)
@@ -395,54 +404,83 @@ func _village_details(world: Node3D) -> void:
             _box(base + Vector3(0, 0.28, 0), Vector3(0.56, 0.56, 0.56), wood.lightened(0.1), Basis(Vector3.UP, random.randf()))
     # Lamp posts along the streets.
     for p in [Vector2(-1.9, 14), Vector2(1.9, 20), Vector2(-1.9, 25), Vector2(-6.6, 4.4), Vector2(6.6, 4.4), Vector2(-6.6, 11.6), Vector2(6.6, 11.6)]:
+        if not _prop_fits(p):
+            continue
         var base: Vector3 = at.call(p)
         _box(base + Vector3(0, 1.15, 0), Vector3(0.12, 2.3, 0.12), dark)
         _box(base + Vector3(0, 2.42, 0), Vector3(0.28, 0.32, 0.28), Color(1.0, 0.8, 0.35))
         _cone(base + Vector3(0, 2.58, 0), 0.22, 0.26, 0.0, 4, dark)
     # Hay stacks, a cart and the woodyard's log piles.
     for p in [Vector2(-21, 27), Vector2(-20.5, 37.5), Vector2(21, 24.5), Vector2(20.5, 39)]:
+        if not _prop_fits(p):
+            continue
         var base: Vector3 = at.call(p)
         _cone(base, 0.8, 0.95, 0.8, 10, Color(0.82, 0.65, 0.24))
         _cone(base + Vector3(0, 0.8, 0), 0.75, 0.86, 0.0, 10, Color(0.88, 0.71, 0.3))
         _collider(base, 0.9, 1.4)
-    var cart: Vector3 = at.call(Vector2(-3.6, 17.0))
-    _box(cart + Vector3(0, 0.6, 0), Vector3(1.0, 0.12, 1.7), wood)
-    for x in [-0.5, 0.5]:
-        _box(cart + Vector3(x, 0.82, 0), Vector3(0.08, 0.36, 1.7), dark)
-    for x in [-0.66, 0.66]:
-        for k in range(8):
-            var a := TAU * k / 8.0
-            _box(cart + Vector3(x, 0.42 + sin(a) * 0.37, 0.25 + cos(a) * 0.37), Vector3(0.09, 0.09, 0.32), dark, Basis(Vector3.RIGHT, a - PI * 0.5 + PI))
-        _box(cart + Vector3(x, 0.42, 0.25), Vector3(0.06, 0.74, 0.07), wood)
-        _box(cart + Vector3(x, 0.42, 0.25), Vector3(0.06, 0.07, 0.74), wood)
-    _box(cart + Vector3(0, 0.55, -1.35), Vector3(0.1, 0.08, 1.2), dark)
-    _collider(cart, 0.8, 1.0)
+    if _prop_fits(Vector2(-3.6, 17.0)):
+        var cart: Vector3 = at.call(Vector2(-3.6, 17.0))
+        _box(cart + Vector3(0, 0.6, 0), Vector3(1.0, 0.12, 1.7), wood)
+        for x in [-0.5, 0.5]:
+            _box(cart + Vector3(x, 0.82, 0), Vector3(0.08, 0.36, 1.7), dark)
+        for x in [-0.66, 0.66]:
+            for k in range(8):
+                var a := TAU * k / 8.0
+                _box(cart + Vector3(x, 0.42 + sin(a) * 0.37, 0.25 + cos(a) * 0.37), Vector3(0.09, 0.09, 0.32), dark, Basis(Vector3.RIGHT, a - PI * 0.5 + PI))
+            _box(cart + Vector3(x, 0.42, 0.25), Vector3(0.06, 0.74, 0.07), wood)
+            _box(cart + Vector3(x, 0.42, 0.25), Vector3(0.06, 0.07, 0.74), wood)
+        _box(cart + Vector3(0, 0.55, -1.35), Vector3(0.1, 0.08, 1.2), dark)
+        _collider(cart, 0.8, 1.0)
     for base_spot in [Vector2(-23.5, 9.5), Vector2(-23.5, 14.5)]:
+        if not _prop_fits(base_spot):
+            continue
         var base: Vector3 = at.call(base_spot)
         for row in range(3):
             for k in range(5 - row):
                 _box(base + Vector3(0, 0.18 + row * 0.28, -0.6 + k * 0.3 + row * 0.15), Vector3(1.8, 0.27, 0.27), Color(0.45, 0.3, 0.17).darkened(0.08 * ((k + row) % 3)))
         _collider(base, 1.0, 0.9)
-    # A wooden bridge carries the north road across the river.
-    var deck_y: float = maxf(terrain.surface(0.0, -15.5), terrain.surface(0.0, -24.5)) + 0.12
-    for k in range(20):
-        var z := -24.6 + k * 0.48
-        _box(Vector3(0, deck_y, z), Vector3(3.2, 0.14, 0.44), wood.darkened(0.06 * (k % 3)))
-    for x in [-1.55, 1.55]:
-        _box(Vector3(x, deck_y + 0.75, -20.0), Vector3(0.12, 0.12, 9.4), dark)
-        for k in range(6):
-            _box(Vector3(x, deck_y - 0.4, -24.4 + k * 1.76), Vector3(0.18, 2.4, 0.18), dark)
-    var deck := CollisionShape3D.new()
-    var deck_shape := BoxShape3D.new()
-    deck_shape.size = Vector3(3.2, 0.14, 9.6)
-    deck.shape = deck_shape
-    deck.position = Vector3(0, deck_y, -20.0)
-    prop_body.add_child(deck)
+    # A wooden bridge wherever a street crosses the river.
+    for road in LAYOUT.ROADS:
+        var points: Array = road[3]
+        for i in range(points.size() - 1):
+            for k in range(LAYOUT.RIVER.size() - 1):
+                var crossing = Geometry2D.segment_intersects_segment(points[i], points[i + 1], LAYOUT.RIVER[k], LAYOUT.RIVER[k + 1])
+                if crossing != null:
+                    _bridge(crossing, (points[i + 1] - points[i]).normalized(), maxf(float(road[1]) + 0.4, 3.2))
     _tool.set_material(material)
     var details := MeshInstance3D.new()
     details.name = "VillageDetails"
     details.mesh = _tool.commit()
     world.add_child(details)
+
+func _prop_fits(p: Vector2) -> bool:
+    if LAYOUT.SEED == 0:
+        return true
+    for plot in LAYOUT.PLOTS:
+        if p.distance_to(plot) < 3.8:
+            return false
+    return LAYOUT.river_distance(p) > 5.0 and LAYOUT.road_distance(p) > 0.3
+
+func _bridge(centre: Vector2, along: Vector2, width: float) -> void:
+    var wood := Color(0.47, 0.31, 0.17)
+    var dark := Color(0.28, 0.18, 0.1)
+    var turn := Basis(Vector3.UP, atan2(along.x, along.y))
+    var first := centre - along * 4.6
+    var last := centre + along * 4.6
+    var deck_y: float = maxf(terrain.surface(first.x, first.y), terrain.surface(last.x, last.y)) + 0.12
+    var middle := Vector3(centre.x, deck_y, centre.y)
+    for k in range(20):
+        _box(middle + turn * Vector3(0, 0, -4.56 + k * 0.48), Vector3(width, 0.14, 0.44), wood.darkened(0.06 * (k % 3)), turn)
+    for x in [-width * 0.5 + 0.05, width * 0.5 - 0.05]:
+        _box(middle + turn * Vector3(x, 0.75, 0), Vector3(0.12, 0.12, 9.4), dark, turn)
+        for k in range(6):
+            _box(middle + turn * Vector3(x, -0.4, -4.4 + k * 1.76), Vector3(0.18, 2.4, 0.18), dark, turn)
+    var deck := CollisionShape3D.new()
+    var deck_shape := BoxShape3D.new()
+    deck_shape.size = Vector3(width, 0.14, 9.6)
+    deck.shape = deck_shape
+    deck.transform = Transform3D(turn, middle)
+    prop_body.add_child(deck)
 
 func _collider(base: Vector3, radius: float, height: float) -> void:
     var collision := CollisionShape3D.new()
