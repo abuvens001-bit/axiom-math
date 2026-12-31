@@ -168,9 +168,9 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
     var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
-    if not tense and not activity_line.is_empty() and rng.randf() < 0.22:
+    if not tense and not references_memory and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
-    elif not tense and not personal_line.is_empty() and rng.randf() < 0.28:
+    elif not tense and not references_memory and not personal_line.is_empty() and rng.randf() < 0.28:
         opener = personal_line
     var reply := _pick_not_recent(data["replies"], history)
     var listener_personal := _personal_context_line(brain_b)
