@@ -74,8 +74,9 @@ func _run() -> void:
         var decision: Dictionary
         if role == "village_family":
             actions = FAMILY_ACTIONS
-            decision = brain.decide(scenario["context"])
+            decision = brain._rule_based_decision(scenario["context"])
             target = str(decision["action"])
+            state = str(decision["state"])
         elif role == "elite_commander":
             actions = COMMANDER_ACTIONS
             var morale := rng.randf_range(0.0, 1.0)
@@ -84,15 +85,15 @@ func _run() -> void:
                 "squad_spread": rng.randf() < 0.35,
                 "supplies_low": rng.randf() < 0.2
             }
-            decision = brain.decide(context)
+            decision = brain._rule_based_decision(context)
             target = str(decision["action"])
-            state = "commander_m%.1f_s%d_f%d" % [morale, int(context["squad_spread"]), int(context["supplies_low"])]
+            state = str(decision["state"])
         else:
             actions = KNIGHT_ACTIONS
             var distance := rng.randf_range(0.0, 30.0)
-            decision = brain.decide({"commander_visible":true, "commander_distance":distance})
+            decision = brain._rule_based_decision({"commander_visible":true, "commander_distance":distance})
             target = str(decision["action"])
-            state = "knight_commander_far" if distance > 5.0 else "knight_commander_near"
+            state = str(decision["state"])
         var chosen: String = brain.choose_gameplay_action(state, actions, str(actions[0]), 0.12)
         var reward := 1.0 if chosen == target else -0.35
         brain.observe_gameplay(state, chosen, reward, state, false)
@@ -123,8 +124,8 @@ func _run() -> void:
         if role == "village_family":
             for scenario in VILLAGE_EVENTS:
                 var state := str(scenario["state"])
-                var expected := str(brain.decide(scenario["context"])["action"])
-                var learned: String = brain.choose_gameplay_action(state, FAMILY_ACTIONS, str(FAMILY_ACTIONS[0]))
+                var expected := str(brain._rule_based_decision(scenario["context"])["action"])
+                var learned: String = str(brain.decide(scenario["context"])["action"])
                 policy_checks += 1
                 if learned == expected:
                     policy_correct += 1
@@ -138,16 +139,17 @@ func _run() -> void:
             for scenario in commander_cases:
                 var state := "commander_m%.1f_s%d_f%d" % [float(scenario["morale"]), int(scenario["spread"]), int(scenario["supplies"])]
                 var context := {"squad_morale":scenario["morale"], "squad_spread":scenario["spread"], "supplies_low":scenario["supplies"]}
-                var expected := str(brain.decide(context)["action"])
-                var learned: String = brain.choose_gameplay_action(state, COMMANDER_ACTIONS, str(COMMANDER_ACTIONS[0]))
+                var expected := str(brain._rule_based_decision(context)["action"])
+                var learned: String = str(brain.decide(context)["action"])
                 policy_checks += 1
                 if learned == expected:
                     policy_correct += 1
         else:
             for distance in [3.0, 15.0]:
                 var state := "knight_commander_far" if distance > 5.0 else "knight_commander_near"
-                var expected := str(brain.decide({"commander_visible":true, "commander_distance":distance})["action"])
-                var learned: String = brain.choose_gameplay_action(state, KNIGHT_ACTIONS, str(KNIGHT_ACTIONS[0]))
+                var knight_context := {"commander_visible":true, "commander_distance":distance}
+                var expected := str(brain._rule_based_decision(knight_context)["action"])
+                var learned: String = str(brain.decide(knight_context)["action"])
                 policy_checks += 1
                 if learned == expected:
                     policy_correct += 1
