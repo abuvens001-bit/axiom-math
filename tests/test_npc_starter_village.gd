@@ -237,7 +237,7 @@ func _run() -> void:
         mother_brain.social_cooldown_remaining = 0.0
         father_brain.social_cooldown_remaining = 0.0
         mother.set("has_destination", true)
-        var queue_before_scheduled_travel := game.get("dialogue_queue").size()
+        var queue_before_scheduled_travel: int = game.get("dialogue_queue").size()
         game.call("resolve_npc_social_encounter", mother)
         _check(game.get("dialogue_queue").size() == queue_before_scheduled_travel, "NPCs travelling to scheduled destinations are not pulled into optional conversations")
         mother.set("has_destination", false)
