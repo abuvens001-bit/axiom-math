@@ -32,6 +32,18 @@ const ACTIVITY_LINES := {
     "train_and_guard": "Сегодня тренируюсь и помогаю со стражей. Есть над чем поработать."
 }
 
+const HUMOR_LINES := {
+    "work_garden": ["Если бы морковь росла быстрее, чем слухи, мы бы уже кормили полмира.","Кажется, сорняки знают расписание лучше нас — появляются ровно перед проверкой."],
+    "work_woodyard": ["Брёвна сегодня тяжелее обычного. Или это я вчера слишком мало отдыхал.","Если сложить все наши поленья в одну башню, дозорным больше не понадобится вышка."],
+    "work_schoolyard": ["Дети задают столько вопросов, что скоро мне понадобится ещё один учитель.","Сегодня один ученик объяснил мне задачу так, что я сам пошёл учиться."],
+    "work_watchtower": ["С башни даже облака выглядят так, будто куда-то спешат.","Я так долго смотрю на дорогу, что скоро начну здороваться с каждым камнем."],
+    "work_training_yard": ["Если бы тренировки сами делали нас сильнее, я бы уже не вставал с лавки.","После сегодняшней тренировки даже лестница кажется серьёзным испытанием."],
+    "meal_hall": ["Кто-то сказал, что суп сегодня лучше вчерашнего. Похоже, это правда.","Если повар продолжит так готовить, скоро у нас будет очередь длиннее городской стены."],
+    "village_square": ["На площади новости бегают быстрее, чем дети.","Кажется, даже колодец уже знает все сегодняшние новости."],
+    "default": ["Если бы у нас был колокол для хороших новостей, сегодня он бы точно пригодился.","Похоже, сегодня даже ветер спешит по своим делам."]
+}
+const HUMOR_REPLIES := ["Ха, может быть. Только не рассказывай это командиру.","Тогда надо записать эту мысль в летопись.","Не говори так громко, а то попросят повторить.","Вот теперь день стал немного лучше."]
+
 const INTENT_RESPONSES := {
     "question": ["Я не знаю наверняка, но могу узнать.","Хороший вопрос. Давай проверим это вместе.","Я слышал разные мнения. Надо сначала разобраться."],
     "proposal": ["Можно попробовать, если остальные не против.","Давай сначала оценим, сколько на это потребуется времени.","Мне нравится идея. Я помогу, чем смогу."],
@@ -173,6 +185,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var event := str(context.get("event", "daily_routine"))
     var tense := relationship < -0.35 and (stress_a > 0.4 or stress_b > 0.4)
     var opener := _pick_not_recent(data["openers"], history)
+    var humor := false
+    var humor_lines: Array = HUMOR_LINES.get(poi, HUMOR_LINES["default"])
     var memory_reference := _last_shared_topic(brain_a, id_b)
     if memory_reference.is_empty():
         memory_reference = _last_shared_topic(brain_b, id_a)
@@ -184,6 +198,9 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         opener = _pick_not_recent(EVENT_LINES[event], history)
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
+    if not tense and not references_memory and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
+        opener = _pick_not_recent(humor_lines, history)
+        humor = true
     var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
     if not tense and not references_memory and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
@@ -197,6 +214,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var listener_personal := _personal_context_line(brain_b)
     if tense:
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
+    elif humor:
+        reply = HUMOR_REPLIES[rng.randi_range(0, HUMOR_REPLIES.size() - 1)]
     elif references_memory:
         reply = ["Да, помню. Пока новых сведений нет, но я не забыл об этом.","Я тоже думал об этом после нашего прошлого разговора.","Есть небольшие новости, но сначала хочу всё проверить."][rng.randi_range(0, 2)]
     elif not listener_activity_line.is_empty() and rng.randf() < 0.24:
@@ -231,7 +250,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "listener_line": reply,
         "topic": str(data["topic"]),
         "intent": intent,
-        "tone": "tense" if tense else ("warm" if relationship > 0.35 else ("guarded" if relationship < -0.2 or sociability < 0.25 else "neutral")),
+        "tone": "tense" if tense else ("playful" if humor else ("warm" if relationship > 0.35 else ("guarded" if relationship < -0.2 or sociability < 0.25 else "neutral"))),
+        "humor": humor,
         "tense": tense,
         "memory_reference": memory_reference,
         "turns": turns,
