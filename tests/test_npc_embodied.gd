@@ -60,6 +60,12 @@ func _run_test() -> void:
     npc.call("pause_for_conversation", 2.0)
     npc.call("pause_for_conversation", 0.5)
     _check(float(npc.get("conversation_pause_remaining")) >= 2.0, "a shorter dialogue pause request cannot shorten an active conversation pause")
+    npc.set_destination(npc.global_position + Vector3(8.0, 0.0, 0.0))
+    var position_before_dialogue_pause := Vector2(npc.global_position.x, npc.global_position.z)
+    await physics_frame
+    var position_during_dialogue_pause := Vector2(npc.global_position.x, npc.global_position.z)
+    _check(position_before_dialogue_pause.distance_to(position_during_dialogue_pause) < 0.01, "NPC horizontal movement is held while dialogue turns are being delivered")
+    npc.set("has_destination", false)
     npc.set("conversation_pause_remaining", 0.0)
 
     var partner := UNIT_SCRIPT.new() as CharacterBody3D
