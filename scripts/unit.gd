@@ -41,6 +41,7 @@ var last_progress_position := Vector3.ZERO
 var runtime_save_clock := 0.0
 var dialogue_label: Label3D
 var dialogue_remaining := 0.0
+var conversation_pause_remaining := 0.0
 const DIALOGUE_DURATION := 4.2
 const RUNTIME_SAVE_INTERVAL := 2.5
 # House doorways are about 0.9 m clear, so the body must be narrower than that.
@@ -107,6 +108,9 @@ func face_towards(target: Vector3) -> void:
     if global_position.distance_squared_to(flat_target) <= 0.0001:
         return
     look_at(flat_target, Vector3.UP)
+
+func pause_for_conversation(duration: float) -> void:
+    conversation_pause_remaining = maxf(conversation_pause_remaining, maxf(duration, 0.0))
 
 func show_dialogue_line(line: String) -> void:
     if dialogue_label == null or line.strip_edges().is_empty():
@@ -241,6 +245,17 @@ func _physics_process(delta: float) -> void:
     if runtime_save_clock >= RUNTIME_SAVE_INTERVAL:
         runtime_save_clock = 0.0
         _save_runtime_state()
+    if conversation_pause_remaining > 0.0:
+        conversation_pause_remaining = maxf(0.0, conversation_pause_remaining - delta)
+        velocity.x = 0.0
+        velocity.z = 0.0
+        if not is_on_floor():
+            velocity.y -= 9.8 * delta
+        elif velocity.y < 0.0:
+            velocity.y = 0.0
+        move_and_slide()
+        _update_body_animation(false)
+        return
     think_clock += delta
     if think_clock >= 1.5:
         think_clock = 0.0
