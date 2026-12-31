@@ -52,6 +52,16 @@ func set_quality(density: float, range_factor: float, shadows: bool) -> void:
         instance.visibility_range_end = float(KINDS[kind][0]) * range_factor
         instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows and KINDS[kind][1] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Removes plants where a new building goes up.
+func clear_area(centre: Vector2, radius: float) -> void:
+    for instance in instances:
+        var multimesh := instance.multimesh
+        for i in range(multimesh.instance_count):
+            var transform := multimesh.get_instance_transform(i)
+            var at := instance.position + transform.origin
+            if Vector2(at.x, at.z).distance_to(centre) < radius:
+                multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), transform.origin))
+
 func _place(kind: String, p: Vector2, scale: float, tint := 0.12, yaw := -1.0) -> void:
     var cell := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
     var key := [kind, cell]

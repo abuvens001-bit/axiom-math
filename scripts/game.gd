@@ -12,6 +12,7 @@ const LAYOUT = preload("res://scripts/world_layout.gd")
 const TERRAIN_SCRIPT = preload("res://scripts/terrain.gd")
 const VEGETATION_SCRIPT = preload("res://scripts/vegetation.gd")
 const QUALITY_SCRIPT = preload("res://scripts/quality.gd")
+const ECONOMY = preload("res://scripts/economy.gd")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
@@ -145,6 +146,10 @@ var gold := 250
 var wood := 180
 var food := 120
 var stone := 100
+var economy_clock := 0.0
+var placing_kind := ""
+var build_button: Button
+var build_menu: VBoxContainer
 var camera: Camera3D
 var hud_label: Label
 var hint_label: Label
@@ -208,6 +213,10 @@ func _process(delta: float) -> void:
         detail_clock = 0.0
         _update_house_detail()
     _advance_dialogue_queue(delta)
+    economy_clock += delta
+    if economy_clock >= ECONOMY.TICK_SECONDS:
+        economy_clock = 0.0
+        run_economy_tick()
     world_save_clock += delta
     if world_save_clock >= WORLD_SAVE_INTERVAL:
         world_save_clock = 0.0
@@ -227,7 +236,7 @@ func get_village_context() -> Dictionary:
         "neighbor_needs_help": village_event == "neighbor_needs_help",
         "weather_bad": village_event == "weather_bad",
         "family_separated": village_event == "family_separated",
-        "supplies_low": village_event == "supplies_low",
+        "supplies_low": village_event == "supplies_low" or food < 30,
         "event": village_event
     }
 
@@ -518,12 +527,26 @@ func _make_ui() -> void:
     hud_label.add_theme_font_size_override("font_size", 17)
     panel.add_child(hud_label)
 
-    var build_button := Button.new()
-    build_button.text = "Build Random (50 wood)"
+    build_button = Button.new()
+    build_button.name = "BuildButton"
+    build_button.text = "Построить"
     build_button.position = Vector2(16, 82)
     build_button.custom_minimum_size = Vector2(220, 46)
-    build_button.pressed.connect(_build_random)
+    build_button.pressed.connect(_toggle_build_menu)
     layer.add_child(build_button)
+
+    build_menu = VBoxContainer.new()
+    build_menu.name = "BuildMenu"
+    build_menu.position = Vector2(16, 136)
+    build_menu.visible = false
+    layer.add_child(build_menu)
+    for kind in ECONOMY.KINDS:
+        var choice := Button.new()
+        choice.name = kind
+        choice.text = "%s: %s" % [ECONOMY.KINDS[kind]["title"], ECONOMY.price(kind)]
+        choice.custom_minimum_size = Vector2(420, 48)
+        choice.pressed.connect(begin_placement.bind(kind))
+        build_menu.add_child(choice)
 
     var hint_panel := PanelContainer.new()
     hint_panel.anchor_left = 0.0
@@ -1241,6 +1264,10 @@ func _ground_under(screen_pos: Vector2) -> Vector3:
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     var collider = hit.get("collider") if not hit.is_empty() else null
+    if not placing_kind.is_empty():
+        if not hit.is_empty():
+            place_building(placing_kind, hit.position)
+        return
     # A door under the finger wins over the nearby-unit assistance below.
     if collider != null and collider.has_meta("house_door"):
         var house = collider.get_parent()
@@ -1355,6 +1382,104 @@ func _build_random() -> void:
     _update_hud()
     _save_world_state()
 
+func _stock() -> Dictionary:
+    return {"gold": gold, "wood": wood, "food": food, "stone": stone}
+
+func _toggle_build_menu() -> void:
+    if not placing_kind.is_empty():
+        placing_kind = ""
+        build_button.text = "Построить"
+        hint_label.text = "Строительство отменено"
+        return
+    build_menu.visible = not build_menu.visible
+
+func begin_placement(kind: String) -> bool:
+    build_menu.visible = false
+    var short: String = ECONOMY.missing(_stock(), kind)
+    if not short.is_empty():
+        hint_label.text = "Не хватает: " + short
+        return false
+    placing_kind = kind
+    build_button.text = "Отменить стройку"
+    hint_label.text = "%s: коснитесь ровной земли, где строить" % ECONOMY.KINDS[kind]["title"]
+    return true
+
+# Why nothing can be built at this spot; empty when it can.
+func placement_problem(point: Vector3) -> String:
+    var spot := Vector2(point.x, point.z)
+    if absf(spot.x) > 100.0 or absf(spot.y) > 100.0:
+        return "слишком близко к краю мира"
+    if LAYOUT.road_distance(spot) < 2.6:
+        return "здесь дорога"
+    if LAYOUT.river_distance(spot) < 7.0:
+        return "слишком близко к реке"
+    for field in LAYOUT.FIELDS:
+        if field.grow(2.5).has_point(spot):
+            return "здесь поле"
+    for building in buildings:
+        if Vector2(building.position.x, building.position.z).distance_to(spot) < 6.0:
+            return "мешает другое здание"
+    var centre := _height_at(spot.x, spot.y)
+    for dx in [-2.4, 2.4]:
+        for dz in [-2.4, 2.4]:
+            if absf(_height_at(spot.x + dx, spot.y + dz) - centre) > 0.45:
+                return "слишком крутой склон"
+    return ""
+
+func place_building(kind: String, point: Vector3) -> bool:
+    var problem := placement_problem(point)
+    if problem.is_empty() and not ECONOMY.missing(_stock(), kind).is_empty():
+        problem = "не хватает ресурсов"
+    if not problem.is_empty():
+        hint_label.text = "Нельзя построить: " + problem
+        return false
+    var spec: Dictionary = ECONOMY.KINDS[kind]
+    var cost: Dictionary = spec["cost"]
+    gold -= int(cost.get("gold", 0))
+    wood -= int(cost.get("wood", 0))
+    food -= int(cost.get("food", 0))
+    stone -= int(cost.get("stone", 0))
+    build_count += 1
+    var building = BUILDING_SCRIPT.new()
+    building.building_name = spec["building"]
+    building.model_id = str(spec.get("model", ""))
+    building.terrain_type = _terrain_at(point)
+    building.variant_seed = rng.randi()
+    building.set_meta("player_built", true)
+    building.set_meta("kind", kind)
+    var height := _height_at(point.x, point.z)
+    for dx in [-2.0, 2.0]:
+        for dz in [-2.0, 2.0]:
+            height = maxf(height, _height_at(point.x + dx, point.z + dz))
+    building.position = Vector3(point.x, height, point.z)
+    building.rotation.y = LAYOUT.facing_point(Vector2(point.x, point.z))
+    if building.model_id.is_empty():
+        building.rotation.y += PI # the procedural kit has its front on -Z
+    _add_player_building(building)
+    placing_kind = ""
+    build_button.text = "Построить"
+    hint_label.text = "Построено: %s" % spec["title"]
+    _update_hud()
+    _save_world_state()
+    return true
+
+func _add_player_building(building: Node3D) -> void:
+    add_child(building)
+    buildings.append(building)
+    var spot := Vector2(building.position.x, building.position.z)
+    if vegetation != null:
+        vegetation.clear_area(spot, 4.2)
+    if building.model_id.is_empty() and DisplayServer.get_name() != "headless":
+        building.bake_static()
+
+func run_economy_tick() -> void:
+    var change: Dictionary = ECONOMY.income(buildings, units.size())
+    gold = maxi(0, gold + int(change["gold"]))
+    wood = maxi(0, wood + int(change["wood"]))
+    food = maxi(0, food + int(change["food"]))
+    stone = maxi(0, stone + int(change["stone"]))
+    _update_hud()
+
 func _find_random_build_spot() -> Vector3:
     for attempt in range(60):
         var candidate := Vector3(rng.randf_range(-44.0, 44.0), 0.0, rng.randf_range(-44.0, 44.0))
@@ -1431,8 +1556,10 @@ func _load_world_state() -> void:
             building.rotation = _world_vector_from_save(entry.get("rotation", []), Vector3.ZERO)
             building.scale = _world_vector_from_save(entry.get("scale", []), Vector3.ONE)
             building.set_meta("player_built", true)
-            add_child(building)
-            buildings.append(building)
+            building.model_id = str(entry.get("model_id", ""))
+            if ECONOMY.KINDS.has(str(entry.get("kind", ""))):
+                building.set_meta("kind", str(entry["kind"]))
+            _add_player_building(building)
     _update_hud()
 
 func _save_world_state(force: bool = false) -> void:
@@ -1445,6 +1572,8 @@ func _save_world_state(force: bool = false) -> void:
         var building_rarity_color: Color = building.get("rarity_color")
         saved_buildings.append({
             "building_name": str(building.get("building_name")),
+            "model_id": str(building.get("model_id")),
+            "kind": str(building.get_meta("kind", "")),
             "terrain_type": str(building.get("terrain_type")),
             "rarity": str(building.get("rarity")),
             "rarity_color": building_rarity_color.to_html(true),

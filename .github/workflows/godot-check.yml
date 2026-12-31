@@ -127,6 +127,8 @@ jobs:
           path: build/npc_starter_village_report.json
           if-no-files-found: error
           retention-days: 30
+      - name: Validate construction and the resource economy
+        run: godot --headless --path . -s res://tests/test_economy.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
       - name: Validate village event context

@@ -61,6 +61,21 @@ static func road_distance(p: Vector2) -> float:
     var nearest := Vector2(clampf(p.x, PLAZA.position.x, PLAZA.end.x), clampf(p.y, PLAZA.position.y, PLAZA.end.y))
     return minf(best, p.distance_to(nearest))
 
+# Turns a new building towards the closest street.
+static func facing_point(point: Vector2) -> float:
+    var best := point + Vector2(0, 1)
+    var best_distance := 1000.0
+    for road in ROADS:
+        var points: Array = road[3]
+        for i in range(points.size() - 1):
+            var a: Vector2 = points[i]
+            var ab: Vector2 = points[i + 1] - a
+            var near := a + ab * clampf((point - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+            if near.distance_to(point) < best_distance:
+                best_distance = near.distance_to(point)
+                best = near
+    return atan2(best.x - point.x, best.y - point.y)
+
 # Houses turn their front to the closest street, but never their back to the camera.
 static func facing(index: int) -> float:
     var plot := PLOTS[index]
