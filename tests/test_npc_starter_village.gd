@@ -201,6 +201,9 @@ func _run() -> void:
         father_brain.relationships["family_parent_a"] = 0.0
         mother_brain.stress = 0.1
         father_brain.stress = 0.1
+        # This test places both residents at their POI; neither is travelling to a scheduled destination.
+        mother.set("has_destination", false)
+        father.set("has_destination", false)
         # Keep the child outside encounter range so this assertion targets the intended pair.
         child.global_position = Vector3(50.0, 0.0, 50.0)
         game.call("resolve_npc_social_encounter", mother)
@@ -211,6 +214,7 @@ func _run() -> void:
         _check((-mother.global_transform.basis.z).dot(mother_to_father) > 0.9, "NPC turns its body toward the conversation partner")
         _check(not game.get("dialogue_queue").is_empty(), "the listener's next turn is queued for a paced conversation")
         _check(game.call("is_npc_in_active_dialogue", mother) and game.call("is_npc_in_active_dialogue", father), "both participants stay reserved for the full conversation, not just their queued turn")
+        _check(float(mother.get("conversation_pause_remaining")) > 0.0 and float(father.get("conversation_pause_remaining")) > 0.0, "both residents pause their movement while the conversation turns are being delivered")
         var queue_size_before_third_npc: int = game.get("dialogue_queue").size()
         child.global_position = mother.global_position + Vector3(0.0, 0.0, 1.0)
         game.call("resolve_npc_social_encounter", child)
@@ -230,6 +234,13 @@ func _run() -> void:
         while not game.get("dialogue_queue").is_empty():
             game.call("_advance_dialogue_queue", 10.0)
         _check(not game.call("is_npc_in_active_dialogue", mother) and not game.call("is_npc_in_active_dialogue", father), "conversation reservations are released after the final queued turn")
+        mother_brain.social_cooldown_remaining = 0.0
+        father_brain.social_cooldown_remaining = 0.0
+        mother.set("has_destination", true)
+        var queue_before_scheduled_travel := game.get("dialogue_queue").size()
+        game.call("resolve_npc_social_encounter", mother)
+        _check(game.get("dialogue_queue").size() == queue_before_scheduled_travel, "NPCs travelling to scheduled destinations are not pulled into optional conversations")
+        mother.set("has_destination", false)
         mother_brain.life_goal = "help_neighbors"
         mother_brain.hunger = 0.0
         mother_brain.energy = 1.0
