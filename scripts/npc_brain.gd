@@ -196,7 +196,7 @@ func _rule_based_decision(context: Dictionary) -> Dictionary:
         var supplies_low := bool(context.get("supplies_low", false))
         var commander_state := "commander_m%.1f_s%d_f%d" % [squad_morale, int(squad_spread), int(supplies_low)]
         if squad_morale < 0.35:
-            return {"action":"rally_squad", "reason":"morale_low", "state":knight_state}
+            return {"action":"rally_squad", "reason":"morale_low", "state":commander_state}
         if supplies_low:
             return {"action":"return_to_camp", "reason":"supplies_low", "state":commander_state}
         if squad_spread:
@@ -208,8 +208,8 @@ func _rule_based_decision(context: Dictionary) -> Dictionary:
     if bool(context.get("commander_visible", false)):
         var knight_state := "knight_commander_far" if float(context.get("commander_distance", 0.0)) > 5.0 else "knight_commander_near"
         if float(context.get("commander_distance", 0.0)) > 5.0:
-            return {"action":"follow_commander", "reason":"keep_together", "state":commander_state}
-        return {"action":"guard_post", "reason":"commander_near", "state":commander_state}
+            return {"action":"follow_commander", "reason":"keep_together", "state":knight_state}
+        return {"action":"guard_post", "reason":"commander_near", "state":knight_state}
     return {"action":"guard_post", "reason":"post_secure", "state":""}
 
 func decide(context: Dictionary) -> Dictionary:
