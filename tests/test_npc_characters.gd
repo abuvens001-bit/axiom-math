@@ -51,11 +51,16 @@ func _run() -> void:
         npc._update_body_animation(true)
         _check(npc.character_animation_player.current_animation == "Walk", role + " walks when moving")
         # Paused, so that slow software frames cannot move the clock between samples.
+        # Restart without the cross-fade, which would mix the standing pose in.
+        npc.character_animation_player.stop()
+        npc.character_animation_player.play("Walk", 0.0)
         npc.character_animation_player.pause()
         npc.character_animation_player.seek(0.25, true)
         var first := skeleton.get_bone_pose_rotation(thigh)
         npc.character_animation_player.seek(0.75, true)
-        _check(first.angle_to(skeleton.get_bone_pose_rotation(thigh)) > 0.3, role + " swings its legs")
+        var swing := first.angle_to(skeleton.get_bone_pose_rotation(thigh))
+        print("%s thigh swing: %.2f rad" % [role, swing])
+        _check(swing > 0.3, role + " swings its legs")
         npc.velocity = Vector3.ZERO
         npc.show_dialogue_line("Здравствуйте, сосед!")
         npc._update_body_animation(false)
