@@ -105,6 +105,38 @@ func _run_test() -> void:
     brain_b.relationships["conversation_test_a"] = 0.0
     brain_a.stress = 0.12
     brain_b.stress = 0.12
+    brain_a.memories.clear()
+    brain_b.memories.clear()
+    brain_a.relationships["conversation_test_b"] = 0.82
+    brain_b.relationships["conversation_test_a"] = 0.76
+    var trusted_opener_seen := false
+    var trusted_reply_seen := false
+    for seed in range(1, 121):
+        var trusted_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event":"daily_routine", "poi_id":"work_garden"})
+        if str(trusted_exchange.get("relationship_state", "")) == "trusted":
+            if str(trusted_exchange.get("speaker_line", "")).contains("снова встретились") or str(trusted_exchange.get("speaker_line", "")).contains("твоё мнение"):
+                trusted_opener_seen = true
+            if str(trusted_exchange.get("listener_line", "")).contains("тебе доверяю") or str(trusted_exchange.get("listener_line", "")).contains("выручил"):
+                trusted_reply_seen = true
+    _check(trusted_opener_seen, "trusted NPC pairs use warm relationship-specific opening lines")
+    _check(trusted_reply_seen, "trusted NPC pairs respond with reciprocal trust and shared history")
+
+    brain_a.relationships["conversation_test_b"] = -0.52
+    brain_b.relationships["conversation_test_a"] = -0.48
+    var guarded_opener_seen := false
+    var guarded_reply_seen := false
+    for seed in range(1, 121):
+        var guarded_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event":"daily_routine", "poi_id":"work_garden"})
+        if str(guarded_exchange.get("relationship_state", "")) == "guarded":
+            if str(guarded_exchange.get("speaker_line", "")).contains("обсудим только") or str(guarded_exchange.get("speaker_line", "")).contains("не хочу спорить"):
+                guarded_opener_seen = true
+            if str(guarded_exchange.get("listener_line", "")).contains("не уверен") or str(guarded_exchange.get("listener_line", "")).contains("держаться дела"):
+                guarded_reply_seen = true
+    _check(guarded_opener_seen, "guarded NPC pairs keep conversational distance without automatically escalating into conflict")
+    _check(guarded_reply_seen, "guarded NPC pairs use cautious, relationship-specific replies")
+    brain_a.relationships["conversation_test_b"] = 0.0
+    brain_b.relationships["conversation_test_a"] = 0.0
+
     var distinct_lines := {}
     for seed in range(1, 13):
         var varied: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
