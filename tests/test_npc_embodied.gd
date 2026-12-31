@@ -114,6 +114,13 @@ func _run_test() -> void:
             activity_context_seen = true
             break
     _check(activity_context_seen, "NPC dialogue can draw directly from the speaker's current work activity")
+    var listener_activity_seen := false
+    for seed in range(1, 100):
+        var listener_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden", "speaker_activity": "tend_crops", "listener_activity": "gather_and_cut_wood"})
+        if str(listener_exchange.get("listener_line", "")).contains("древесиной"):
+            listener_activity_seen = true
+            break
+    _check(listener_activity_seen, "the listener's reply can reflect their own different work task")
     partner.global_position = Vector3(8.0, 0.0, 8.0)
 
     var perception: Dictionary = npc.call("_sense_navigation", Vector3.FORWARD)
