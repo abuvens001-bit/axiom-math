@@ -190,7 +190,8 @@ func _run_test() -> void:
         partner,
         {"event":"weather_bad", "poi_id":"work_garden"}
     )
-    _check(bool(current_event_overrides_memory.get("event_driven", false)) and str(current_event_overrides_memory.get("speaker_line", "")).contains("Погода быстро портится") or str(current_event_overrides_memory.get("speaker_line", "")).contains("Ветер усиливается"), "a live world event takes priority over a remembered past event")
+    var current_event_line := str(current_event_overrides_memory.get("speaker_line", ""))
+    _check(bool(current_event_overrides_memory.get("event_driven", false)) and (current_event_line.contains("Погода быстро портится") or current_event_line.contains("Ветер усиливается")), "a live world event takes priority over a remembered past event")
     brain_a.personality["sociability"] = original_sociability_a
     brain_b.personality["sociability"] = original_sociability_b
     partner.global_position = Vector3(8.0, 0.0, 8.0)
