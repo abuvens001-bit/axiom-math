@@ -171,34 +171,83 @@ func set_learned_policy(policy: Dictionary) -> void:
 func _trained_action(state: String, fallback: String) -> String:
     return str(learned_policy.get(state, fallback))
 
-func decide(context: Dictionary) -> Dictionary:
+func _rule_based_decision(context: Dictionary) -> Dictionary:
     if role == "village_family":
+        var family_state := str(context.get("event", ""))
         if bool(context.get("neighbor_needs_help", false)):
-            return {"action": "help_neighbor", "reason": "neighbor_needs_help"}
+            family_state = "neighbor_needs_help"
+            return {"action":"help_neighbor", "reason":"neighbor_needs_help", "state":family_state}
         if bool(context.get("weather_bad", false)):
-            return {"action": "seek_shelter", "reason": "weather_bad"}
+            family_state = "weather_bad"
+            return {"action":"seek_shelter", "reason":"weather_bad", "state":family_state}
         if bool(context.get("family_separated", false)):
-            return {"action": "regroup_family", "reason": "family_separated"}
+            family_state = "family_separated"
+            return {"action":"regroup_family", "reason":"family_separated", "state":family_state}
         if bool(context.get("supplies_low", false)):
-            return {"action": "gather_food", "reason": "supplies_low"}
-        return {"action": "return_home", "reason": "daily_routine"}
+            family_state = "supplies_low"
+            return {"action":"gather_food", "reason":"supplies_low", "state":family_state}
+        if family_state.is_empty():
+            family_state = "daily_routine"
+        return {"action":"return_home", "reason":"daily_routine", "state":family_state}
 
     if role == "elite_commander":
-        if float(context.get("squad_morale", morale)) < 0.35:
-            return {"action": "rally_squad", "reason": "morale_low"}
-        if bool(context.get("supplies_low", false)):
-            return {"action": "return_to_camp", "reason": "supplies_low"}
-        if bool(context.get("squad_spread", false)):
-            return {"action": "regroup_squad", "reason": "formation_spread"}
-        return {"action": "patrol_home", "reason": "area_watch"}
+        var squad_morale := float(context.get("squad_morale", morale))
+        var squad_spread := bool(context.get("squad_spread", false))
+        var supplies_low := bool(context.get("supplies_low", false))
+        var commander_state := "commander_m%.1f_s%d_f%d" % [squad_morale, int(squad_spread), int(supplies_low)]
+        if squad_morale < 0.35:
+            return {"action":"rally_squad", "reason":"morale_low", "state":commander_state}
+        if supplies_low:
+            return {"action":"return_to_camp", "reason":"supplies_low", "state":commander_state}
+        if squad_spread:
+            return {"action":"regroup_squad", "reason":"formation_spread", "state":commander_state}
+        return {"action":"patrol_home", "reason":"area_watch", "state":commander_state}
 
     if not str(context.get("order", "")).is_empty():
-        return {"action": "follow_order", "reason": "commander_order"}
+        return {"action":"follow_order", "reason":"commander_order", "state":""}
     if bool(context.get("commander_visible", false)):
+        var knight_state := "knight_commander_far" if float(context.get("commander_distance", 0.0)) > 5.0 else "knight_commander_near"
         if float(context.get("commander_distance", 0.0)) > 5.0:
-            return {"action": "follow_commander", "reason": "keep_together"}
-        return {"action": "guard_post", "reason": "commander_near"}
-    return {"action": "guard_post", "reason": "post_secure"}
+            return {"action":"follow_commander", "reason":"keep_together", "state":knight_state}
+        return {"action":"guard_post", "reason":"commander_near", "state":knight_state}
+    return {"action":"guard_post", "reason":"post_secure", "state":""}
+
+func decide(context: Dictionary, exploration_rate: float = 0.0) -> Dictionary:
+    var rule_decision := _rule_based_decision(context)
+    var baseline_action := str(rule_decision.get("action", ""))
+    var state := str(rule_decision.get("state", ""))
+    # Learned preferences may improve ordinary choices, but must never override
+    # urgent world events or squad-safety rules selected by the deterministic policy.
+    var urgent_world_event := role == "village_family" and (
+        bool(context.get("neighbor_needs_help", false))
+        or bool(context.get("weather_bad", false))
+        or bool(context.get("family_separated", false))
+        or bool(context.get("supplies_low", false))
+    )
+    var urgent_commander_state := role == "elite_commander" and (
+        float(context.get("squad_morale", morale)) < 0.35
+        or bool(context.get("supplies_low", false))
+        or bool(context.get("squad_spread", false))
+    )
+    if urgent_world_event or urgent_commander_state or state.is_empty():
+        return rule_decision
+    var candidates: Array = []
+    if role == "village_family":
+        candidates = ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"]
+    elif role == "elite_commander":
+        candidates = ["patrol_home", "regroup_squad", "rally_squad", "return_to_camp"]
+    elif role == "common_knight":
+        candidates = ["follow_commander", "guard_post"]
+    var exploring := _should_explore(state, exploration_rate)
+    var learned_action := choose_gameplay_action(state, candidates, baseline_action, exploration_rate)
+    var baseline_score := float(gameplay_q.get(state + "|" + baseline_action, 0.0))
+    var learned_score := float(gameplay_q.get(state + "|" + learned_action, 0.0))
+    var result := rule_decision.duplicate(true)
+    result["rule_action"] = baseline_action
+    if learned_action != baseline_action and (exploring or learned_score > baseline_score + 0.25):
+        result["action"] = learned_action
+        result["reason"] = ("exploration:" if exploring else "learned_policy:") + str(rule_decision.get("reason", ""))
+    return result
 
 func observe_gameplay(state: String, action: String, reward: float, next_state: String = "", persist: bool = true) -> void:
     var key := state + "|" + action
@@ -214,9 +263,23 @@ func observe_gameplay(state: String, action: String, reward: float, next_state: 
     if persist:
         save_memory()
 
-func choose_gameplay_action(state: String, candidates: Array, fallback: String) -> String:
+func _should_explore(state: String, exploration_rate: float) -> bool:
+    var bounded_exploration := clampf(exploration_rate, 0.0, 1.0)
+    if bounded_exploration <= 0.0:
+        return false
+    # Deterministic epsilon-greedy exploration: reproducible in tests, varied across NPCs and episodes.
+    var exploration_key := npc_id + "|" + state + "|" + str(experience_points) + "|explore"
+    var exploration_roll := float(posmod(hash(exploration_key), 10000)) / 10000.0
+    return exploration_roll < bounded_exploration
+
+func choose_gameplay_action(state: String, candidates: Array, fallback: String, exploration_rate: float = 0.0) -> String:
+    if candidates.is_empty():
+        return fallback
+    if _should_explore(state, exploration_rate):
+        var choice_key := npc_id + "|" + state + "|" + str(experience_points) + "|choice"
+        return str(candidates[posmod(hash(choice_key), candidates.size())])
     var best_action := fallback
-    var best_score := -INF
+    var best_score := float(gameplay_q.get(state + "|" + fallback, 0.0))
     for candidate in candidates:
         var action := str(candidate)
         var score := float(gameplay_q.get(state + "|" + action, 0.0))

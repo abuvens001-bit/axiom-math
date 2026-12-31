@@ -1,0 +1,68 @@
+name: NEXORA townhouse showcase
+on:
+  push:
+    branches: [feature/nexora-house-stairwell-fix]
+    paths:
+      - 'tools/houses/make_townhouse_showcase.py'
+      - '.github/workflows/nexora-townhouse-showcase.yml'
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Blender
+        run: |
+          timeout 75s sudo apt-get update -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 || echo "APT index refresh timed out; continuing with runner image indexes"
+          timeout 210s sudo apt-get install -y blender libegl1 libgl1 libxkbcommon0 libwayland-client0 python3-numpy
+      - name: Generate and render townhouse
+        run: blender -b --python-exit-code 1 --python tools/houses/make_townhouse_showcase.py -- /tmp/nexora-townhouse
+      - name: Validate exported GLB
+        run: |
+          python3 - <<'PY'
+          import json, os, struct
+          p='/tmp/nexora-townhouse/nexora_townhouse_showcase.glb'
+          b=open(p,'rb').read()
+          assert b[:4]==b'glTF' and struct.unpack('<I',b[4:8])[0]==2
+          assert struct.unpack('<I',b[8:12])[0]==len(b)
+          offset=12
+          gltf=None
+          while offset < len(b):
+              size, kind=struct.unpack_from('<II',b,offset)
+              offset += 8
+              chunk=b[offset:offset+size]
+              offset += size
+              if kind==0x4E4F534A:
+                  gltf=json.loads(chunk)
+                  break
+          assert gltf is not None, 'GLB JSON chunk missing'
+          names=[node.get('name','') for node in gltf.get('nodes',[])]
+          count=lambda prefix: sum(name.startswith(prefix) for name in names)
+          assert count('upper floor deck ') == 4, 'stairwell deck must be split into four sections'
+          assert count('upper floor oak deck') == 0, 'legacy solid upper floor deck still present'
+          assert count('stair oak tread') == 13, 'expected 13 stair treads including upper landing step'
+          assert count('opposite stair handrail') == 1, 'opposite stair handrail missing'
+          assert count('upper stairwell landing guard rail') == 1, 'landing guardrail missing'
+          assert count('ground partition doorway lintel') == 1, 'ground-floor doorway missing'
+          assert count('upper partition stair passage lintel') == 1, 'upper stair passage missing'
+          assert count('ground partition left pier') == 1 and count('ground partition right pier') == 1, 'ground partition segments missing'
+          assert count('upper partition left pier') == 1 and count('upper partition right pier') == 1, 'upper partition segments missing'
+          assert count('right upper side wall window pier') == 3, 'right-side window openings missing'
+          assert count('right upper side wall lower band') == 1 and count('right upper side wall upper band') == 1, 'right-side window bands missing'
+          assert count('individual overlapping terracotta roof tile') >= 300, 'roof tile set incomplete'
+          assert count('roof underlay plane') == 2, 'both roof underlay planes must be present'
+          assert count('chimney dark flue opening') == 1, 'chimney flue opening missing'
+          assert count('chimney stone crown') == 1, 'chimney crown missing'
+          preview='/tmp/nexora-townhouse/townhouse_preview.png'
+          cutaway='/tmp/nexora-townhouse/townhouse_interior_cutaway.png'
+          stair_view='/tmp/nexora-townhouse/townhouse_stairwell_side.png'
+          assert os.path.getsize(preview)>50000, 'exterior preview missing or too small'
+          assert os.path.getsize(cutaway)>50000, 'interior cutaway preview missing or too small'
+          assert os.path.getsize(stair_view)>50000, 'stairwell side preview missing or too small'
+          print('GLB structure, stairwell, guardrails, passages, roof, chimney and all previews PASS',len(b),len(names))
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nexora-townhouse-showcase
+          path: /tmp/nexora-townhouse/
+          if-no-files-found: error

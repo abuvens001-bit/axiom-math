@@ -1,7 +1,7 @@
 extends CharacterBody3D
 
 const BRAIN_SCRIPT = preload("res://scripts/npc_brain.gd")
-const HUMANOID_BODY_PATH := "res://assets/3d/base/man_base_character_rigged.glb"
+const VISUAL = preload("res://scripts/npc_visual.gd")
 
 var destination := Vector3.ZERO
 var has_destination := false
@@ -10,7 +10,6 @@ var speed := 4.0
 var body_mesh: MeshInstance3D
 var character_body: Node3D
 var character_animation_player: AnimationPlayer
-var walk_animation := ""
 var selection_ring: MeshInstance3D
 var brain
 var npc_role := "common_knight"
@@ -39,6 +38,10 @@ var last_navigation_state := "clear"
 var last_navigation_action := "forward"
 var last_progress_position := Vector3.ZERO
 var runtime_save_clock := 0.0
+var dialogue_label: Label3D
+var dialogue_remaining := 0.0
+var conversation_pause_remaining := 0.0
+const DIALOGUE_DURATION := 4.2
 const RUNTIME_SAVE_INTERVAL := 2.5
 # House doorways are about 0.9 m clear, so the body must be narrower than that.
 const BODY_RADIUS := 0.3
@@ -71,6 +74,19 @@ func _ready() -> void:
     body_mesh.material_override = mat
     add_child(body_mesh)
     _attach_humanoid_body()
+    dialogue_label = Label3D.new()
+    dialogue_label.name = "DialogueBubble"
+    dialogue_label.position = Vector3(0.0, 2.35, 0.0)
+    dialogue_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    dialogue_label.no_depth_test = true
+    dialogue_label.font_size = 30
+    dialogue_label.outline_size = 8
+    dialogue_label.pixel_size = 0.004
+    dialogue_label.width = 440.0
+    dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    dialogue_label.modulate = Color(1.0, 0.97, 0.82, 1.0)
+    dialogue_label.visible = false
+    add_child(dialogue_label)
 
     selection_ring = MeshInstance3D.new()
     var ring := TorusMesh.new()
@@ -86,63 +102,40 @@ func _ready() -> void:
     add_child(selection_ring)
 
 
-func _attach_humanoid_body() -> void:
-    # The same rigged humanoid body is shared by NPC archetypes; each keeps its own brain and memory.
-    if not ResourceLoader.exists(HUMANOID_BODY_PATH):
+func face_towards(target: Vector3) -> void:
+    var flat_target := Vector3(target.x, global_position.y, target.z)
+    if global_position.distance_squared_to(flat_target) <= 0.0001:
         return
-    var packed := load(HUMANOID_BODY_PATH) as PackedScene
-    if packed == null:
-        push_warning("Rigged humanoid body could not be loaded: " + HUMANOID_BODY_PATH)
-        return
-    var instance := packed.instantiate()
-    if not instance is Node3D:
-        instance.queue_free()
-        push_warning("Rigged humanoid root must be Node3D.")
-        return
-    character_body = instance as Node3D
-    character_body.name = "HumanoidVisual"
-    _remove_empty_mesh_nodes(character_body)
-    var bounds := _get_model_bounds(character_body)
-    if bounds.size.y <= 0.001:
-        character_body.queue_free()
-        character_body = null
-        push_warning("Rigged humanoid has no measurable mesh bounds; keeping capsule fallback.")
-        return
+    look_at(flat_target, Vector3.UP)
 
-    # Skinned GLBs must keep their authored armature scale. Mesh AABBs describe
-    # undeformed vertex data and can be much smaller than the final skeletal pose.
-    var has_skinned_mesh := false
-    for node in character_body.find_children("*", "MeshInstance3D", true, false):
-        if (node as MeshInstance3D).skin != null:
-            has_skinned_mesh = true
-            break
-    if has_skinned_mesh:
-        character_body.scale = Vector3.ONE
-        character_body.position = Vector3.ZERO
-    else:
-        var target_height := 1.85
-        var factor := target_height / bounds.size.y
-        character_body.scale = Vector3.ONE * factor
-        character_body.position = Vector3(0.0, -bounds.position.y * factor, 0.0)
+func pause_for_conversation(duration: float) -> void:
+    conversation_pause_remaining = maxf(conversation_pause_remaining, maxf(duration, 0.0))
+
+func end_conversation_pause() -> void:
+    conversation_pause_remaining = 0.0
+
+func show_dialogue_line(line: String) -> void:
+    if dialogue_label == null or line.strip_edges().is_empty():
+        return
+    dialogue_label.text = line
+    dialogue_label.visible = true
+    dialogue_remaining = DIALOGUE_DURATION
+
+func _attach_humanoid_body() -> void:
+    # Each brain has its own body; see npc_visual.gd for the pairing.
+    if character_body != null:
+        remove_child(character_body)
+        character_body.queue_free()
+        character_animation_player = null
+    character_body = VISUAL.create(npc_role, family_role)
+    if character_body == null:
+        body_mesh.visible = true # capsule fallback
+        return
     add_child(character_body)
     body_mesh.visible = false
-    var players := character_body.find_children("*", "AnimationPlayer", true, false)
-    if not players.is_empty():
-        character_animation_player = players[0] as AnimationPlayer
-        for clip in character_animation_player.get_animation_list():
-            if clip.to_lower().contains("walk"):
-                walk_animation = clip
-                break
+    character_animation_player = VISUAL.animation_player(character_body)
+    _update_body_animation(false)
 
-
-func _remove_empty_mesh_nodes(root: Node3D) -> void:
-    for node in root.find_children("*", "MeshInstance3D", true, false):
-        var mesh_instance := node as MeshInstance3D
-        if mesh_instance.mesh == null:
-            var parent := mesh_instance.get_parent()
-            if parent != null:
-                parent.remove_child(mesh_instance)
-            mesh_instance.free()
 
 func _get_model_bounds(root: Node3D) -> AABB:
     var result := AABB()
@@ -174,14 +167,8 @@ func _relative_transform(root: Node3D, node: Node3D) -> Transform3D:
 
 
 func _update_body_animation(moving: bool) -> void:
-    if character_animation_player == null or walk_animation.is_empty():
-        return
-    if moving:
-        if character_animation_player.current_animation != walk_animation:
-            character_animation_player.play(walk_animation)
-    elif character_animation_player.is_playing():
-        character_animation_player.stop()
-        character_animation_player.seek(0.0, true)
+    var clip: String = VISUAL.clip_for(moving, dialogue_remaining > 0.0, current_activity_action)
+    VISUAL.play(character_animation_player, clip, Vector2(velocity.x, velocity.z).length())
 
 
 func configure_npc(role: String, leader: Node3D = null, training_result: Dictionary = {}, unique_id: String = "npc", kinship_role: String = "villager") -> void:
@@ -189,6 +176,7 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
     npc_id = unique_id
     family_role = kinship_role
     commander = leader
+    _attach_humanoid_body()
     brain = BRAIN_SCRIPT.new(npc_role, npc_id)
     brain.set_identity(npc_id)
     _restore_runtime_state(brain.get_runtime_state())
@@ -202,12 +190,27 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
             (body_mesh.material_override as StandardMaterial3D).albedo_color = Color(0.24, 0.34, 0.72)
 
 func _physics_process(delta: float) -> void:
+    if dialogue_remaining > 0.0:
+        dialogue_remaining = maxf(0.0, dialogue_remaining - delta)
+        if dialogue_remaining <= 0.0 and dialogue_label != null:
+            dialogue_label.visible = false
     if brain != null:
         brain.advance_needs(delta, has_destination)
     runtime_save_clock += delta
     if runtime_save_clock >= RUNTIME_SAVE_INTERVAL:
         runtime_save_clock = 0.0
         _save_runtime_state()
+    if conversation_pause_remaining > 0.0:
+        conversation_pause_remaining = maxf(0.0, conversation_pause_remaining - delta)
+        velocity.x = 0.0
+        velocity.z = 0.0
+        if not is_on_floor():
+            velocity.y -= 9.8 * delta
+        elif velocity.y < 0.0:
+            velocity.y = 0.0
+        move_and_slide()
+        _update_body_animation(false)
+        return
     think_clock += delta
     if think_clock >= 1.5:
         think_clock = 0.0
@@ -238,6 +241,8 @@ func _physics_process(delta: float) -> void:
         navigation_reward_clock = 0.0
         if brain != null:
             brain.observe_gameplay(last_navigation_state, last_navigation_action, 2.0, "goal_reached", false)
+            if not pending_learning_state.is_empty() and not pending_learning_action.is_empty():
+                brain.observe_gameplay(pending_learning_state, pending_learning_action, 2.0, "goal_reached", false)
             brain.save_memory()
         pending_learning_state = ""
         pending_learning_action = ""
@@ -355,6 +360,9 @@ func _think() -> void:
             if schedule_key == current_schedule_key:
                 return
             current_schedule_key = schedule_key
+            # A mandatory routine supersedes any unfinished optional learning goal.
+            pending_learning_state = ""
+            pending_learning_action = ""
             current_activity = str(schedule.get("activity", ""))
             current_activity_action = str(schedule.get("action", ""))
             current_poi_id = str(schedule.get("poi_id", ""))
@@ -377,6 +385,8 @@ func _think() -> void:
         # Outside mandatory windows, clear an expired obligation once, then
         # preserve the autonomous goal until the NPC reaches it.
         if not current_schedule_key.is_empty():
+            pending_learning_state = ""
+            pending_learning_action = ""
             has_destination = false
             velocity.x = 0.0
             velocity.z = 0.0
@@ -400,20 +410,42 @@ func _think() -> void:
                     "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
                 }
                 _set_ai_destination(event_targets.get(event_action, home_position))
+                pending_learning_state = str(event_decision.get("state", ""))
+                pending_learning_action = event_action
                 brain.remember("urgent_autonomous_response", {"action": event_action})
                 return
         elif npc_role == "elite_commander":
-            if brain.morale < 0.35 or _squad_is_spread():
-                var urgent_decision: Dictionary = brain.decide({
-                    "squad_morale": brain.morale,
-                    "squad_spread": _squad_is_spread(),
-                    "supplies_low": false
-                })
-                if str(urgent_decision.get("action", "")) in ["rally_squad", "regroup_squad"]:
+            var urgent_context: Dictionary = {}
+            if village_world.has_method("get_village_context"):
+                urgent_context = village_world.call("get_village_context")
+            urgent_context["squad_morale"] = brain.morale
+            urgent_context["squad_spread"] = _squad_is_spread()
+            var supplies_low := bool(urgent_context.get("supplies_low", false))
+            if brain.morale < 0.35 or _squad_is_spread() or supplies_low:
+                var urgent_decision: Dictionary = brain.decide(urgent_context)
+                var urgent_action := str(urgent_decision.get("action", ""))
+                if urgent_action == "return_to_camp":
+                    _set_ai_destination(home_position)
+                    pending_learning_state = str(urgent_decision.get("state", ""))
+                    pending_learning_action = urgent_action
+                    brain.remember("urgent_autonomous_response", {"action": urgent_action, "reason": urgent_decision.get("reason", "")})
+                    return
+                if urgent_action in ["rally_squad", "regroup_squad"]:
+                    var urgent_state := str(urgent_decision.get("state", ""))
+                    if not urgent_state.is_empty():
+                        brain.observe_gameplay(urgent_state, urgent_action, 1.0, "squad_order_issued", false)
+                        brain.save_memory()
                     _issue_guard_order()
                     return
         elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
-            _set_ai_destination(commander.global_position + Vector3(2.0, 0.0, 2.0))
+            var follow_context := {"commander_visible":true, "commander_distance":global_position.distance_to(commander.global_position)}
+            var follow_decision: Dictionary = brain.decide(follow_context, 0.06)
+            # Squad cohesion is a hard safety constraint; learned preferences cannot leave a distant knight behind.
+            var follow_action := "follow_commander"
+            var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
+            _set_ai_destination(follow_point)
+            pending_learning_state = str(follow_decision.get("state", ""))
+            pending_learning_action = follow_action
             return
 
         if village_world.has_method("get_npc_autonomous_goal"):
@@ -434,16 +466,9 @@ func _think() -> void:
     if npc_role == "village_family":
         if village_world != null:
             context = village_world.call("get_village_context")
-        var family_state := str(context.get("event", "daily_routine"))
-        var family_decision: Dictionary = brain.decide(context)
+        var family_decision: Dictionary = brain.decide(context, 0.06)
+        var family_state := str(family_decision.get("state", context.get("event", "daily_routine")))
         var family_action := str(family_decision["action"])
-        var learned_action: String = brain.choose_gameplay_action(
-            family_state,
-            ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
-            family_action
-        )
-        if family_state == "daily_routine" and float(brain.gameplay_q.get(family_state + "|" + learned_action, 0.0)) > 0.05:
-            family_action = learned_action
         var family_targets := {
             "return_home": home_position,
             "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
@@ -452,30 +477,53 @@ func _think() -> void:
             "gather_food": home_position + Vector3(2.0, 0.0, -3.0)
         }
         var target: Vector3 = family_targets.get(family_action, home_position)
+        _set_ai_destination(target)
         pending_learning_state = family_state
         pending_learning_action = family_action
-        _set_ai_destination(target)
         return
     if npc_role == "elite_commander":
+        if village_world != null and village_world.has_method("get_village_context"):
+            context = village_world.call("get_village_context")
         context["squad_morale"] = brain.morale
         context["squad_spread"] = _squad_is_spread()
-        context["supplies_low"] = false
-        var decision: Dictionary = brain.decide(context)
-        match decision["action"]:
+        var decision: Dictionary = brain.decide(context, 0.06)
+        var commander_action := str(decision.get("action", "patrol_home"))
+        pending_learning_state = str(decision.get("state", ""))
+        pending_learning_action = commander_action
+        match commander_action:
             "regroup_squad", "rally_squad":
+                if not pending_learning_state.is_empty():
+                    brain.observe_gameplay(pending_learning_state, commander_action, 1.0, "squad_order_issued", false)
+                    brain.save_memory()
+                pending_learning_state = ""
+                pending_learning_action = ""
                 _issue_guard_order()
             "return_to_camp":
                 _set_ai_destination(home_position)
+                pending_learning_state = str(decision.get("state", ""))
+                pending_learning_action = commander_action
             _:
                 _patrol_next_point()
+                pending_learning_state = str(decision.get("state", ""))
+                pending_learning_action = commander_action
     else:
         if commander != null and is_instance_valid(commander):
             context["commander_visible"] = true
             context["commander_distance"] = global_position.distance_to(commander.global_position)
         var decision: Dictionary = brain.decide(context)
-        if decision["action"] == "follow_commander" and commander != null and is_instance_valid(commander):
+        var knight_action := str(decision.get("action", "guard_post"))
+        pending_learning_state = str(decision.get("state", ""))
+        pending_learning_action = knight_action
+        if knight_action == "follow_commander" and commander != null and is_instance_valid(commander):
             var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
             _set_ai_destination(follow_point)
+            pending_learning_state = str(decision.get("state", ""))
+            pending_learning_action = knight_action
+        elif not pending_learning_state.is_empty():
+            brain.observe_gameplay(pending_learning_state, knight_action, 0.5, "guard_post", false)
+            brain.save_memory()
+            pending_learning_state = ""
+            pending_learning_action = ""
 
 func _squad_is_spread() -> bool:
     for unit in get_tree().get_nodes_in_group("units"):

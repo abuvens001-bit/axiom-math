@@ -35,6 +35,8 @@ func _run_tests() -> void:
 
     var knight_order: Dictionary = knight.decide({"order": "hold_position"})
     _check(knight_order["action"] == "follow_order", "ordinary knight prioritizes an explicit order")
+    _check(not knight.call("_should_explore", "daily_routine", 0.0), "zero exploration rate keeps policy decisions deterministic")
+    _check(knight.call("_should_explore", "daily_routine", 1.0), "full exploration rate reliably activates the exploration branch")
 
     var commander_patrol: Dictionary = commander.decide({})
     _check(commander_patrol["action"] == "patrol_home", "commander selects a patrol when the squad is stable")
@@ -47,6 +49,23 @@ func _run_tests() -> void:
 
     var commander_return: Dictionary = commander.decide({"supplies_low": true})
     _check(commander_return["action"] == "return_to_camp", "commander selects camp return when supplies are low")
+
+    var protected_family = BRAIN_SCRIPT.new("village_family", "protected_family_test")
+    protected_family.gameplay_q["neighbor_needs_help|return_home"] = 10.0
+    var urgent_family_decision: Dictionary = protected_family.decide({"event":"neighbor_needs_help", "neighbor_needs_help":true})
+    _check(urgent_family_decision["action"] == "help_neighbor", "learned preferences cannot suppress an urgent neighbor-help event")
+    var protected_weather: Dictionary = protected_family.decide({"event":"weather_bad", "weather_bad":true})
+    _check(protected_weather["action"] == "seek_shelter", "learned preferences cannot override an urgent weather-shelter response")
+    var protected_commander = BRAIN_SCRIPT.new("elite_commander", "protected_commander_test")
+    protected_commander.gameplay_q["commander_m1.0_s0_f1|patrol_home"] = 10.0
+    var protected_supplies: Dictionary = protected_commander.decide({"squad_morale":1.0, "squad_spread":false, "supplies_low":true})
+    _check(protected_supplies["action"] == "return_to_camp", "learned preferences cannot override a critical supplies shortage")
+    protected_commander.gameplay_q["commander_m0.2_s0_f0|patrol_home"] = 10.0
+    var protected_morale: Dictionary = protected_commander.decide({"squad_morale":0.2, "squad_spread":false, "supplies_low":false})
+    _check(protected_morale["action"] == "rally_squad", "learned preferences cannot override a low-morale squad rally")
+    protected_commander.gameplay_q["commander_m1.0_s1_f0|patrol_home"] = 10.0
+    var protected_formation: Dictionary = protected_commander.decide({"squad_morale":1.0, "squad_spread":true, "supplies_low":false})
+    _check(protected_formation["action"] == "regroup_squad", "learned preferences cannot override squad cohesion recovery")
 
     for i in range(25):
         knight.remember("test", i)

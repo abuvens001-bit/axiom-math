@@ -3,6 +3,8 @@ extends Node3D
 const UNIT_SCRIPT = preload("res://scripts/unit.gd")
 const NPC_FACTORY = preload("res://scripts/npc_factory.gd")
 const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
+const NPC_CONVERSATION_SCRIPT = preload("res://scripts/npc_conversation.gd")
+var npc_conversation := NPC_CONVERSATION_SCRIPT.new()
 const WORLD_SAVE_ID := "nexora_village_world"
 const WORLD_SAVE_ROLE := "village_world"
 const BUILDING_SCRIPT = preload("res://scripts/building.gd")
@@ -158,6 +160,8 @@ var village_event_clock := 0.0
 var village_event_index := 0
 var village_time_minutes := 6.0 * 60.0
 var village_pois: Dictionary = {}
+var dialogue_queue: Array[Dictionary] = []
+var active_dialogue_npcs: Dictionary = {}
 var erosion_noise := FastNoiseLite.new()
 var terrain
 var vegetation
@@ -203,6 +207,7 @@ func _process(delta: float) -> void:
     if detail_clock >= 0.2 and camera != null:
         detail_clock = 0.0
         _update_house_detail()
+    _advance_dialogue_queue(delta)
     world_save_clock += delta
     if world_save_clock >= WORLD_SAVE_INTERVAL:
         world_save_clock = 0.0
@@ -225,6 +230,26 @@ func get_village_context() -> Dictionary:
         "supplies_low": village_event == "supplies_low",
         "event": village_event
     }
+
+func get_npc_conversation_poi(a: Node3D, b: Node3D) -> String:
+    if a == null or b == null:
+        return "default"
+    var poi_a := str(a.get("current_poi_id"))
+    var poi_b := str(b.get("current_poi_id"))
+    if not poi_a.is_empty() and poi_a == poi_b:
+        return poi_a
+    var midpoint := (a.global_position + b.global_position) * 0.5
+    var nearest_id := "default"
+    var nearest_distance := INF
+    for poi_id in village_pois:
+        var marker: Node3D = village_pois[poi_id]
+        if marker == null or not is_instance_valid(marker):
+            continue
+        var distance := Vector2(midpoint.x, midpoint.z).distance_to(Vector2(marker.global_position.x, marker.global_position.z))
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_id = str(poi_id)
+    return nearest_id if nearest_distance <= 14.0 else "default"
 
 func _setup_erosion_noise() -> void:
     # Domain-warped multi-octave noise creates natural ridges, valleys and eroded slopes.
@@ -964,46 +989,152 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
         "mandatory":false
     }
 
+func _advance_dialogue_queue(delta: float) -> void:
+    if dialogue_queue.is_empty():
+        return
+    # Process one queued line at a time so a long frame cannot reorder turns.
+    var entry: Dictionary = dialogue_queue[0]
+    entry["remaining"] = float(entry.get("remaining", 0.0)) - delta
+    if float(entry["remaining"]) <= 0.0:
+        var speaker: Node = entry.get("npc") as Node
+        if speaker != null and is_instance_valid(speaker) and speaker.has_method("show_dialogue_line"):
+            speaker.call("show_dialogue_line", str(entry.get("line", "")))
+        dialogue_queue.pop_front()
+        var conversation_id := str(entry.get("conversation_id", ""))
+        if not conversation_id.is_empty():
+            var conversation_still_queued := false
+            for pending in dialogue_queue:
+                if str(pending.get("conversation_id", "")) == conversation_id:
+                    conversation_still_queued = true
+                    break
+            if not conversation_still_queued:
+                var participant_a_id := str(entry.get("participant_a", ""))
+                var participant_b_id := str(entry.get("participant_b", ""))
+                active_dialogue_npcs.erase(participant_a_id)
+                active_dialogue_npcs.erase(participant_b_id)
+                # Release the physical pause at the exact final turn, even if frame timing drifted.
+                for resident in units:
+                    if resident == null or not is_instance_valid(resident):
+                        continue
+                    var resident_id := str(resident.get("npc_id"))
+                    if resident_id == participant_a_id or resident_id == participant_b_id:
+                        if resident.has_method("end_conversation_pause"):
+                            resident.call("end_conversation_pause")
+    else:
+        dialogue_queue[0] = entry
+
+func is_npc_in_active_dialogue(npc: Node) -> bool:
+    if npc == null or not is_instance_valid(npc):
+        return false
+    return active_dialogue_npcs.has(str(npc.get("npc_id")))
+
 func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
+        return
+    var a: Variant = npc.get("brain")
+    # Do not pull residents away from a scheduled or urgent destination to make small talk.
+    if bool(npc.get("has_destination")):
+        return
+    if a == null or not a.can_start_social_encounter() or is_npc_in_active_dialogue(npc):
         return
     var nearest: Node = null
     var nearest_distance := 3.2
     for other in units:
         if other == npc or not is_instance_valid(other):
             continue
+        var other_brain: Variant = other.get("brain")
+        if bool(other.get("has_destination")):
+            continue
+        if other_brain == null or not other_brain.can_start_social_encounter() or is_npc_in_active_dialogue(other):
+            continue
+        # Conversations happen only when both residents are physically together.
         var distance: float = npc.global_position.distance_to(other.global_position)
         if distance < nearest_distance:
             nearest = other
             nearest_distance = distance
     if nearest == null:
         return
-    var a: Variant = npc.get("brain")
     var b: Variant = nearest.get("brain")
-    if a == null or b == null:
+    if b == null:
         return
-    if not a.can_start_social_encounter() or not b.can_start_social_encounter():
+    var context := get_village_context()
+    context["poi_id"] = get_npc_conversation_poi(npc as Node3D, nearest as Node3D)
+    context["speaker_activity"] = str(npc.get("current_activity_action"))
+    context["listener_activity"] = str(nearest.get("current_activity_action"))
+    var exchange: Dictionary = npc_conversation.create_exchange(npc, nearest, context)
+    if exchange.is_empty():
         return
     a.mark_social_encounter()
     b.mark_social_encounter()
-    var relationship: float = float(a.get_relationship(str(nearest.get("npc_id"))))
-    var tense: bool = float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15
+    if npc.has_method("face_towards"):
+        npc.call("face_towards", nearest.global_position)
+    if nearest.has_method("face_towards"):
+        nearest.call("face_towards", npc.global_position)
+    var other_id := str(nearest.get("npc_id"))
+    var self_id := str(npc.get("npc_id"))
+    var relationship: float = float(a.get_relationship(other_id))
+    var tense := bool(exchange.get("tense", false)) or (float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15)
+    var conversation_tone := "tense" if tense else str(exchange.get("tone", "neutral"))
     if tense:
-        # A tense encounter can become a disagreement; it is remembered by both sides.
-        a.update_relationship(str(nearest.get("npc_id")), -0.035)
-        b.update_relationship(str(npc.get("npc_id")), -0.035)
-        a.stress = minf(1.0, float(a.stress) + 0.08)
-        b.stress = minf(1.0, float(b.stress) + 0.08)
-        a.remember("disagreement", {"with": str(nearest.get("npc_id")), "cause": "both_residents_under_stress"})
-        b.remember("disagreement", {"with": str(npc.get("npc_id")), "cause": "both_residents_under_stress"})
+        a.update_relationship(other_id, -0.025)
+        b.update_relationship(self_id, -0.025)
+        a.stress = minf(1.0, float(a.stress) + 0.035)
+        b.stress = minf(1.0, float(b.stress) + 0.035)
+        a.remember("disagreement", {"with": other_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
+        b.remember("disagreement", {"with": self_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
     else:
-        var positive_delta := 0.018 if relationship >= -0.25 else 0.008
-        a.update_relationship(str(nearest.get("npc_id")), positive_delta)
-        b.update_relationship(str(npc.get("npc_id")), positive_delta)
-        a.satisfy_need("social", 0.12)
-        b.satisfy_need("social", 0.08)
-        a.remember("conversation_encounter", {"with": str(nearest.get("npc_id")), "relationship": a.get_relationship(str(nearest.get("npc_id")))})
-        b.remember("conversation_encounter", {"with": str(npc.get("npc_id")), "relationship": b.get_relationship(str(npc.get("npc_id")))})
+        var tone := str(exchange.get("tone", "neutral"))
+        var positive_delta := 0.012 if tone in ["warm", "playful"] else (0.006 if tone == "neutral" else 0.002)
+        if relationship < -0.25:
+            positive_delta *= 0.5
+        a.update_relationship(other_id, positive_delta)
+        b.update_relationship(self_id, positive_delta)
+        var social_gain := 0.10 if tone in ["warm", "playful"] else (0.06 if tone == "neutral" else 0.025)
+        a.satisfy_need("social", social_gain)
+        b.satisfy_need("social", social_gain * 0.8)
+    var topic := str(exchange.get("topic", "разговор"))
+    var event_name := str(exchange.get("event", "daily_routine"))
+    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "event": event_name, "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": conversation_tone, "memory_reference": str(exchange.get("memory_reference", ""))})
+    b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "event": event_name, "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": conversation_tone, "memory_reference": str(exchange.get("memory_reference", ""))})
+    var turns_for_memory: Array = exchange.get("turns", [])
+    for turn_index in range(2, turns_for_memory.size()):
+        var memory_turn: Dictionary = turns_for_memory[turn_index]
+        var memory_brain: Variant = a if int(memory_turn.get("participant", 0)) == 0 else b
+        var memory_other_id := other_id if int(memory_turn.get("participant", 0)) == 0 else self_id
+        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "event": event_name, "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": conversation_tone})
+    var turns: Array = exchange.get("turns", [])
+    if turns.is_empty():
+        turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
+    var turn_delay := float(exchange.get("duration", 1.9))
+    var pause_duration := turn_delay * float(maxi(1, turns.size() - 1)) + 0.25
+    # Account for other pairs already waiting in the global turn queue.
+    for pending_line in dialogue_queue:
+        pause_duration += maxf(0.0, float(pending_line.get("remaining", 0.0)))
+    if npc.has_method("pause_for_conversation"):
+        npc.call("pause_for_conversation", pause_duration)
+    if nearest.has_method("pause_for_conversation"):
+        nearest.call("pause_for_conversation", pause_duration)
+    var conversation_ids := [self_id, other_id]
+    conversation_ids.sort()
+    var conversation_id := str(conversation_ids[0]) + "|" + str(conversation_ids[1])
+    if turns.size() > 1:
+        active_dialogue_npcs[self_id] = conversation_id
+        active_dialogue_npcs[other_id] = conversation_id
+    for turn_index in range(1, turns.size()):
+        var turn: Dictionary = turns[turn_index]
+        var participant := npc if int(turn.get("participant", 0)) == 0 else nearest
+        dialogue_queue.append({
+            "npc": participant,
+            "line": str(turn.get("line", "")),
+            "remaining": turn_delay,
+            "conversation_id": conversation_id,
+            "participant_a": self_id,
+            "participant_b": other_id
+        })
+    if npc.has_method("show_dialogue_line") and not turns.is_empty():
+        npc.call("show_dialogue_line", str(turns[0].get("line", "")))
+    a.save_memory()
+    b.save_memory()
 
 func _spawn_starting_units() -> void:
     var commander := NPC_FACTORY.spawn(self, {
