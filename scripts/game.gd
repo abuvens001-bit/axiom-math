@@ -157,6 +157,7 @@ var village_event_clock := 0.0
 var village_event_index := 0
 var village_time_minutes := 6.0 * 60.0
 var village_pois: Dictionary = {}
+var dialogue_queue: Array[Dictionary] = []
 var erosion_noise := FastNoiseLite.new()
 var motion_blur_material: ShaderMaterial
 var previous_camera_position := Vector3.ZERO
@@ -187,6 +188,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     _update_motion_blur(delta)
+    _advance_dialogue_queue(delta)
     world_save_clock += delta
     if world_save_clock >= WORLD_SAVE_INTERVAL:
         world_save_clock = 0.0
@@ -943,6 +945,18 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
         "mandatory":false
     }
 
+func _advance_dialogue_queue(delta: float) -> void:
+    for index in range(dialogue_queue.size() - 1, -1, -1):
+        var entry: Dictionary = dialogue_queue[index]
+        entry["remaining"] = float(entry.get("remaining", 0.0)) - delta
+        if float(entry["remaining"]) <= 0.0:
+            var speaker: Node = entry.get("npc") as Node
+            if speaker != null and is_instance_valid(speaker) and speaker.has_method("show_dialogue_line"):
+                speaker.call("show_dialogue_line", str(entry.get("line", "")))
+            dialogue_queue.remove_at(index)
+        else:
+            dialogue_queue[index] = entry
+
 func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
         return
@@ -991,8 +1005,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense})
     if npc.has_method("show_dialogue_line"):
         npc.call("show_dialogue_line", str(exchange.get("speaker_line", "")))
-    if nearest.has_method("show_dialogue_line"):
-        nearest.call("show_dialogue_line", str(exchange.get("listener_line", "")))
+    dialogue_queue.append({"npc": nearest, "line": str(exchange.get("listener_line", "")), "remaining": 1.8})
     a.save_memory()
     b.save_memory()
 
