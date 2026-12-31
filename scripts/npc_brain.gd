@@ -173,15 +173,21 @@ func _trained_action(state: String, fallback: String) -> String:
 
 func _rule_based_decision(context: Dictionary) -> Dictionary:
     if role == "village_family":
-        var family_state := str(context.get("event", "daily_routine"))
+        var family_state := str(context.get("event", ""))
         if bool(context.get("neighbor_needs_help", false)):
+            family_state = "neighbor_needs_help"
             return {"action":"help_neighbor", "reason":"neighbor_needs_help", "state":family_state}
         if bool(context.get("weather_bad", false)):
+            family_state = "weather_bad"
             return {"action":"seek_shelter", "reason":"weather_bad", "state":family_state}
         if bool(context.get("family_separated", false)):
+            family_state = "family_separated"
             return {"action":"regroup_family", "reason":"family_separated", "state":family_state}
         if bool(context.get("supplies_low", false)):
+            family_state = "supplies_low"
             return {"action":"gather_food", "reason":"supplies_low", "state":family_state}
+        if family_state.is_empty():
+            family_state = "daily_routine"
         return {"action":"return_home", "reason":"daily_routine", "state":family_state}
 
     if role == "elite_commander":
@@ -190,7 +196,7 @@ func _rule_based_decision(context: Dictionary) -> Dictionary:
         var supplies_low := bool(context.get("supplies_low", false))
         var commander_state := "commander_m%.1f_s%d_f%d" % [squad_morale, int(squad_spread), int(supplies_low)]
         if squad_morale < 0.35:
-            return {"action":"rally_squad", "reason":"morale_low", "state":commander_state}
+            return {"action":"rally_squad", "reason":"morale_low", "state":knight_state}
         if supplies_low:
             return {"action":"return_to_camp", "reason":"supplies_low", "state":commander_state}
         if squad_spread:
@@ -200,7 +206,7 @@ func _rule_based_decision(context: Dictionary) -> Dictionary:
     if not str(context.get("order", "")).is_empty():
         return {"action":"follow_order", "reason":"commander_order", "state":""}
     if bool(context.get("commander_visible", false)):
-        var commander_state := "knight_commander_far" if float(context.get("commander_distance", 0.0)) > 5.0 else "knight_commander_near"
+        var knight_state := "knight_commander_far" if float(context.get("commander_distance", 0.0)) > 5.0 else "knight_commander_near"
         if float(context.get("commander_distance", 0.0)) > 5.0:
             return {"action":"follow_commander", "reason":"keep_together", "state":commander_state}
         return {"action":"guard_post", "reason":"commander_near", "state":commander_state}
