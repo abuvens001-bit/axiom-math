@@ -762,8 +762,9 @@ def merchant(h):
                            -1.72, 1.62, 0.72, 1.48)
     # Guard the landing edge beside the stair run at y=+1.10. Add a
     # matching physics volume: decorative railing meshes alone do not stop NPCs.
-    h.railing(-1.72, 1.62, 0.25, 2.95)
-    h.block((-0.05, 0.25, 3.35), (3.34, 0.10, 0.8))
+    # The left end stays open: the stair arrives there.
+    h.railing(-1.1, 1.62, 0.25, 2.95)
+    h.block((0.26, 0.25, 3.35), (2.72, 0.10, 0.8))
     h.floor(-2.5, -1.6, 0.74, 1.57, top=2.95, thick=0.16, solid=True)
     opening = {"kind": "open", "at": 0.0, "w": 1.32, "z0": 2.95, "z1": 4.4}
     h.room_shell("plaster_white", -2.5, 2.5, -1.73, 1.57, 2.81, 4.85,
@@ -785,7 +786,6 @@ def merchant(h):
     h.table(-1.0, -0.4, 1.1, 0.65, z=2.95)
     h.stool(-1.0, -1.05, z=2.95)
     h.stool(-1.0, 0.25, z=2.95)
-    h.chest(-2.15, -0.2, z=2.95)
     h.rug(-0.1, -0.9, 1.2, 0.9, z=2.95)
     h.railing(-1.15, 2.42, 0.71, 2.95)  # guard along the open stairwell
     h.block((0.635, 0.71, 3.35), (3.57, 0.08, 0.85))
