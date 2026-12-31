@@ -56,6 +56,7 @@ func _run_test() -> void:
     npc.call("show_dialogue_line", "Проверка разговора")
     var bubble := npc.get_node_or_null("DialogueBubble") as Label3D
     _check(bubble != null and bubble.visible and bubble.text == "Проверка разговора", "NPC displays a visible world-space dialogue bubble")
+    _check(bubble != null and bubble.autowrap_mode == TextServer.AUTOWRAP_WORD_SMART and bubble.width > 0.0, "long NPC dialogue lines wrap inside a readable world-space bubble")
 
     var partner := UNIT_SCRIPT.new() as CharacterBody3D
     partner.name = "ConversationTestPartner"
