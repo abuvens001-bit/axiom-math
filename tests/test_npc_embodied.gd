@@ -165,9 +165,9 @@ func _run_test() -> void:
     brain_a.relationships["conversation_test_b"] = 0.0
     brain_b.relationships["conversation_test_a"] = 0.0
 
-    var original_curiosity_b := float(brain_b.personality.get("curiosity", 0.5))
-    var original_discipline_b := float(brain_b.personality.get("discipline", 0.5))
-    var original_sociability_b := float(brain_b.personality.get("sociability", 0.5))
+    var strategy_original_curiosity_b := float(brain_b.personality.get("curiosity", 0.5))
+    var strategy_original_discipline_b := float(brain_b.personality.get("discipline", 0.5))
+    var strategy_original_sociability_b := float(brain_b.personality.get("sociability", 0.5))
     brain_b.personality["curiosity"] = 0.95
     _check(str(CONVERSATION_SCRIPT.new(31).call("_choose_response_strategy", "question", "new", brain_b)) == "investigate_question", "curious listeners choose to investigate rather than give an unsupported answer")
     brain_b.personality["discipline"] = 0.95
