@@ -84,6 +84,13 @@ func _run_test() -> void:
     brain_a.remember("npc_dialogue", {"with": "conversation_test_b", "topic": "урожае", "line": "Мы уже обсуждали грядки."})
     var memory_exchange: Dictionary = CONVERSATION_SCRIPT.new(7).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(str(memory_exchange.get("memory_reference", "")) == "урожае", "conversation engine retrieves a real shared topic from NPC long-term memory")
+    var memory_referenced_in_speech := false
+    for seed in range(1, 80):
+        var recalled: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
+        if str(recalled.get("speaker_line", "")).contains("урожае"):
+            memory_referenced_in_speech = true
+            break
+    _check(memory_referenced_in_speech, "NPC sometimes brings a remembered shared subject back into the actual spoken dialogue")
     brain_a.relationships["conversation_test_b"] = -0.8
     brain_b.relationships["conversation_test_a"] = -0.8
     brain_a.stress = 0.85
