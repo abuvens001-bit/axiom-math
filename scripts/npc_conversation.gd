@@ -58,6 +58,13 @@ const EVENT_LINES := {
     "supplies_low":["Припасы заканчиваются быстрее, чем хотелось бы.","Нужно внимательнее следить за запасами, иначе скоро будет трудно."]
 }
 
+const EVENT_REPLIES := {
+    "neighbor_needs_help":["Кого именно нужно поддержать? Я могу сходить и узнать, что им требуется.","Давай разделим работу: один узнает, что случилось, другой подготовит помощь."],
+    "weather_bad":["Сначала проверю крышу и укрою то, что осталось на улице.","Согласен. Лучше перенести дела снаружи и предупредить жителей."],
+    "family_separated":["Я попробую найти остальных членов семьи и передать им খবর.","Давай узнаем, где они сейчас, и поможем им встретиться."],
+    "supplies_low":["Нужно проверить кладовую и понять, чего не хватает в первую очередь.","Я могу помочь пересчитать запасы и найти, чем пополнить их."]
+}
+
 func _init(seed_value: int = 0) -> void:
     if seed_value == 0:
         rng.randomize()
@@ -191,20 +198,23 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     if memory_reference.is_empty():
         memory_reference = _last_shared_topic(brain_b, id_a)
     var references_memory := false
+    var event_driven := false
     if not memory_reference.is_empty() and rng.randf() < 0.34:
         opener = "Кстати, мы уже говорили о теме «%s». Появилось что-то новое?" % memory_reference
         references_memory = true
-    elif EVENT_LINES.has(event) and rng.randf() < 0.42:
+    elif EVENT_LINES.has(event):
+        # A live world event outranks small talk, jokes and routine activity chatter.
         opener = _pick_not_recent(EVENT_LINES[event], history)
+        event_driven = true
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
-    if not tense and not references_memory and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
+    if not tense and not references_memory and not event_driven and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
         opener = _pick_not_recent(humor_lines, history)
         humor = true
     var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
-    if not tense and not references_memory and not humor and not activity_line.is_empty() and rng.randf() < 0.22:
+    if not tense and not references_memory and not event_driven and not humor and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
-    elif not tense and not references_memory and not humor and not personal_line.is_empty() and rng.randf() < 0.28:
+    elif not tense and not references_memory and not event_driven and not humor and not personal_line.is_empty() and rng.randf() < 0.28:
         opener = personal_line
     var intent := _classify_intent(opener)
     var reply := _pick_not_recent(data["replies"], history)
@@ -214,6 +224,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var listener_personal := _personal_context_line(brain_b)
     if tense:
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
+    elif event_driven:
+        reply = _pick_not_recent(EVENT_REPLIES[event], history)
     elif humor:
         reply = HUMOR_REPLIES[rng.randi_range(0, HUMOR_REPLIES.size() - 1)]
     elif references_memory:
@@ -254,6 +266,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "humor": humor,
         "tense": tense,
         "memory_reference": memory_reference,
+        "event": event,
+        "event_driven": event_driven,
         "turns": turns,
         "duration": 1.9
     }
