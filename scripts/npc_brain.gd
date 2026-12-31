@@ -214,7 +214,17 @@ func observe_gameplay(state: String, action: String, reward: float, next_state: 
     if persist:
         save_memory()
 
-func choose_gameplay_action(state: String, candidates: Array, fallback: String) -> String:
+func choose_gameplay_action(state: String, candidates: Array, fallback: String, exploration_rate: float = 0.0) -> String:
+    if candidates.is_empty():
+        return fallback
+    var bounded_exploration := clampf(exploration_rate, 0.0, 1.0)
+    if bounded_exploration > 0.0:
+        # Deterministic epsilon-greedy exploration: reproducible in tests, varied across NPCs and episodes.
+        var exploration_key := npc_id + "|" + state + "|" + str(experience_points) + "|explore"
+        var exploration_roll := float(posmod(hash(exploration_key), 10000)) / 10000.0
+        if exploration_roll < bounded_exploration:
+            var choice_key := npc_id + "|" + state + "|" + str(experience_points) + "|choice"
+            return str(candidates[posmod(hash(choice_key), candidates.size())])
     var best_action := fallback
     var best_score := -INF
     for candidate in candidates:
