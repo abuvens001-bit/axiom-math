@@ -149,6 +149,8 @@ var stone := 100
 var economy_clock := 0.0
 var world_reset_pending := false
 var placing_kind := ""
+const UPGRADE := "upgrade" # placing_kind while choosing a building to improve
+var newcomers := 0 # residents who settled after the starting five
 var build_button: Button
 var build_menu: VBoxContainer
 var camera: Camera3D
@@ -203,6 +205,9 @@ func _ready() -> void:
     _create_village_pois()
     _load_world_state()
     _spawn_starting_units()
+    for index in range(newcomers):
+        _spawn_newcomer(index)
+    _assign_households()
     _update_hud()
     quality = QUALITY_SCRIPT.new()
     add_child(quality)
@@ -452,10 +457,11 @@ func _make_lighting() -> void:
     # Height fog and sky scattering approximate atmospheric perspective on mobile renderers.
     environment.fog_enabled = true
     environment.fog_light_color = Color(0.63, 0.73, 0.82)
-    environment.fog_density = 0.0022
+    environment.fog_density = 0.0009
     environment.fog_sun_scatter = 0.12
-    environment.fog_aerial_perspective = 0.2
+    environment.fog_aerial_perspective = 0.08
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 0.9
     env.environment = environment
     add_child(env)
 
@@ -552,6 +558,14 @@ func _make_ui() -> void:
     new_world.custom_minimum_size = Vector2(150, 46)
     new_world.pressed.connect(confirm.popup_centered)
     layer.add_child(new_world)
+
+    var upgrade := Button.new()
+    upgrade.name = "UpgradeButton"
+    upgrade.text = "Улучшить"
+    upgrade.position = Vector2(670, 82)
+    upgrade.custom_minimum_size = Vector2(150, 46)
+    upgrade.pressed.connect(begin_upgrade)
+    layer.add_child(upgrade)
 
     build_menu = VBoxContainer.new()
     build_menu.name = "BuildMenu"
@@ -882,6 +896,12 @@ func perform_npc_activity(npc: Node, action: String) -> void:
         "gather_and_cut_wood":
             wood += 1
             if brain != null: brain.record_experience("wood_work", {"wood_produced": 1})
+        "quarry_stone":
+            stone += 1
+            if brain != null: brain.record_experience("quarry_work", {"stone_produced": 1})
+        "trade_goods":
+            gold += 1
+            if brain != null: brain.record_experience("trade_work", {"gold_earned": 1})
         "study_and_play":
             if brain != null: brain.record_experience("learning_and_play", {"location": "schoolyard"})
         "patrol_and_command":
@@ -948,10 +968,13 @@ func get_npc_schedule(npc: Node) -> Dictionary:
         "commander_01": "home_commander",
         "knight_01": "home_knight"
     }
-    var home := str(home_by_id.get(npc_id, "village_square"))
+    var home := str(npc.get_meta("home_poi", home_by_id.get(npc_id, "village_square")))
     var work := "work_schoolyard"
     var work_action := "study_and_play"
-    if npc_id == "family_parent_a":
+    if npc.has_meta("work_poi"):
+        work = str(npc.get_meta("work_poi"))
+        work_action = str(npc.get_meta("work_action"))
+    elif npc_id == "family_parent_a":
         work = "work_garden"
         work_action = "tend_crops"
     elif npc_id == "family_parent_b":
@@ -1017,7 +1040,7 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
         "commander_01": "home_commander",
         "knight_01": "home_knight"
     }
-    var home := str(home_by_id.get(npc_id, "village_square"))
+    var home := str(npc.get_meta("home_poi", home_by_id.get(npc_id, "village_square")))
     var choices: Array[Dictionary] = []
     if role == "village_family":
         choices = [
@@ -1025,7 +1048,7 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
             {"poi_id":home,"action":"rest_at_home","need":"energy"},
             {"poi_id":"family_shelter","action":"relax","need":"calm"},
             {"poi_id":"village_square","action":"socialize","need":"social"},
-            {"poi_id":"work_garden","action":"help_garden","need":"duty"},
+            {"poi_id":str(npc.get_meta("work_poi", "work_garden")),"action":"help_garden","need":"duty"},
             {"poi_id":"work_schoolyard","action":"visit_schoolyard","need":"curiosity"},
             {"poi_id":"work_training_yard","action":"watch_training","need":"curiosity"}
         ]
@@ -1348,6 +1371,10 @@ func _ground_under(screen_pos: Vector2) -> Vector3:
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     var collider = hit.get("collider") if not hit.is_empty() else null
+    if placing_kind == UPGRADE:
+        if not hit.is_empty():
+            upgrade_at(hit.position)
+        return
     if not placing_kind.is_empty():
         if not hit.is_empty():
             place_building(placing_kind, hit.position)
@@ -1488,6 +1515,73 @@ func begin_placement(kind: String) -> bool:
     hint_label.text = "%s: коснитесь ровной земли, где строить" % ECONOMY.KINDS[kind]["title"]
     return true
 
+func begin_upgrade() -> void:
+    build_menu.visible = false
+    placing_kind = UPGRADE
+    build_button.text = "Отменить"
+    hint_label.text = "Коснитесь своей постройки, чтобы улучшить её"
+
+# Improves the player's building next to the tapped spot.
+func upgrade_at(point: Vector3) -> bool:
+    var target: Node3D = null
+    var nearest := 4.5
+    for building in buildings:
+        if is_instance_valid(building) and building.has_meta("player_built"):
+            var gap := Vector2(building.position.x - point.x, building.position.z - point.z).length()
+            if gap < nearest:
+                nearest = gap
+                target = building
+    if target == null:
+        hint_label.text = "Здесь нет вашей постройки"
+        return false
+    var kind: String = ECONOMY.kind_of(target)
+    var level: int = ECONOMY.level_of(target)
+    if not ECONOMY.upgradable(kind) or level >= ECONOMY.MAX_LEVEL:
+        hint_label.text = "Эту постройку улучшить нельзя"
+        return false
+    var cost: Dictionary = ECONOMY.upgrade_cost(kind, level)
+    var short: String = ECONOMY.shortfall(_stock(), cost)
+    if not short.is_empty():
+        hint_label.text = "Не хватает: " + short
+        return false
+    _pay(cost)
+    target.set_meta("level", level + 1)
+    _mark_level(target)
+    _assign_households()
+    placing_kind = ""
+    build_button.text = "Построить"
+    hint_label.text = "%s: уровень %d" % [ECONOMY.KINDS[kind]["title"], level + 1]
+    _update_hud()
+    _save_world_state()
+    return true
+
+func _pay(cost: Dictionary) -> void:
+    gold -= int(cost.get("gold", 0))
+    wood -= int(cost.get("wood", 0))
+    food -= int(cost.get("food", 0))
+    stone -= int(cost.get("stone", 0))
+
+# One pennant for every level above the first, so upgrades can be seen.
+func _mark_level(building: Node3D) -> void:
+    for index in range(ECONOMY.level_of(building) - 1):
+        var pennant_name := "Pennant%d" % index
+        if building.has_node(pennant_name):
+            continue
+        var pennant := Node3D.new()
+        pennant.name = pennant_name
+        pennant.position = Vector3(2.3 - index * 4.6, 0.0, 2.3)
+        for part in [[Vector3(0.09, 3.2, 0.09), Vector3(0, 1.6, 0), Color(0.3, 0.2, 0.12)], [Vector3(0.9, 0.5, 0.04), Vector3(0.48, 2.9, 0), Color(0.8, 0.16, 0.12)]]:
+            var mesh := MeshInstance3D.new()
+            var box := BoxMesh.new()
+            box.size = part[0]
+            mesh.mesh = box
+            mesh.position = part[1]
+            var material := StandardMaterial3D.new()
+            material.albedo_color = part[2]
+            mesh.material_override = material
+            pennant.add_child(mesh)
+        building.add_child(pennant)
+
 # Why nothing can be built at this spot; empty when it can.
 func placement_problem(point: Vector3, kind: String = "") -> String:
     var spot := Vector2(point.x, point.z)
@@ -1525,10 +1619,7 @@ func place_building(kind: String, point: Vector3) -> bool:
         return false
     var spec: Dictionary = ECONOMY.KINDS[kind]
     var cost: Dictionary = spec["cost"]
-    gold -= int(cost.get("gold", 0))
-    wood -= int(cost.get("wood", 0))
-    food -= int(cost.get("food", 0))
-    stone -= int(cost.get("stone", 0))
+    _pay(cost)
     build_count += 1
     var building = BUILDING_SCRIPT.new()
     building.building_name = spec["building"]
@@ -1546,6 +1637,7 @@ func place_building(kind: String, point: Vector3) -> bool:
     if building.model_id.is_empty():
         building.rotation.y += PI # the procedural kit has its front on -Z
     _add_player_building(building)
+    _assign_households()
     placing_kind = ""
     build_button.text = "Построить"
     hint_label.text = "Построено: %s" % spec["title"]
@@ -1564,11 +1656,93 @@ func _add_player_building(building: Node3D) -> void:
 
 func run_economy_tick() -> void:
     var change: Dictionary = ECONOMY.income(buildings, units.size())
-    gold = maxi(0, gold + int(change["gold"]))
-    wood = maxi(0, wood + int(change["wood"]))
-    food = maxi(0, food + int(change["food"]))
-    stone = maxi(0, stone + int(change["stone"]))
+    var limit: int = ECONOMY.capacity(buildings)
+    gold = ECONOMY.stored(gold, int(change["gold"]), limit)
+    wood = ECONOMY.stored(wood, int(change["wood"]), limit)
+    food = ECONOMY.stored(food, int(change["food"]), limit)
+    stone = ECONOMY.stored(stone, int(change["stone"]), limit)
+    # A free bed and a full larder bring one new resident at a time.
+    if units.size() < ECONOMY.housing(buildings) and food >= ECONOMY.FOOD_TO_SETTLE:
+        if _spawn_newcomer(newcomers):
+            newcomers += 1
+            _assign_households()
+            hint_label.text = "В деревню пришёл новый житель"
+            _save_world_state()
     _update_hud()
+
+func _doorstep_of(building: Node3D) -> Vector3:
+    var spot := Vector2(building.position.x, building.position.z)
+    var front := LAYOUT.nearest_road_point(spot) - spot
+    var point := spot + (front.normalized() if front.length() > 0.1 else Vector2(0, 1)) * 3.6
+    return Vector3(point.x, _height_at(point.x, point.y), point.y)
+
+# The houses with a place for each newcomer, in building order.
+func _household_slots() -> Array:
+    var slots: Array = []
+    for building in buildings:
+        if is_instance_valid(building) and building.has_meta("player_built") and ECONOMY.kind_of(building) == "house":
+            for place in range(ECONOMY.HOUSEHOLD + ECONOMY.level_of(building) - 1):
+                slots.append(building)
+    return slots
+
+func _spawn_newcomer(index: int) -> bool:
+    var slots := _household_slots()
+    var spot: Vector3 = _doorstep_of(slots[index]) if index < slots.size() else get_village_poi_position("village_square")
+    var npc := NPC_FACTORY.spawn(self, {
+        "role": "village_family",
+        "npc_id": "resident_%02d" % index,
+        "position": spot,
+        "family_role": "villager"
+    })
+    if npc == null:
+        return false
+    units.append(npc)
+    return true
+
+func _set_poi(poi_id: String, point: Vector3, kind: String) -> void:
+    var marker: Marker3D = village_pois.get(poi_id)
+    if marker == null:
+        marker = Marker3D.new()
+        marker.name = "POI_" + poi_id
+        marker.set_meta("poi_id", poi_id)
+        marker.add_to_group("village_poi")
+        add_child(marker)
+        village_pois[poi_id] = marker
+    marker.set_meta("poi_kind", kind)
+    marker.position = point
+
+# Gives every newcomer a home and the workplace with the fewest workers.
+# It follows from the buildings alone, so nothing extra has to be saved.
+func _assign_households() -> void:
+    var slots := _household_slots()
+    var workplaces: Array = buildings.filter(func(b): return is_instance_valid(b) and b.has_meta("player_built") and ECONOMY.JOBS.has(ECONOMY.kind_of(b)))
+    var staff: Array[int] = []
+    staff.resize(workplaces.size())
+    staff.fill(0)
+    for unit in units:
+        var npc_id := str(unit.get("npc_id"))
+        if not npc_id.begins_with("resident_"):
+            continue
+        var index := int(npc_id.trim_prefix("resident_"))
+        var home_id := "village_square"
+        if index < slots.size():
+            home_id = "home_" + npc_id
+            _set_poi(home_id, _doorstep_of(slots[index]), "home")
+            unit.set("family_home_position", get_village_poi_position(home_id))
+        var work_id := "work_garden"
+        var work_action := "tend_crops"
+        if not workplaces.is_empty():
+            var choice := 0
+            for i in range(workplaces.size()):
+                if staff[i] < staff[choice]:
+                    choice = i
+            staff[choice] += 1
+            work_id = "work_" + npc_id
+            work_action = ECONOMY.JOBS[ECONOMY.kind_of(workplaces[choice])]
+            _set_poi(work_id, _doorstep_of(workplaces[choice]), "work")
+        unit.set_meta("home_poi", home_id)
+        unit.set_meta("work_poi", work_id)
+        unit.set_meta("work_action", work_action)
 
 func _find_random_build_spot() -> Vector3:
     for attempt in range(60):
@@ -1585,7 +1759,7 @@ func _find_random_build_spot() -> Vector3:
 
 func _update_hud() -> void:
     if hud_label:
-        hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   BUILDINGS: %d" % [gold, wood, food, stone, buildings.size()]
+        hud_label.text = "  GOLD: %d   WOOD: %d   FOOD: %d   STONE: %d   / %d   RESIDENTS: %d/%d   BUILDINGS: %d" % [gold, wood, food, stone, ECONOMY.capacity(buildings), units.size(), ECONOMY.housing(buildings), buildings.size()]
 
 
 func _world_vector_to_save(value: Vector3) -> Array:
@@ -1620,6 +1794,7 @@ func _load_world_state() -> void:
         village_event = VILLAGE_EVENTS[village_event_index]
     village_event_clock = clampf(float(saved.get("village_event_clock", 0.0)), 0.0, 12.0)
     build_count = maxi(0, int(saved.get("build_count", 0)))
+    newcomers = clampi(int(saved.get("newcomers", 0)), 0, ECONOMY.MAX_RESIDENTS - ECONOMY.STARTING_RESIDENTS)
     if saved.has("rng_state"):
         var restored_rng_state := int(saved["rng_state"])
         if restored_rng_state > 0:
@@ -1649,7 +1824,9 @@ func _load_world_state() -> void:
             building.model_id = str(entry.get("model_id", ""))
             if ECONOMY.KINDS.has(str(entry.get("kind", ""))):
                 building.set_meta("kind", str(entry["kind"]))
+            building.set_meta("level", clampi(int(entry.get("level", 1)), 1, ECONOMY.MAX_LEVEL))
             _add_player_building(building)
+            _mark_level(building)
     _update_hud()
 
 func _save_world_state(force: bool = false) -> void:
@@ -1666,6 +1843,7 @@ func _save_world_state(force: bool = false) -> void:
             "building_name": str(building.get("building_name")),
             "model_id": str(building.get("model_id")),
             "kind": str(building.get_meta("kind", "")),
+            "level": ECONOMY.level_of(building),
             "terrain_type": str(building.get("terrain_type")),
             "rarity": str(building.get("rarity")),
             "rarity_color": building_rarity_color.to_html(true),
@@ -1693,6 +1871,7 @@ func _save_world_state(force: bool = false) -> void:
         "village_event_index": village_event_index,
         "village_event_clock": village_event_clock,
         "build_count": build_count,
+        "newcomers": newcomers,
         "rng_state": int(rng.state),
         "camera": camera_state,
         "player_buildings": saved_buildings

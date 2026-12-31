@@ -129,6 +129,8 @@ jobs:
           retention-days: 30
       - name: Validate construction and the resource economy
         run: godot --headless --path . -s res://tests/test_economy.gd
+      - name: Test residents, jobs, storage and upgrades
+        run: godot --headless --path . -s res://tests/test_settlement.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
       - name: Validate village event context

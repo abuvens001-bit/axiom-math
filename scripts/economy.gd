@@ -2,6 +2,17 @@ extends RefCounted
 # What can be built, what it costs and what the village earns every tick.
 
 const TICK_SECONDS := 10.0
+# Population: the starting families, plus places in every house the player builds.
+const STARTING_RESIDENTS := 5
+const HOUSEHOLD := 2
+const MAX_RESIDENTS := 30 # every resident is a full NPC, so phones set the limit
+const FOOD_TO_SETTLE := 30
+# Storage limit of each resource, raised by warehouses.
+const BASE_CAPACITY := 500
+const WAREHOUSE_CAPACITY := 300
+const MAX_LEVEL := 3
+# What a newcomer does at each kind of workplace.
+const JOBS := {"farm": "tend_crops", "sawmill": "gather_and_cut_wood", "quarry": "quarry_stone", "market": "trade_goods"}
 const NAMES := {"gold": "золота", "wood": "дерева", "food": "еды", "stone": "камня"}
 const KINDS := {
     "house": {"title": "Дом", "building": "Timber House", "model": "cottage", "cost": {"wood": 60}, "yield": {"gold": 1}},
@@ -9,6 +20,7 @@ const KINDS := {
     "sawmill": {"title": "Лесопилка", "building": "Sawmill", "cost": {"wood": 30, "stone": 20}, "yield": {"wood": 5}},
     "quarry": {"title": "Каменоломня", "building": "Quarry Camp", "cost": {"wood": 60}, "yield": {"stone": 4}},
     "market": {"title": "Рынок", "building": "Market Hall", "cost": {"wood": 80, "stone": 40}, "yield": {"gold": 8}},
+    "warehouse": {"title": "Склад", "building": "Warehouse", "cost": {"wood": 70, "stone": 30}, "yield": {}},
     "barracks": {"title": "Казармы", "building": "Barracks", "cost": {"wood": 100, "stone": 60, "gold": 80}, "yield": {}},
     "fort": {"title": "Крепость", "building": "Timber Fort", "cost": {"wood": 150, "stone": 200, "gold": 150}, "yield": {}},
 }
@@ -25,9 +37,12 @@ static func kind_of(building: Node) -> String:
     return "house" if not str(building.get("model_id")).is_empty() else ""
 
 static func missing(stock: Dictionary, kind: String) -> String:
+    return shortfall(stock, KINDS[kind]["cost"])
+
+static func shortfall(stock: Dictionary, cost: Dictionary) -> String:
     var parts: Array[String] = []
-    for resource in KINDS[kind]["cost"]:
-        var short: int = int(KINDS[kind]["cost"][resource]) - int(stock[resource])
+    for resource in cost:
+        var short: int = int(cost[resource]) - int(stock[resource])
         if short > 0:
             parts.append("%d %s" % [short, NAMES[resource]])
     return ", ".join(parts)
@@ -47,5 +62,39 @@ static func income(buildings: Array, residents: int) -> Dictionary:
         var kind := kind_of(building)
         if KINDS.has(kind):
             for resource in KINDS[kind]["yield"]:
-                total[resource] += int(KINDS[kind]["yield"][resource])
+                total[resource] += int(KINDS[kind]["yield"][resource]) * level_of(building)
     return total
+
+static func level_of(building: Node) -> int:
+    return clampi(int(building.get_meta("level", 1)), 1, MAX_LEVEL)
+
+# Barracks and forts do nothing yet, so there is nothing to improve in them.
+static func upgradable(kind: String) -> bool:
+    return kind in ["house", "farm", "sawmill", "quarry", "market", "warehouse"]
+
+static func upgrade_cost(kind: String, level: int) -> Dictionary:
+    var cost := {}
+    for resource in KINDS[kind]["cost"]:
+        cost[resource] = int(KINDS[kind]["cost"][resource]) * level
+    return cost
+
+static func capacity(buildings: Array) -> int:
+    var total := BASE_CAPACITY
+    for building in buildings:
+        if is_instance_valid(building) and kind_of(building) == "warehouse":
+            total += WAREHOUSE_CAPACITY * level_of(building)
+    return total
+
+# How many residents the village can house.
+static func housing(buildings: Array) -> int:
+    var total := STARTING_RESIDENTS
+    for building in buildings:
+        if is_instance_valid(building) and building.has_meta("player_built") and kind_of(building) == "house":
+            total += HOUSEHOLD + level_of(building) - 1
+    return mini(total, MAX_RESIDENTS)
+
+# Production fills the store up to its limit; anything already above it stays.
+static func stored(value: int, change: int, limit: int) -> int:
+    if change > 0:
+        return maxi(value, mini(value + change, limit))
+    return maxi(0, value + change)

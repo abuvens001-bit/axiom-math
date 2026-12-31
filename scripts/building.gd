@@ -279,7 +279,7 @@ func _select_profile() -> void:
         house_depth = 2.6
         wall_height = 2.35
         roof_height = 1.35
-    elif n.contains("stable") or n.contains("barn") or n.contains("granary"):
+    elif n.contains("stable") or n.contains("barn") or n.contains("granary") or n.contains("warehouse"):
         house_width = 4.1
         house_depth = 3.2
         wall_height = 2.7
@@ -418,6 +418,11 @@ func _make_special_detail() -> void:
             var sail := _add_box("Mill sail", Vector3(0.18, 1.35, 0.12), Vector3(0, 1.8, -house_depth * 0.5 - 0.78), _mat(_wood_color()))
             sail.rotation.z = float(i) * PI * 0.5
             sail.name = "Mill sail %d" % i
+    elif n.contains("warehouse"):
+        # Stacked goods by the door tell a store apart from a dwelling.
+        var wood := _mat(_wood_color().lightened(0.18))
+        for spot in [Vector3(-1.5, 0.35, -0.55), Vector3(-0.85, 0.35, -0.5), Vector3(-1.2, 0.95, -0.52), Vector3(1.3, 0.35, -0.55)]:
+            _add_box("Crate", Vector3(0.58, 0.58, 0.58), spot + Vector3(0, 0, -house_depth * 0.5), wood)
     else:
         _add_box("Stone chimney", Vector3(0.42, 0.95, 0.46), Vector3(house_width * 0.28, 0.34 + wall_height + roof_height * 0.58, -house_depth * 0.20), stone)
 
