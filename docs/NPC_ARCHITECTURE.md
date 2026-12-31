@@ -15,7 +15,8 @@ Keep these responsibilities separate and composable:
 7. **Schedule and autonomy** — shared time/schedule service. Mandatory schedule windows (sleep, meals, work or duty) constrain behavior; outside those windows NPCs retain free choice, subject to urgent needs, safety and squad/emergency overrides.
 8. **Memory and relationships** — reusable event/experience memory and relationship interface. Keep short-term context, durable memories and relationship values separable so memory implementations can evolve without rewriting NPC roles.
 9. **Interaction and activity outcomes** — common interaction/action contracts; activities update relevant needs, morale, skills/XP, trust, inventory/resources and world state through shared outcome handlers.
-10. **Learning and diagnostics** — shared feedback interface, deterministic test hooks, metrics and save/load support. Learning must not bypass safety, navigation or gameplay invariants.
+10. **Social conversation** — one shared conversation service chooses short exchanges from the participants' current POI, work context, village events, personality, stress and relationship. Dialogue is varied but context-bounded; it must not interrupt mandatory movement or urgent duties. Speech is displayed briefly above each participant, while topic and tone are recorded in memory and relationship changes remain small.
+11. **Learning and diagnostics** — shared feedback interface, deterministic test hooks, metrics and save/load support. Learning must not bypass safety, navigation or gameplay invariants.
 
 ## Adding a new NPC type
 Create a new profile/configuration and supply only the differences:
@@ -36,14 +37,14 @@ Examples of future profiles: peasant, farmer, craftsman, merchant, guard, knight
 - Preserve existing schedule rules: required routine points occur in their configured windows; free-time autonomy remains available between them; urgent safety/emergency overrides take priority.
 
 ## Validation gate before expanding the roster
-First validate one baseline resident end-to-end: spawn, perceive, choose a goal, move physically, avoid obstacles, perform an activity, update needs/state, interact socially, save/load and resume. Then run regression tests for all shared contracts and the village simulation. Only after this gate passes should additional profiles be added one at a time, each with profile-specific tests plus the full shared regression suite.
+First validate one baseline resident end-to-end: spawn, perceive, choose a goal, move physically, avoid obstacles, perform an activity, update needs/state, exchange contextual dialogue with a nearby resident, save/load and resume. Then run regression tests for all shared contracts and the village simulation. Only after this gate passes should additional profiles be added one at a time, each with profile-specific tests plus the full shared regression suite.
 
 ## Current project constraints
 - Work on `feature/nexora-npc-student-brain` / PR #8 until explicitly authorized otherwise.
 - Keep Android/mobile performance in scope.
 - Do not weaken tests to obtain a green CI.
 - Do not merge PR #8, change `main`, or deploy without explicit user authorization.
-- The full new social-memory system remains deferred until the current CI baseline is green and its scope is approved.
+- Social dialogue is implemented as a local, data-driven system; it does not require an online language model and must remain usable offline.
 
 ## Maintenance rule
 When a reusable NPC capability is improved, update the shared system and its tests once. Do not fork the implementation for each role. Record new shared contracts and regression cases here as the foundation evolves.
