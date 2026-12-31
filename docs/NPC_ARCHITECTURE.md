@@ -40,7 +40,7 @@ Examples of future profiles: peasant, farmer, craftsman, merchant, guard, knight
 First validate one baseline resident end-to-end: spawn, perceive, choose a goal, move physically, avoid obstacles, perform an activity, update needs/state, exchange contextual dialogue with a nearby resident, save/load and resume. Then run regression tests for all shared contracts and the village simulation. Only after this gate passes should additional profiles be added one at a time, each with profile-specific tests plus the full shared regression suite.
 
 ## Current project constraints
-- Work on `feature/nexora-npc-student-brain` / PR #8 until explicitly authorized otherwise.
+- Work on the current NPC integration feature branch / PR #9; do not merge or deploy without explicit authorization.
 - Keep Android/mobile performance in scope.
 - Do not weaken tests to obtain a green CI.
 - Do not merge PR #8, change `main`, or deploy without explicit user authorization.
