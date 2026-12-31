@@ -39,6 +39,73 @@ func _pick_not_recent(values: Array, history: Array) -> String:
         candidates = values.duplicate()
     return str(candidates[rng.randi_range(0, candidates.size() - 1)])
 
+func _last_shared_topic(brain: Variant, other_id: String) -> String:
+    if brain == null:
+        return ""
+    var memories: Array = brain.memories
+    for index in range(memories.size() - 1, -1, -1):
+        var entry: Dictionary = memories[index]
+        if str(entry.get("key", "")) != "npc_dialogue":
+            continue
+        var value: Dictionary = entry.get("value", {})
+        if str(value.get("with", "")) == other_id:
+            return str(value.get("topic", ""))
+    return ""
+
+func _recent_dialogue_lines(brain: Variant, other_id: String) -> Array:
+    var lines: Array = []
+    if brain == null:
+        return lines
+    var memories: Array = brain.memories
+    var start := maxi(0, memories.size() - 24)
+    for index in range(start, memories.size()):
+        var entry: Dictionary = memories[index]
+        if str(entry.get("key", "")) != "npc_dialogue":
+            continue
+        var value: Dictionary = entry.get("value", {})
+        if str(value.get("with", "")) == other_id:
+            var line := str(value.get("line", ""))
+            if not line.is_empty():
+                lines.append(line)
+    return lines
+
+func _personal_context_line(brain: Variant) -> String:
+    if brain == null:
+        return ""
+    if float(brain.stress) > 0.72:
+        return "Последние события вымотали меня. Надеюсь, скоро станет спокойнее."
+    if float(brain.energy) < 0.22:
+        return "Я сегодня уже порядком устал. Надо будет немного отдохнуть."
+    if float(brain.hunger) > 0.78:
+        return "После работы обязательно загляну поесть. С утра почти ничего не ел."
+    if float(brain.social_need) > 0.76:
+        return "Хорошо, что встретил тебя. В последнее время почти не удавалось поговорить."
+    if float(brain.curiosity) > 0.82:
+        return "Мне всё ещё интересно, что находится за дальним холмом."
+    return ""
+
+func _life_goal_line(brain: Variant) -> String:
+    if brain == null:
+        return ""
+    match str(brain.life_goal):
+        "support_family":
+            return "Я стараюсь чаще бывать дома. Семье тоже нужно моё внимание."
+        "become_skilled_crafter":
+            return "Хочу освоить ремесло лучше. Пока у меня ещё многому можно научиться."
+        "help_neighbors":
+            return "Мне важно, чтобы соседи могли рассчитывать друг на друга."
+        "explore_the_world":
+            return "Когда появится свободное время, хочу исследовать дальние тропы."
+        "protect_the_village":
+            return "Главное для меня — чтобы деревня оставалась в безопасности."
+        "train_the_guard", "master_combat_training":
+            return "Я хочу, чтобы наша стража стала надёжнее и действовала слаженно."
+        "protect_companions":
+            return "Я не хочу оставлять товарищей в беде."
+        "earn_honor", "earn_respect":
+            return "Хочу заслужить уважение не словами, а поступками."
+    return ""
+
 func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
         return {}
@@ -58,6 +125,9 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     pair_ids.sort()
     var pair_key := str(pair_ids[0]) + "|" + str(pair_ids[1])
     var history: Array = pair_topic_history.get(pair_key, [])
+    var prior_lines := _recent_dialogue_lines(brain_a, id_b)
+    prior_lines.append_array(_recent_dialogue_lines(brain_b, id_a))
+    history.append_array(prior_lines)
     var relationship_ab := float(brain_a.get_relationship(id_b))
     var relationship_ba := float(brain_b.get_relationship(id_a))
     var relationship := (relationship_ab + relationship_ba) * 0.5
@@ -68,11 +138,22 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var event := str(context.get("event", "daily_routine"))
     var tense := relationship < -0.35 and (stress_a > 0.4 or stress_b > 0.4)
     var opener := _pick_not_recent(data["openers"], history)
-    if EVENT_LINES.has(event) and rng.randf() < 0.42:
+    var memory_reference := _last_shared_topic(brain_a, id_b)
+    if memory_reference.is_empty():
+        memory_reference = _last_shared_topic(brain_b, id_a)
+    if not memory_reference.is_empty() and rng.randf() < 0.34:
+        opener = "Кстати, мы уже говорили о теме «%s». Появилось что-то новое?" % memory_reference
+    elif EVENT_LINES.has(event) and rng.randf() < 0.42:
         opener = _pick_not_recent(EVENT_LINES[event], history)
+    var personal_line := _personal_context_line(brain_a)
+    if not tense and not personal_line.is_empty() and rng.randf() < 0.28:
+        opener = personal_line
     var reply := _pick_not_recent(data["replies"], history)
+    var listener_personal := _personal_context_line(brain_b)
     if tense:
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
+    elif not listener_personal.is_empty() and rng.randf() < 0.38:
+        reply = listener_personal
     elif sociability < 0.3 and rng.randf() < 0.7:
         reply = "Я не очень разговорчив сегодня. Но я тебя услышал."
     elif relationship > 0.45 and rng.randf() < 0.35:
@@ -84,19 +165,23 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var continue_chance := clampf(0.25 + sociability * 0.45 + curiosity * 0.25 + relationship * 0.15, 0.12, 0.88)
     if not tense and rng.randf() < continue_chance:
         var followup := _pick_not_recent(data.get("followups", data["replies"]), history)
+        var goal_line := _life_goal_line(brain_a)
+        if not goal_line.is_empty() and rng.randf() < 0.3:
+            followup = goal_line
         turns.append({"participant":0,"line":followup})
         if rng.randf() < clampf(0.25 + sociability * 0.5, 0.15, 0.8):
             var reaction_options := ["Хорошо, так и сделаем.","Договорились. Увидимся позже.","Посмотрим, как всё сложится.","Тогда не буду тебя задерживать."]
             turns.append({"participant":1,"line":reaction_options[rng.randi_range(0, reaction_options.size() - 1)]})
     history.append(opener)
-    if history.size() > 8:
-        history.pop_front()
+    if history.size() > 24:
+        history = history.slice(history.size() - 24)
     pair_topic_history[pair_key] = history
     return {
         "speaker_line": opener,
         "listener_line": reply,
         "topic": str(data["topic"]),
         "tense": tense,
+        "memory_reference": memory_reference,
         "turns": turns,
-        "duration": 1.6
+        "duration": 1.9
     }
