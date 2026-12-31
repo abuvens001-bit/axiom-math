@@ -25,3 +25,8 @@ Import this folder into Godot 4.x using `project.godot`.
 
 ## Validation status
 This package contains source code. It has not yet been run in the Godot editor or exported to Android. Verify parser/runtime behavior in Godot 4.x before treating it as a tested build.
+
+
+## NEXORA 3D Generator
+
+The experimental CPU image-to-3D generator uses TripoSR through GitHub Actions. Put PNG/JPG/JPEG/WEBP source images in `assets/3d-input/` on the `feat/free-triposr-cpu-pipeline` branch; committing an image starts generation automatically. Generated GLB files and `assets/generated/manifest.json` are saved under `assets/generated/`. For manual runs, open **Actions → TripoSR CPU image-to-3D generator → Run workflow**. Manual batches are limited to 1–3 images because CPU time and GitHub Actions quotas are finite. See [`assets/3d-input/README.md`](assets/3d-input/README.md) for the phone-friendly workflow.

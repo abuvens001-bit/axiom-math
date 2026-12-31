@@ -2,7 +2,7 @@ name: Godot project validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/free-triposr-cpu-pipeline]
   pull_request:
 
 jobs:
@@ -17,5 +17,7 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Test building catalog and generation
         run: godot --headless --path . -s res://tests/test_buildings.gd
+      - name: Validate generated TripoSR GLB import and geometry
+        run: godot --headless --path . -s res://tests/test_generated_glb.gd
       - name: Launch main scene headlessly
         run: godot --headless --path . --quit-after 5
