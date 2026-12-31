@@ -448,7 +448,7 @@ func _think() -> void:
         # Urgent world events and squad safety outrank leisure choices.
         if npc_role == "village_family" and village_world.has_method("get_village_context"):
             var event_context: Dictionary = village_world.call("get_village_context")
-            var event_decision: Dictionary = brain.decide(event_context)
+            var event_decision: Dictionary = brain.decide(event_context, 0.06)
             var event_action := str(event_decision.get("action", "return_home"))
             if event_action != "return_home":
                 var event_targets := {
@@ -487,7 +487,7 @@ func _think() -> void:
                     return
         elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
             var follow_context := {"commander_visible":true, "commander_distance":global_position.distance_to(commander.global_position)}
-            var follow_decision: Dictionary = brain.decide(follow_context)
+            var follow_decision: Dictionary = brain.decide(follow_context, 0.06)
             # Squad cohesion is a hard safety constraint; learned preferences cannot leave a distant knight behind.
             var follow_action := "follow_commander"
             var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
@@ -514,7 +514,7 @@ func _think() -> void:
     if npc_role == "village_family":
         if village_world != null:
             context = village_world.call("get_village_context")
-        var family_decision: Dictionary = brain.decide(context)
+        var family_decision: Dictionary = brain.decide(context, 0.06)
         var family_state := str(family_decision.get("state", context.get("event", "daily_routine")))
         var family_action := str(family_decision["action"])
         var family_targets := {
@@ -534,7 +534,7 @@ func _think() -> void:
             context = village_world.call("get_village_context")
         context["squad_morale"] = brain.morale
         context["squad_spread"] = _squad_is_spread()
-        var decision: Dictionary = brain.decide(context)
+        var decision: Dictionary = brain.decide(context, 0.06)
         var commander_action := str(decision.get("action", "patrol_home"))
         pending_learning_state = str(decision.get("state", ""))
         pending_learning_action = commander_action
