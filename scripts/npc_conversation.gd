@@ -32,6 +32,13 @@ const ACTIVITY_LINES := {
     "train_and_guard": "Сегодня тренируюсь и помогаю со стражей. Есть над чем поработать."
 }
 
+const INTENT_RESPONSES := {
+    "question": ["Я не знаю наверняка, но могу узнать.","Хороший вопрос. Давай проверим это вместе.","Я слышал разные мнения. Надо сначала разобраться."],
+    "proposal": ["Можно попробовать, если остальные не против.","Давай сначала оценим, сколько на это потребуется времени.","Мне нравится идея. Я помогу, чем смогу."],
+    "self_disclosure": ["Понимаю. Иногда у меня бывает так же.","Спасибо, что поделился. Не обязательно справляться со всем одному.","Надеюсь, скоро станет легче. Если что — обращайся."],
+    "observation": ["Я тоже это заметил.","Возможно, ты прав. Стоит понаблюдать ещё немного.","Интересно, я раньше смотрел на это иначе."]
+}
+
 const EVENT_LINES := {
     "neighbor_needs_help":["Соседям сейчас нужна помощь. Не хочется оставлять их одних с этой проблемой.","Я видел, что у соседей сегодня непростой день."],
     "weather_bad":["Погода быстро портится. Надо подумать, что оставить на потом.","Ветер усиливается. Надеюсь, крыши выдержат."],
@@ -83,6 +90,16 @@ func _recent_dialogue_lines(brain: Variant, other_id: String) -> Array:
             if not line.is_empty():
                 lines.append(line)
     return lines
+
+func _classify_intent(line: String) -> String:
+    var normalized := line.strip_edges().to_lower()
+    if normalized.ends_with("?"):
+        return "question"
+    if normalized.contains("давай") or normalized.contains("может") or normalized.contains("надо") or normalized.contains("нужно") or normalized.contains("стоит"):
+        return "proposal"
+    if normalized.begins_with("я ") or normalized.begins_with("мне ") or normalized.begins_with("последние события"):
+        return "self_disclosure"
+    return "observation"
 
 func _activity_context_line(action: String) -> String:
     return str(ACTIVITY_LINES.get(action, ""))
@@ -172,7 +189,11 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         opener = activity_line
     elif not tense and not references_memory and not personal_line.is_empty() and rng.randf() < 0.28:
         opener = personal_line
+    var intent := _classify_intent(opener)
     var reply := _pick_not_recent(data["replies"], history)
+    var intent_responses: Array = INTENT_RESPONSES.get(intent, [])
+    if not intent_responses.is_empty() and rng.randf() < 0.55:
+        reply = _pick_not_recent(intent_responses, history)
     var listener_personal := _personal_context_line(brain_b)
     if tense:
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
@@ -190,7 +211,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         {"participant":0,"line":opener},
         {"participant":1,"line":reply}
     ]
-    var continue_chance := clampf(0.25 + sociability * 0.45 + curiosity * 0.25 + relationship * 0.15, 0.12, 0.88)
+    var intent_bonus := 0.10 if intent in ["question", "proposal"] else 0.0
+    var continue_chance := clampf(0.25 + sociability * 0.45 + curiosity * 0.25 + relationship * 0.15 + intent_bonus, 0.12, 0.9)
     if not tense and rng.randf() < continue_chance:
         var followup := _pick_not_recent(data.get("followups", data["replies"]), history)
         var goal_line := _life_goal_line(brain_a)
@@ -208,6 +230,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "speaker_line": opener,
         "listener_line": reply,
         "topic": str(data["topic"]),
+        "intent": intent,
+        "tone": "tense" if tense else ("warm" if relationship > 0.35 else ("guarded" if relationship < -0.2 or sociability < 0.25 else "neutral")),
         "tense": tense,
         "memory_reference": memory_reference,
         "turns": turns,
