@@ -72,6 +72,15 @@ const EVENT_MEMORY_LINES := {
     "supplies_low": "как мы разбирались с нехваткой припасов"
 }
 
+const RELATIONSHIP_OPENERS := {
+    "trusted": ["Хорошо, что мы снова встретились. С тобой можно говорить откровенно.", "Я хотел узнать твоё мнение. Ты не раз помогал мне разобраться."],
+    "guarded": ["Давай обсудим только то, что сейчас важно для деревни.", "Я не хочу спорить. Скажи лучше, что нужно сделать."]
+}
+const RELATIONSHIP_REPLIES := {
+    "trusted": ["Я тебе доверяю. Давай решим это вместе.", "Помню, как ты меня выручил. Я готов помочь в ответ."],
+    "guarded": ["Я пока не уверен, что мы согласны друг с другом. Давай проверим факты.", "Предлагаю держаться дела и не делать поспешных выводов."]
+}
+
 func _init(seed_value: int = 0) -> void:
     if seed_value == 0:
         rng.randomize()
@@ -207,6 +216,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var relationship_ab := float(brain_a.get_relationship(id_b))
     var relationship_ba := float(brain_b.get_relationship(id_a))
     var relationship := (relationship_ab + relationship_ba) * 0.5
+    var relationship_state := "hostile" if relationship < -0.35 else ("guarded" if relationship < -0.15 else ("trusted" if relationship > 0.55 else ("familiar" if relationship > 0.2 else "new")))
     var sociability := (float(brain_a.personality.get("sociability", 0.5)) + float(brain_b.personality.get("sociability", 0.5))) * 0.5
     var curiosity := (float(brain_a.personality.get("curiosity", 0.5)) + float(brain_b.personality.get("curiosity", 0.5))) * 0.5
     var stress_a := float(brain_a.stress)
@@ -234,6 +244,8 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     elif not memory_reference.is_empty() and rng.randf() < 0.34:
         opener = "Кстати, мы уже говорили о теме «%s». Появилось что-то новое?" % memory_reference
         references_memory = true
+    elif RELATIONSHIP_OPENERS.has(relationship_state) and rng.randf() < 0.42:
+        opener = _pick_not_recent(RELATIONSHIP_OPENERS[relationship_state], history)
     var personal_line := _personal_context_line(brain_a)
     var activity_line := _activity_context_line(str(context.get("speaker_activity", "")))
     if not tense and not references_memory and not event_driven and sociability > 0.65 and minf(stress_a, stress_b) < 0.6 and rng.randf() < 0.16:
@@ -250,10 +262,12 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     if not intent_responses.is_empty() and rng.randf() < 0.55:
         reply = _pick_not_recent(intent_responses, history)
     var listener_personal := _personal_context_line(brain_b)
-    if tense:
-        reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
-    elif event_driven:
+    if event_driven:
         reply = _pick_not_recent(EVENT_REPLIES[event], history)
+    elif tense:
+        reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
+    elif RELATIONSHIP_REPLIES.has(relationship_state) and rng.randf() < 0.58:
+        reply = _pick_not_recent(RELATIONSHIP_REPLIES[relationship_state], history)
     elif humor:
         reply = HUMOR_REPLIES[rng.randi_range(0, HUMOR_REPLIES.size() - 1)]
     elif references_memory:
@@ -297,6 +311,7 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         "event_memory_reference": event_memory_reference,
         "event": event,
         "event_driven": event_driven,
+        "relationship_state": relationship_state,
         "turns": turns,
         "duration": 1.9
     }
