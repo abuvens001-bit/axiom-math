@@ -170,6 +170,27 @@ func _run_test() -> void:
                 listener_is_contextual = true
                 break
         _check(listener_is_contextual, "listener responds with an event-specific answer: " + str(event_case["event"]))
+
+    brain_a.memories.clear()
+    brain_b.memories.clear()
+    brain_a.remember("npc_dialogue", {"with":"conversation_test_b", "topic":"помощи", "line":"Мы помогали соседям.", "event":"neighbor_needs_help"})
+    var past_event_recalled := false
+    for seed in range(1, 100):
+        var past_event_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(
+            npc,
+            partner,
+            {"event":"daily_routine", "poi_id":"work_garden"}
+        )
+        if str(past_event_exchange.get("event_memory_reference", "")) == "neighbor_needs_help" and str(past_event_exchange.get("speaker_line", "")).contains("помогали соседям"):
+            past_event_recalled = true
+            break
+    _check(past_event_recalled, "NPC can bring up a past world event remembered from a conversation with this exact partner")
+    var current_event_overrides_memory: Dictionary = CONVERSATION_SCRIPT.new(901).create_exchange(
+        npc,
+        partner,
+        {"event":"weather_bad", "poi_id":"work_garden"}
+    )
+    _check(bool(current_event_overrides_memory.get("event_driven", false)) and str(current_event_overrides_memory.get("speaker_line", "")).contains("Погода быстро портится") or str(current_event_overrides_memory.get("speaker_line", "")).contains("Ветер усиливается"), "a live world event takes priority over a remembered past event")
     brain_a.personality["sociability"] = original_sociability_a
     brain_b.personality["sociability"] = original_sociability_b
     partner.global_position = Vector3(8.0, 0.0, 8.0)
