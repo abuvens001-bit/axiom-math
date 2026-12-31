@@ -47,6 +47,23 @@ func _run() -> void:
         world._update_house_detail()
         for k in range(4):
             await RenderingServer.frame_post_draw
+        if i == 0:
+            # Presets must look alike: print the average brightness of both.
+            var medium: Image = root.get_texture().get_image()
+            world.quality.level = "high"
+            world.quality.apply()
+            for overlay in overlays:
+                overlay.visible = false
+            world._update_house_detail()
+            for k in range(4):
+                await RenderingServer.frame_post_draw
+            print("PERF brightness medium=%.3f high=%.3f" % [_brightness(medium), _brightness(root.get_texture().get_image())])
+            world.quality.level = "medium"
+            world.quality.apply()
+            for overlay in overlays:
+                overlay.visible = false
+            for k in range(4):
+                await RenderingServer.frame_post_draw
         var image: Image = root.get_texture().get_image()
         image.convert(Image.FORMAT_RGB8)
         image.save_png("res://build/world-%d.png" % i)
@@ -55,3 +72,12 @@ func _run() -> void:
     print("WORLD_BASE64:", Marshalls.raw_to_base64(sheet.save_jpg_to_buffer(0.72)))
     print("PERFORMANCE TEST: failures=%d" % failures)
     quit(1 if failures > 0 else 0)
+
+func _brightness(image: Image) -> float:
+    var total := 0.0
+    var count := 0
+    for y in range(0, image.get_height(), 8):
+        for x in range(0, image.get_width(), 8):
+            total += image.get_pixel(x, y).get_luminance()
+            count += 1
+    return total / count

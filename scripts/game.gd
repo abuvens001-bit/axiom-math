@@ -718,8 +718,8 @@ func apply_quality(preset: Dictionary) -> void:
     sun_light.shadow_enabled = preset["shadows"]
     # The Compatibility renderer blends a shadowed sun in a brighter separate
     # pass, so unshadowed presets need more light to look the same.
-    sun_light.light_energy = 0.98 if preset["shadows"] else 1.7
-    world_environment.ambient_light_energy = 0.48 if preset["shadows"] else 0.8
+    sun_light.light_energy = 0.98 if preset["shadows"] else 2.15
+    world_environment.ambient_light_energy = 0.48 if preset["shadows"] else 0.98
     house_detail_distance = preset["house_detail"]
     vegetation.set_quality(preset["density"], preset["range"], preset["shadows"])
     for instance in [grass_multimesh_instance, rock_multimesh_instance]:
