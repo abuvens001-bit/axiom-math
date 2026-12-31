@@ -210,6 +210,12 @@ func _run() -> void:
         var mother_to_father := (father.global_position - mother.global_position).normalized()
         _check((-mother.global_transform.basis.z).dot(mother_to_father) > 0.9, "NPC turns its body toward the conversation partner")
         _check(not game.get("dialogue_queue").is_empty(), "the listener's next turn is queued for a paced conversation")
+        _check(game.call("is_npc_in_active_dialogue", mother) and game.call("is_npc_in_active_dialogue", father), "both participants stay reserved for the full conversation, not just their queued turn")
+        var queue_size_before_third_npc := game.get("dialogue_queue").size()
+        child.global_position = mother.global_position + Vector3(0.0, 0.0, 1.0)
+        game.call("resolve_npc_social_encounter", child)
+        _check(game.get("dialogue_queue").size() == queue_size_before_third_npc and not game.call("is_npc_in_active_dialogue", child), "a third nearby NPC cannot interrupt or duplicate an active pair conversation")
+        child.global_position = Vector3(50.0, 0.0, 50.0)
         var conversation_poi := str(game.call("get_npc_conversation_poi", mother, father))
         _check(game.get("village_pois").has(conversation_poi), "conversation context resolves to a real nearby named POI")
         game.call("_advance_dialogue_queue", 10.0)
@@ -223,6 +229,7 @@ func _run() -> void:
         _check(mother_brain.can_start_social_encounter() and father_brain.can_start_social_encounter(), "social cooldown expires as game time advances")
         while not game.get("dialogue_queue").is_empty():
             game.call("_advance_dialogue_queue", 10.0)
+        _check(not game.call("is_npc_in_active_dialogue", mother) and not game.call("is_npc_in_active_dialogue", father), "conversation reservations are released after the final queued turn")
         mother_brain.life_goal = "help_neighbors"
         mother_brain.hunger = 0.0
         mother_brain.energy = 1.0
