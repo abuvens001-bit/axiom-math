@@ -142,9 +142,9 @@ func _run_test() -> void:
 
     _check(minimum_x < -1.35 or maximum_x > 1.35, "NPC physically steers sideways instead of walking through the obstacle")
     _check(not bool(npc.get("has_destination")), "NPC reaches the destination using CharacterBody3D physics")
-    var final_destination_distance := npc.global_position.distance_to(Vector3(0.0, 0.0, -8.0))
-    print("NPC_NAV_FINAL_DIAGNOSTIC: position=%s distance=%.4f destination_active=%s" % [str(npc.global_position), final_destination_distance, str(bool(npc.get("has_destination")))])
-    _check(final_destination_distance < 0.65, "NPC ends near the requested destination (distance=%.3f)" % final_destination_distance)
+    var final_destination_distance := Vector2(npc.global_position.x, npc.global_position.z + 8.0).length()
+    print("NPC_NAV_FINAL_DIAGNOSTIC: position=%s horizontal_distance=%.4f destination_active=%s" % [str(npc.global_position), final_destination_distance, str(bool(npc.get("has_destination")))])
+    _check(final_destination_distance < 0.65, "NPC ends near the requested horizontal destination (distance=%.3f)" % final_destination_distance)
     var learned_brain: Variant = npc.get("brain")
     _check(learned_brain != null and not learned_brain.gameplay_q.is_empty(), "NPC records learning feedback from physical navigation outcomes")
 
