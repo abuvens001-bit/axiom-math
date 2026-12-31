@@ -966,23 +966,24 @@ func get_npc_autonomous_goal(npc: Node) -> Dictionary:
     }
 
 func _advance_dialogue_queue(delta: float) -> void:
-    for index in range(dialogue_queue.size() - 1, -1, -1):
-        var entry: Dictionary = dialogue_queue[index]
-        entry["remaining"] = float(entry.get("remaining", 0.0)) - delta
-        if float(entry["remaining"]) <= 0.0:
-            var speaker: Node = entry.get("npc") as Node
-            if speaker != null and is_instance_valid(speaker) and speaker.has_method("show_dialogue_line"):
-                speaker.call("show_dialogue_line", str(entry.get("line", "")))
-            dialogue_queue.remove_at(index)
-        else:
-            dialogue_queue[index] = entry
+    if dialogue_queue.is_empty():
+        return
+    # Process one queued line at a time so a long frame cannot reorder turns.
+    var entry: Dictionary = dialogue_queue[0]
+    entry["remaining"] = float(entry.get("remaining", 0.0)) - delta
+    if float(entry["remaining"]) <= 0.0:
+        var speaker: Node = entry.get("npc") as Node
+        if speaker != null and is_instance_valid(speaker) and speaker.has_method("show_dialogue_line"):
+            speaker.call("show_dialogue_line", str(entry.get("line", "")))
+        dialogue_queue.pop_front()
+    else:
+        dialogue_queue[0] = entry
 
 func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
         return
     var nearest: Node = null
     var nearest_distance := 3.2
-    var npc_poi := str(npc.get("current_poi_id"))
     for other in units:
         if other == npc or not is_instance_valid(other):
             continue
@@ -1049,12 +1050,11 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var turns: Array = exchange.get("turns", [])
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
-    var delay := float(exchange.get("duration", 1.6))
+    var turn_delay := float(exchange.get("duration", 1.9))
     for turn_index in range(1, turns.size()):
         var turn: Dictionary = turns[turn_index]
         var participant := npc if int(turn.get("participant", 0)) == 0 else nearest
-        dialogue_queue.append({"npc": participant, "line": str(turn.get("line", "")), "remaining": delay})
-        delay += float(exchange.get("duration", 1.6))
+        dialogue_queue.append({"npc": participant, "line": str(turn.get("line", "")), "remaining": turn_delay})
     if npc.has_method("show_dialogue_line") and not turns.is_empty():
         npc.call("show_dialogue_line", str(turns[0].get("line", "")))
     a.save_memory()
