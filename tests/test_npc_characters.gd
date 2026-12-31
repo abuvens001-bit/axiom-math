@@ -50,11 +50,11 @@ func _run() -> void:
         npc.velocity = Vector3(0, 0, -2)
         npc._update_body_animation(true)
         _check(npc.character_animation_player.current_animation == "Walk", role + " walks when moving")
+        # Paused, so that slow software frames cannot move the clock between samples.
+        npc.character_animation_player.pause()
         npc.character_animation_player.seek(0.25, true)
-        await process_frame
         var first := skeleton.get_bone_pose_rotation(thigh)
         npc.character_animation_player.seek(0.75, true)
-        await process_frame
         _check(first.angle_to(skeleton.get_bone_pose_rotation(thigh)) > 0.3, role + " swings its legs")
         npc.velocity = Vector3.ZERO
         npc.show_dialogue_line("Здравствуйте, сосед!")
@@ -75,6 +75,7 @@ func _run() -> void:
         npc.velocity = Vector3.ZERO
         npc._update_body_animation(i % 2 == 1)
         npc.character_animation_player.seek(0.25, true)
+        npc.character_animation_player.pause()
     for layer in world.find_children("*", "CanvasLayer", true, false):
         layer.visible = false
     world.quality.mode = "high"
