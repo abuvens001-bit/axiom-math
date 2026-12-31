@@ -242,6 +242,14 @@ func _life_goal_line(brain: Variant) -> String:
 func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
         return {}
+    # A social exchange must involve two distinct, identifiable NPCs.
+    # Reject self-talk and duplicate IDs before reading or writing pair memory.
+    if a == b:
+        return {}
+    var speaker_id := str(a.get("npc_id"))
+    var listener_id := str(b.get("npc_id"))
+    if speaker_id.is_empty() or listener_id.is_empty() or speaker_id == listener_id:
+        return {}
     var brain_a: Variant = a.get("brain")
     var brain_b: Variant = b.get("brain")
     if brain_a == null or brain_b == null:
