@@ -1028,6 +1028,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var self_id := str(npc.get("npc_id"))
     var relationship: float = float(a.get_relationship(other_id))
     var tense := bool(exchange.get("tense", false)) or (float(a.stress) > 0.62 and float(b.stress) > 0.62 and relationship < 0.15)
+    var conversation_tone := "tense" if tense else str(exchange.get("tone", "neutral"))
     if tense:
         a.update_relationship(other_id, -0.025)
         b.update_relationship(self_id, -0.025)
@@ -1046,14 +1047,14 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         a.satisfy_need("social", social_gain)
         b.satisfy_need("social", social_gain * 0.8)
     var topic := str(exchange.get("topic", "разговор"))
-    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
+    a.remember("npc_dialogue", {"with": other_id, "topic": topic, "line": str(exchange.get("speaker_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": conversation_tone, "memory_reference": str(exchange.get("memory_reference", ""))})
     b.remember("npc_dialogue", {"with": self_id, "topic": topic, "line": str(exchange.get("listener_line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral")), "memory_reference": str(exchange.get("memory_reference", ""))})
     var turns_for_memory: Array = exchange.get("turns", [])
     for turn_index in range(2, turns_for_memory.size()):
         var memory_turn: Dictionary = turns_for_memory[turn_index]
         var memory_brain: Variant = a if int(memory_turn.get("participant", 0)) == 0 else b
         var memory_other_id := other_id if int(memory_turn.get("participant", 0)) == 0 else self_id
-        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": str(exchange.get("tone", "neutral"))})
+        memory_brain.remember("npc_dialogue", {"with": memory_other_id, "topic": topic, "line": str(memory_turn.get("line", "")), "tense": tense, "intent": str(exchange.get("intent", "observation")), "tone": conversation_tone})
     var turns: Array = exchange.get("turns", [])
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
