@@ -448,7 +448,7 @@ func _think() -> void:
         # Urgent world events and squad safety outrank leisure choices.
         if npc_role == "village_family" and village_world.has_method("get_village_context"):
             var event_context: Dictionary = village_world.call("get_village_context")
-            var event_decision: Dictionary = brain.decide(event_context, 0.06)
+            var event_decision: Dictionary = brain.decide(event_context)
             var event_action := str(event_decision.get("action", "return_home"))
             if event_action != "return_home":
                 var event_targets := {
