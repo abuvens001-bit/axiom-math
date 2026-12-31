@@ -74,11 +74,13 @@ const EVENT_MEMORY_LINES := {
 
 const RELATIONSHIP_OPENERS := {
     "trusted": ["Хорошо, что мы снова встретились. С тобой можно говорить откровенно.", "Я хотел узнать твоё мнение. Ты не раз помогал мне разобраться."],
-    "guarded": ["Давай обсудим только то, что сейчас важно для деревни.", "Я не хочу спорить. Скажи лучше, что нужно сделать."]
+    "guarded": ["Давай обсудим только то, что сейчас важно для деревни.", "Я не хочу спорить. Скажи лучше, что нужно сделать."],
+    "hostile": ["Я не хочу снова возвращаться к нашей ссоре. Давай хотя бы выслушаем друг друга.", "Нам непросто общаться, но сейчас важнее разобраться с делом."]
 }
 const RELATIONSHIP_REPLIES := {
     "trusted": ["Я тебе доверяю. Давай решим это вместе.", "Помню, как ты меня выручил. Я готов помочь в ответ."],
-    "guarded": ["Я пока не уверен, что мы согласны друг с другом. Давай проверим факты.", "Предлагаю держаться дела и не делать поспешных выводов."]
+    "guarded": ["Я пока не уверен, что мы согласны друг с другом. Давай проверим факты.", "Предлагаю держаться дела и не делать поспешных выводов."],
+    "hostile": ["Я пока не готов забыть разногласия. Но готов выслушать.", "Давай спокойно обсудим только то, что нельзя отложить."]
 }
 
 func _init(seed_value: int = 0) -> void:
@@ -130,15 +132,21 @@ func _last_shared_event(brain: Variant, other_id: String) -> String:
     if brain == null:
         return ""
     var memories: Array = brain.memories
+    var pair_memories_seen := 0
+    # Only recall a meaningful event from the last eight conversations with this partner.
     for index in range(memories.size() - 1, -1, -1):
         var entry: Dictionary = memories[index]
         if str(entry.get("key", "")) != "npc_dialogue":
             continue
         var value: Dictionary = entry.get("value", {})
-        if str(value.get("with", "")) == other_id:
-            var remembered_event := str(value.get("event", ""))
-            if EVENT_MEMORY_LINES.has(remembered_event):
-                return remembered_event
+        if str(value.get("with", "")) != other_id:
+            continue
+        pair_memories_seen += 1
+        var remembered_event := str(value.get("event", ""))
+        if EVENT_MEMORY_LINES.has(remembered_event):
+            return remembered_event
+        if pair_memories_seen >= 8:
+            break
     return ""
 
 func _classify_intent(line: String) -> String:
