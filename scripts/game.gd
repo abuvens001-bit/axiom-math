@@ -1006,8 +1006,9 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     var turns: Array = exchange.get("turns", [])
     if turns.is_empty():
         turns = [{"participant": 0, "line": str(exchange.get("speaker_line", ""))}, {"participant": 1, "line": str(exchange.get("listener_line", ""))}]
-    var delay := 0.0
-    for turn in turns:
+    var delay := float(exchange.get("duration", 1.6))
+    for turn_index in range(1, turns.size()):
+        var turn: Dictionary = turns[turn_index]
         var participant := npc if int(turn.get("participant", 0)) == 0 else nearest
         dialogue_queue.append({"npc": participant, "line": str(turn.get("line", "")), "remaining": delay})
         delay += float(exchange.get("duration", 1.6))
