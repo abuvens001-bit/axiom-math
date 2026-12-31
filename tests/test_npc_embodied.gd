@@ -68,6 +68,15 @@ func _run_test() -> void:
     _check(not exchange.is_empty(), "nearby NPCs produce a contextual dialogue exchange")
     _check(str(exchange.get("topic", "")) == "урожае", "conversation topic follows the shared garden work location")
     _check(not str(exchange.get("speaker_line", "")).is_empty() and not str(exchange.get("listener_line", "")).is_empty(), "both NPCs receive a non-empty dialogue turn")
+    var turns: Array = exchange.get("turns", [])
+    _check(turns.size() >= 2 and turns.size() <= 4, "conversation has a bounded multi-turn structure")
+    _check(int(turns[0].get("participant", -1)) == 0 and int(turns[1].get("participant", -1)) == 1, "dialogue alternates between the two participants")
+    var all_lines_valid := true
+    for turn in turns:
+        if str(turn.get("line", "")).strip_edges().is_empty():
+            all_lines_valid = false
+    _check(all_lines_valid, "every generated conversational turn contains a valid line")
+    _check(float(exchange.get("duration", 0.0)) > 0.0, "dialogue turns expose a positive pacing interval")
     var repeat_exchange: Dictionary = CONVERSATION_SCRIPT.new(424242).create_exchange(npc, partner, {"event": "daily_routine", "poi_id": "work_garden"})
     _check(exchange == repeat_exchange, "seeded conversation generation is deterministic for reproducible tests")
     partner.global_position = Vector3(8.0, 0.0, 8.0)
