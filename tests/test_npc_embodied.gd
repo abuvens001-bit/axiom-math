@@ -134,6 +134,17 @@ func _run_test() -> void:
                 guarded_reply_seen = true
     _check(guarded_opener_seen, "guarded NPC pairs keep conversational distance without automatically escalating into conflict")
     _check(guarded_reply_seen, "guarded NPC pairs use cautious, relationship-specific replies")
+
+    brain_a.relationships["conversation_test_b"] = -0.82
+    brain_b.relationships["conversation_test_a"] = -0.76
+    var hostile_dialogue_seen := false
+    for seed in range(1, 121):
+        var hostile_exchange: Dictionary = CONVERSATION_SCRIPT.new(seed).create_exchange(npc, partner, {"event":"daily_routine", "poi_id":"work_garden"})
+        var hostile_line := str(hostile_exchange.get("speaker_line", ""))
+        if str(hostile_exchange.get("relationship_state", "")) == "hostile" and (hostile_line.contains("нашу ссору") or hostile_line.contains("непросто общаться")):
+            hostile_dialogue_seen = true
+            break
+    _check(hostile_dialogue_seen, "hostile NPC pairs can acknowledge unresolved conflict without always escalating")
     brain_a.relationships["conversation_test_b"] = 0.0
     brain_b.relationships["conversation_test_a"] = 0.0
 
@@ -217,6 +228,11 @@ func _run_test() -> void:
             past_event_recalled = true
             break
     _check(past_event_recalled, "NPC can bring up a past world event remembered from a conversation with this exact partner")
+    brain_a.memories.clear()
+    brain_a.remember("npc_dialogue", {"with":"conversation_test_b", "event":"neighbor_needs_help"})
+    for memory_index in range(9):
+        brain_a.remember("npc_dialogue", {"with":"conversation_test_b", "event":"daily_routine"})
+    _check(str(CONVERSATION_SCRIPT.new(902).call("_last_shared_event", brain_a, "conversation_test_b")).is_empty(), "old event memories expire after eight newer conversations with the same partner")
     var current_event_overrides_memory: Dictionary = CONVERSATION_SCRIPT.new(901).create_exchange(
         npc,
         partner,
