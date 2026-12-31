@@ -478,7 +478,14 @@ func _think() -> void:
                     _issue_guard_order()
                     return
         elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
-            _set_ai_destination(commander.global_position + Vector3(2.0, 0.0, 2.0))
+            var follow_context := {"commander_visible":true, "commander_distance":global_position.distance_to(commander.global_position)}
+            var follow_decision: Dictionary = brain.decide(follow_context)
+            # Squad cohesion is a hard safety constraint; learned preferences cannot leave a distant knight behind.
+            var follow_action := "follow_commander"
+            var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
+            _set_ai_destination(follow_point)
+            pending_learning_state = str(follow_decision.get("state", ""))
+            pending_learning_action = follow_action
             return
 
         if village_world.has_method("get_npc_autonomous_goal"):
