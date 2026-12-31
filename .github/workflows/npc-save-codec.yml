@@ -7,6 +7,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: npc-save-codec-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   npc-save-codec:
     runs-on: ubuntu-latest
