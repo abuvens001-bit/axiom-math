@@ -1,57 +1,27 @@
 extends RefCounted
 class_name NpcConversation
 
+# Offline, context-bounded conversation engine. Randomness changes phrasing and
+# conversational direction; it never selects a topic unrelated to the world.
 var rng := RandomNumberGenerator.new()
-var recent_topics: Dictionary = {}
+var pair_topic_history: Dictionary = {}
 
 const TOPICS := {
-    "work_garden": {
-        "topic": "урожае",
-        "openers": ["Почва сегодня мягче, чем вчера. Надеюсь, дождь не испортит грядки.", "На дальних грядках появились новые ростки. Ты уже видел?", "Если закончить до вечера, успеем проверить старые семена."],
-        "replies": ["Я заметил это по дороге. Надо будет проверить вместе.", "Хорошая новость. В деревне сейчас каждый запас важен.", "Согласен. Только бы погода не переменилась."]
-    },
-    "work_woodyard": {
-        "topic": "дровах",
-        "openers": ["В лесу сегодня необычно тихо. Даже птиц почти не слышно.", "Нужно беречь сухие брёвна, сырых осталось слишком много.", "Я нашёл удобное место для новых поленьев."],
-        "replies": ["Тогда после работы покажешь мне это место.", "Верно. Зимой такая ошибка дорого обходится.", "Я как раз хотел обсудить, как лучше сложить запас."]
-    },
-    "work_schoolyard": {
-        "topic": "занятиях",
-        "openers": ["Сегодня у детей столько вопросов, что я не успеваю отвечать.", "Я придумал новую игру, чтобы учиться считать было веселее.", "Ты помнишь, кто первым заметил следы у старой дороги?"],
-        "replies": ["Любопытство — хорошая вещь. Главное, чтобы они были осторожны.", "Покажешь потом? Может, и взрослым пригодится.", "Кажется, это был кто-то из дозора."]
-    },
-    "work_watchtower": {
-        "topic": "дозоре",
-        "openers": ["С башни видна тропа за холмом. Сегодня там кто-то проходил.", "На востоке небо темнеет. Стоит предупредить остальных.", "Дозор спокойный, но я бы не терял бдительность."],
-        "replies": ["Я проверю восточную тропу после смены.", "Хорошо, передам тем, кто у ворот.", "Спокойствие не повод отвлекаться."]
-    },
-    "work_training_yard": {
-        "topic": "тренировке",
-        "openers": ["Сегодняшняя тренировка показала, где у нас слабое место.", "Сила помогает не всегда. Важнее вовремя заметить движение.", "Надо чаще тренироваться парами, а не поодиночке."],
-        "replies": ["Согласен. В настоящем деле важна слаженность.", "Я тоже это заметил. Завтра попробуем иначе.", "Хорошая мысль. Я поговорю с командиром."]
-    },
-    "meal_hall": {
-        "topic": "еде",
-        "openers": ["Сегодня в зале пахнет свежим хлебом. Давно такого не было.", "Как думаешь, запасов хватит до следующего сбора?", "За общим столом новости всегда расходятся быстрее."],
-        "replies": ["Надеюсь. Надо только не забыть помочь кладовщику.", "Если каждый внесёт свою часть, справимся.", "Здесь хотя бы можно спокойно поговорить."]
-    },
-    "village_square": {
-        "topic": "деревне",
-        "openers": ["Ты заметил, как изменился двор возле колодца?", "Давно мы не собирались все вместе на площади.", "Слышал, путник рассказывал о дороге за рекой."],
-        "replies": ["Да, деревня понемногу становится уютнее.", "Может, вечером устроим общий сбор?", "Интересно, что там происходит. Надо расспросить его."]
-    },
-    "default": {
-        "topic": "повседневных делах",
-        "openers": ["Как у тебя сегодня идут дела?", "Кажется, сегодня в деревне всё немного иначе.", "Я хотел спросить, что ты думаешь о последних событиях."],
-        "replies": ["По-разному. Но день ещё не закончился.", "Я тоже это заметил. Посмотрим, что будет дальше.", "Хорошо, что можно иногда обсудить это с кем-то."]
-    }
+    "work_garden": {"topic":"урожае", "openers":["Почва у дальних грядок стала мягче. Ты это заметил?","На рассаде появились новые листья. Надо проверить её вечером.","Если дождь не усилится, сегодня успеем закончить посадку."],"replies":["Да, но возле забора земля всё ещё сухая.","Я заметил. Только часть ростков выглядит слабее остальных.","Давай после смены посмотрим вместе."],"followups":["Может, попросим кого-нибудь принести воду?","Я могу проверить грядки после обеда.","Главное — не забыть сохранить семена на следующий сезон."]},
+    "work_woodyard": {"topic":"запасе дров", "openers":["Сухих брёвен осталось меньше, чем я думал.","Вчерашние поленья уже можно переносить под навес.","У лесной тропы попадается много сырой древесины."],"replies":["Тогда надо отделить сухие от тех, что ещё не просохли.","Я помогу после того, как закончу свою часть.","Если сложить их плотнее, место ещё останется."],"followups":["Покажешь, где лучше устроить новый штабель?","Надо предупредить остальных, чтобы не тратили сухие дрова зря.","Договорились. Вернёмся к этому после работы."]},
+    "work_schoolyard": {"topic":"занятиях", "openers":["Сегодня дети опять спорили, почему тени меняются в течение дня.","Я придумал задачу, которую можно решить прямо во дворе.","Один ученик заметил следы возле старой дороги."],"replies":["Хороший вопрос. На него не всегда сразу найдёшь ответ.","Попробуй дать им решить её вместе.","Следы? Надо спросить дозорных, не видели ли они кого-нибудь."],"followups":["Завтра можно устроить небольшое наблюдение.","Так они лучше запомнят, если сами всё проверят.","Я узнаю у дозора и потом расскажу."]},
+    "work_watchtower": {"topic":"дозоре", "openers":["С башни сегодня хорошо видна дорога за холмом.","На востоке собираются тучи. Стоит предупредить деревню.","У ворот пока спокойно, но тропа выглядит непривычно пустой."],"replies":["Я проверю нижнюю тропу, когда сменюсь.","Согласен. Лучше подготовиться заранее.","Может, это просто погода, но проверка не помешает."],"followups":["Давай передадим наблюдения следующей смене.","Я сообщу командиру, если что-то изменится.","После смены расскажу, что удалось выяснить."]},
+    "work_training_yard": {"topic":"тренировке", "openers":["Сегодня я понял, что слишком рано открываю левую сторону.","Одной силы мало — важно замечать движение напарника.","На следующей тренировке стоит поменять пары."],"replies":["Я тоже это заметил. Попробуй сначала держать дистанцию.","Верно. Слаженность важнее скорости.","Так каждый сможет увидеть разные ошибки."],"followups":["Давай проверим это на следующем занятии.","Я попрошу командира посмотреть со стороны.","Хорошо. Потом сравним, что получилось."]},
+    "meal_hall": {"topic":"запасах и еде", "openers":["Сегодня хлеб получился лучше, чем вчера.","Как думаешь, припасов хватит до следующего сбора?","За общим столом всегда узнаёшь последние новости."],"replies":["Похоже, повар наконец нашёл нужную меру.","Если расходовать разумно, должно хватить.","Я слышал кое-что интересное от соседей."],"followups":["Можно завтра помочь с доставкой зерна.","Надо проверить кладовую, прежде чем делать выводы.","Расскажешь подробнее после ужина?"]},
+    "village_square": {"topic":"жизни деревни", "openers":["Ты заметил, что возле колодца стало оживлённее?","Давно мы не собирались всей деревней.","Путник говорил, что дорога за рекой стала труднее."],"replies":["Да, люди стали чаще выходить на площадь.","Может, устроим общий сбор вечером?","Надо узнать, безопасно ли теперь идти той дорогой."],"followups":["Я могу помочь подготовить место.","Давай сначала спросим остальных, кто сможет прийти.","Если узнаешь что-то новое, расскажи мне."]},
+    "default": {"topic":"сегодняшних делах", "openers":["Как проходит твой день? У меня всё пошло не совсем по плану.","Ты заметил, что сегодня в деревне что-то изменилось?","Я хотел узнать, как у тебя продвигаются дела."],"replies":["Неплохо, хотя дел оказалось больше, чем ожидалось.","Пока не уверен. Надо ещё немного понаблюдать.","Потихоньку. А у тебя как?"] ,"followups":["Может, позже продолжим разговор.","Если понадобится помощь, скажи.","Ладно, не буду тебя задерживать."]}
 }
 
 const EVENT_LINES := {
-    "neighbor_needs_help": ["Соседям сейчас нужна помощь. Не стоит делать вид, что мы этого не заметили.", "Может, после разговора зайдём к соседям?"],
-    "weather_bad": ["Погода портится. Лучше закончить дела и укрыться.", "Надеюсь, крыши выдержат этот ветер."],
-    "family_separated": ["Семья давно не собиралась вместе. Это меня тревожит.", "Надо помочь им встретиться до вечера."],
-    "supplies_low": ["Припасы заканчиваются быстрее, чем хотелось бы.", "Пожалуй, придётся экономнее расходовать запасы."]
+    "neighbor_needs_help":["Соседям сейчас нужна помощь. Не хочется оставлять их одних с этой проблемой.","Я видел, что у соседей сегодня непростой день."],
+    "weather_bad":["Погода быстро портится. Надо подумать, что оставить на потом.","Ветер усиливается. Надеюсь, крыши выдержат."],
+    "family_separated":["Семья давно не собиралась вместе. Может, поможем им встретиться?","Кажется, сегодня кому-то особенно не хватает близких."],
+    "supplies_low":["Припасы заканчиваются быстрее, чем хотелось бы.","Нужно внимательнее следить за запасами, иначе скоро будет трудно."]
 }
 
 func _init(seed_value: int = 0) -> void:
@@ -60,6 +30,15 @@ func _init(seed_value: int = 0) -> void:
     else:
         rng.seed = seed_value
 
+func _pick_not_recent(values: Array, history: Array) -> String:
+    var candidates: Array = []
+    for value in values:
+        if not history.has(value):
+            candidates.append(value)
+    if candidates.is_empty():
+        candidates = values.duplicate()
+    return str(candidates[rng.randi_range(0, candidates.size() - 1)])
+
 func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     if a == null or b == null or not is_instance_valid(a) or not is_instance_valid(b):
         return {}
@@ -67,33 +46,55 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
     var brain_b: Variant = b.get("brain")
     if brain_a == null or brain_b == null:
         return {}
-    var poi := str(a.get("current_poi_id"))
-    if poi.is_empty() or poi != str(b.get("current_poi_id")):
-        poi = str(context.get("poi_id", "default"))
+    var poi_a := str(a.get("current_poi_id"))
+    var poi_b := str(b.get("current_poi_id"))
+    if not poi_a.is_empty() and poi_a == poi_b:
+        context["poi_id"] = poi_a
+    var poi := str(context.get("poi_id", "default"))
     var data: Dictionary = TOPICS.get(poi, TOPICS["default"])
-    var event := str(context.get("event", "daily_routine"))
-    var relationship := float(brain_a.get_relationship(str(b.get("npc_id"))))
-    var opener: String
-    var reply: String
-    if rng.randf() < 0.24 and EVENT_LINES.has(event):
-        var event_lines: Array = EVENT_LINES[event]
-        opener = str(event_lines[rng.randi_range(0, event_lines.size() - 1)])
-        reply = str(data["replies"][rng.randi_range(0, data["replies"].size() - 1)])
-    else:
-        var openers: Array = data["openers"]
-        var replies: Array = data["replies"]
-        opener = str(openers[rng.randi_range(0, openers.size() - 1)])
-        reply = str(replies[rng.randi_range(0, replies.size() - 1)])
+    var id_a := str(a.get("npc_id"))
+    var id_b := str(b.get("npc_id"))
+    var pair_key := "|".join([id_a, id_b].min() + [id_a, id_b].max())
+    var history: Array = pair_topic_history.get(pair_key, [])
+    var relationship_ab := float(brain_a.get_relationship(id_b))
+    var relationship_ba := float(brain_b.get_relationship(id_a))
+    var relationship := (relationship_ab + relationship_ba) * 0.5
     var sociability := (float(brain_a.personality.get("sociability", 0.5)) + float(brain_b.personality.get("sociability", 0.5))) * 0.5
-    if relationship < -0.35 and float(brain_a.stress) > 0.45:
-        reply = "Не уверен, что сейчас подходящее время для разговора."
-    elif sociability < 0.32 and rng.randf() < 0.55:
-        reply = "Пожалуй, мне пора возвращаться к своим делам."
+    var curiosity := (float(brain_a.personality.get("curiosity", 0.5)) + float(brain_b.personality.get("curiosity", 0.5))) * 0.5
+    var stress_a := float(brain_a.stress)
+    var stress_b := float(brain_b.stress)
+    var event := str(context.get("event", "daily_routine"))
+    var tense := relationship < -0.35 and (stress_a > 0.4 or stress_b > 0.4)
+    var opener := _pick_not_recent(data["openers"], history)
+    if EVENT_LINES.has(event) and rng.randf() < 0.42:
+        opener = _pick_not_recent(EVENT_LINES[event], history)
+    var reply := _pick_not_recent(data["replies"], history)
+    if tense:
+        reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
+    elif sociability < 0.3 and rng.randf() < 0.7:
+        reply = "Я не очень разговорчив сегодня. Но я тебя услышал."
     elif relationship > 0.45 and rng.randf() < 0.35:
-        reply = "Хорошо, что мы можем обсудить это без спешки."
+        reply = "С тобой всегда проще всё обсудить."
+    var turns: Array[Dictionary] = [
+        {"participant":0,"line":opener},
+        {"participant":1,"line":reply}
+    ]
+    var continue_chance := clampf(0.25 + sociability * 0.45 + curiosity * 0.25 + relationship * 0.15, 0.12, 0.88)
+    if not tense and rng.randf() < continue_chance:
+        var followup := _pick_not_recent(data.get("followups", data["replies"]), history)
+        turns.append({"participant":0,"line":followup})
+        if rng.randf() < clampf(0.25 + sociability * 0.5, 0.15, 0.8):
+            var reaction_options := ["Хорошо, так и сделаем.","Договорились. Увидимся позже.","Посмотрим, как всё сложится.","Тогда не буду тебя задерживать."]
+            turns.append({"participant":1,"line":reaction_options[rng.randi_range(0, reaction_options.size() - 1)]})
+    history.append(opener)
+    if history.size() > 8:
+        history.pop_front()
+    pair_topic_history[pair_key] = history
     return {
         "speaker_line": opener,
         "listener_line": reply,
         "topic": str(data["topic"]),
-        "tense": relationship < -0.35 and float(brain_a.stress) > 0.45
+        "tense": tense,
+        "turns": turns,
+        "duration": 1.6
     }
