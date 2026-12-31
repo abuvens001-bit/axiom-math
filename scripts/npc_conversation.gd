@@ -202,9 +202,9 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
         opener = _pick_not_recent(humor_lines, history)
         humor = true
     var listener_activity_line := _activity_context_line(str(context.get("listener_activity", "")))
-    if not tense and not references_memory and not activity_line.is_empty() and rng.randf() < 0.22:
+    if not tense and not references_memory and not humor and not activity_line.is_empty() and rng.randf() < 0.22:
         opener = activity_line
-    elif not tense and not references_memory and not personal_line.is_empty() and rng.randf() < 0.28:
+    elif not tense and not references_memory and not humor and not personal_line.is_empty() and rng.randf() < 0.28:
         opener = personal_line
     var intent := _classify_intent(opener)
     var reply := _pick_not_recent(data["replies"], history)
