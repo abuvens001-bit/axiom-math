@@ -74,8 +74,9 @@ func _run() -> void:
         var decision: Dictionary
         if role == "village_family":
             actions = FAMILY_ACTIONS
-            decision = brain.decide(scenario["context"])
+            decision = brain._rule_based_decision(scenario["context"])
             target = str(decision["action"])
+            state = str(decision["state"])
         elif role == "elite_commander":
             actions = COMMANDER_ACTIONS
             var morale := rng.randf_range(0.0, 1.0)
@@ -84,16 +85,16 @@ func _run() -> void:
                 "squad_spread": rng.randf() < 0.35,
                 "supplies_low": rng.randf() < 0.2
             }
-            decision = brain.decide(context)
+            decision = brain._rule_based_decision(context)
             target = str(decision["action"])
-            state = "commander_m%.1f_s%d_f%d" % [morale, int(context["squad_spread"]), int(context["supplies_low"])]
+            state = str(decision["state"])
         else:
             actions = KNIGHT_ACTIONS
             var distance := rng.randf_range(0.0, 30.0)
-            decision = brain.decide({"commander_visible":true, "commander_distance":distance})
+            decision = brain._rule_based_decision({"commander_visible":true, "commander_distance":distance})
             target = str(decision["action"])
-            state = "knight_distance_%d" % int(distance / 5.0)
-        var chosen := str(actions[rng.randi_range(0, actions.size() - 1)])
+            state = str(decision["state"])
+        var chosen: String = brain.choose_gameplay_action(state, actions, str(actions[0]), 0.12)
         var reward := 1.0 if chosen == target else -0.35
         brain.observe_gameplay(state, chosen, reward, state, false)
         reward_total += reward
@@ -112,6 +113,47 @@ func _run() -> void:
     _check(episode_sum == TOTAL_EPISODES, "exactly one million varied learning episodes were distributed")
     _check(every_npc_trained, "every village NPC received independent training experiences")
     _check(state_coverage.size() >= 8, "training covered multiple role-specific and randomized world states")
+    var mean_reward := reward_total / float(TOTAL_EPISODES)
+    _check(mean_reward > 0.65, "epsilon-greedy NPC training improves reward beyond random action selection")
+
+    var policy_checks := 0
+    var policy_correct := 0
+    for npc in npcs:
+        var brain: Variant = npc.get("brain")
+        var role := str(npc.get("npc_role"))
+        if role == "village_family":
+            for scenario in VILLAGE_EVENTS:
+                var state := str(scenario["state"])
+                var expected := str(brain._rule_based_decision(scenario["context"])["action"])
+                var learned: String = str(brain.decide(scenario["context"])["action"])
+                policy_checks += 1
+                if learned == expected:
+                    policy_correct += 1
+        elif role == "elite_commander":
+            var commander_cases := [
+                {"morale":0.2, "spread":false, "supplies":false, "target":"rally_squad"},
+                {"morale":0.8, "spread":true, "supplies":false, "target":"regroup_squad"},
+                {"morale":0.8, "spread":false, "supplies":true, "target":"return_to_camp"},
+                {"morale":0.8, "spread":false, "supplies":false, "target":"patrol_home"}
+            ]
+            for scenario in commander_cases:
+                var state := "commander_m%.1f_s%d_f%d" % [float(scenario["morale"]), int(scenario["spread"]), int(scenario["supplies"])]
+                var context := {"squad_morale":scenario["morale"], "squad_spread":scenario["spread"], "supplies_low":scenario["supplies"]}
+                var expected := str(brain._rule_based_decision(context)["action"])
+                var learned: String = str(brain.decide(context)["action"])
+                policy_checks += 1
+                if learned == expected:
+                    policy_correct += 1
+        else:
+            for distance in [3.0, 15.0]:
+                var state := "knight_commander_far" if distance > 5.0 else "knight_commander_near"
+                var knight_context := {"commander_visible":true, "commander_distance":distance}
+                var expected := str(brain._rule_based_decision(knight_context)["action"])
+                var learned: String = str(brain.decide(knight_context)["action"])
+                policy_checks += 1
+                if learned == expected:
+                    policy_correct += 1
+    _check(policy_checks >= 20 and policy_correct == policy_checks, "every NPC role selects the learned best action for representative village scenarios")
 
     # Exercise each NPC's real PhysicsDirectSpaceState perception in the generated village.
     var world_state_count := 0
@@ -146,7 +188,9 @@ func _run() -> void:
         "building_count":buildings.size(),
         "state_coverage":state_coverage.size(),
         "q_entries":learned_entries,
-        "mean_training_reward":reward_total / float(TOTAL_EPISODES),
+        "mean_training_reward":mean_reward,
+        "policy_checks":policy_checks,
+        "policy_correct":policy_correct,
         "per_npc_episodes":per_npc_episodes,
         "checks":checks,
         "failures":failures,

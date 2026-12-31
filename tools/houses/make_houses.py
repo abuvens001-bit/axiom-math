@@ -640,8 +640,11 @@ def townhouse(h):
         h.beam("wood_dark", (x, -1.55, 2.2), (x, -1.86, 2.55), 0.12, 0.1)
     # Leave a clear stairwell slot instead of placing a solid floor over the stairs.
     h.floor_with_stairwell(-1.85, 1.85, -1.93, 0.69, 2.8, 0.16,
-                           -1.65, 1.42, -1.93, -1.18)
-    h.railing(-1.65, 1.42, -1.18, 2.8)
+                           -1.65, 1.42, 0.68, 1.42)
+    # Keep the stair landing open at the left end so residents can leave the
+    # stairwell, while guarding the exposed edge across the rest of the floor.
+    h.railing(-1.0, 1.42, 0.25, 2.8)
+    h.block((0.21, 0.25, 3.2), (2.42, 0.10, 0.8))
     h.floor(-1.85, -1.55, 0.69, 1.57, top=2.8, thick=0.16, solid=True)
     h.room_shell("plaster_white", -1.85, 1.85, -1.93, 1.57, 2.66, 4.75,
                  front=[win(-1.0, 0.52, 3.4, 4.12), win(1.0, 0.52, 3.4, 4.12),
@@ -745,8 +748,11 @@ def merchant(h):
     h.box("wood_dark", (0, -1.68, 2.8), (5.15, 0.2, 0.14), bevel=0.04)
     # The stair rises through an actual opening in the upper-storey floor.
     h.floor_with_stairwell(-2.5, 2.5, -1.73, 0.74, 2.95, 0.16,
-                           -1.72, 1.62, -1.73, -1.24)
-    h.railing(-1.72, 1.62, -1.24, 2.95)
+                           -1.72, 1.62, 0.72, 1.48)
+    # Guard the landing edge beside the stair run at y=+1.10. Add a
+    # matching physics volume: decorative railing meshes alone do not stop NPCs.
+    h.railing(-1.72, 1.62, 0.25, 2.95)
+    h.block((-0.05, 0.25, 3.35), (3.34, 0.10, 0.8))
     h.floor(-2.5, -1.6, 0.74, 1.57, top=2.95, thick=0.16, solid=True)
     opening = {"kind": "open", "at": 0.0, "w": 1.32, "z0": 2.95, "z1": 4.4}
     h.room_shell("plaster_white", -2.5, 2.5, -1.73, 1.57, 2.81, 4.85,

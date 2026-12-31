@@ -8,6 +8,10 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: godot-validation-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   houses:
     runs-on: ubuntu-24.04
@@ -91,6 +95,7 @@ jobs:
       - name: Validate NPC brain and embodied unit scripts before scene tests
         run: |
           godot --headless --path . --check-only --script res://scripts/npc_brain.gd
+          godot --headless --path . --check-only --script res://scripts/npc_conversation.gd
           godot --headless --path . --check-only --script res://scripts/unit.gd
           godot --headless --path . --check-only --script res://scripts/npc_factory.gd
           godot --headless --path . --check-only --script res://scripts/building.gd
