@@ -207,6 +207,8 @@ func _run() -> void:
         _check(mother_brain.get_relationship("family_parent_b") > 0.0 and father_brain.get_relationship("family_parent_a") > 0.0, "nearby NPC encounters create reciprocal remembered relationships")
         var mother_bubble: Label3D = mother.get_node_or_null("DialogueBubble") as Label3D
         _check(mother_bubble != null and mother_bubble.visible, "a real nearby NPC encounter displays the opening dialogue bubble")
+        var mother_to_father := (father.global_position - mother.global_position).normalized()
+        _check((-mother.global_transform.basis.z).dot(mother_to_father) > 0.9, "NPC turns its body toward the conversation partner")
         _check(not game.get("dialogue_queue").is_empty(), "the listener's next turn is queued for a paced conversation")
         var conversation_poi := str(game.call("get_npc_conversation_poi", mother, father))
         _check(game.get("village_pois").has(conversation_poi), "conversation context resolves to a real nearby named POI")
