@@ -234,6 +234,7 @@ func _run() -> void:
         while not game.get("dialogue_queue").is_empty():
             game.call("_advance_dialogue_queue", 10.0)
         _check(not game.call("is_npc_in_active_dialogue", mother) and not game.call("is_npc_in_active_dialogue", father), "conversation reservations are released after the final queued turn")
+        _check(float(mother.get("conversation_pause_remaining")) <= 0.0 and float(father.get("conversation_pause_remaining")) <= 0.0, "both residents resume movement immediately after the final dialogue turn")
         mother_brain.social_cooldown_remaining = 0.0
         father_brain.social_cooldown_remaining = 0.0
         mother.set("has_destination", true)
