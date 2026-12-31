@@ -318,22 +318,31 @@ func create_exchange(a: Node, b: Node, context: Dictionary) -> Dictionary:
             reply = _pick_not_recent(intent_responses, history)
     var listener_personal := _personal_context_line(brain_b)
     if event_driven:
+        response_strategy = "respond_to_event"
         reply = _pick_not_recent(EVENT_REPLIES[event], history)
     elif tense:
+        response_strategy = "deescalate"
         reply = ["Не думаю, что сейчас мы друг друга поймём.","Давай не будем спорить при всех.","У меня сейчас слишком много забот, поговорим позже."][rng.randi_range(0, 2)]
     elif RELATIONSHIP_REPLIES.has(relationship_state) and rng.randf() < 0.58:
+        response_strategy = "relationship_" + relationship_state
         reply = _pick_not_recent(RELATIONSHIP_REPLIES[relationship_state], history)
     elif humor:
+        response_strategy = "humor"
         reply = HUMOR_REPLIES[rng.randi_range(0, HUMOR_REPLIES.size() - 1)]
     elif references_memory:
+        response_strategy = "recall_shared_memory"
         reply = ["Да, помню. Пока новых сведений нет, но я не забыл об этом.","Я тоже думал об этом после нашего прошлого разговора.","Есть небольшие новости, но сначала хочу всё проверить."][rng.randi_range(0, 2)]
     elif not listener_activity_line.is_empty() and rng.randf() < 0.24:
+        response_strategy = "reference_listener_activity"
         reply = listener_activity_line
     elif not listener_personal.is_empty() and rng.randf() < 0.38:
+        response_strategy = "acknowledge_personal_state"
         reply = listener_personal
     elif sociability < 0.3 and rng.randf() < 0.7:
+        response_strategy = "brief_acknowledgement"
         reply = "Я не очень разговорчив сегодня. Но я тебя услышал."
     elif relationship > 0.45 and rng.randf() < 0.35:
+        response_strategy = "warm_reassurance"
         reply = "С тобой всегда проще всё обсудить."
     var turns: Array[Dictionary] = [
         {"participant":0,"line":opener},
