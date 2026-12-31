@@ -289,6 +289,8 @@ func _physics_process(delta: float) -> void:
         navigation_reward_clock = 0.0
         if brain != null:
             brain.observe_gameplay(last_navigation_state, last_navigation_action, 2.0, "goal_reached", false)
+            if not pending_learning_state.is_empty() and not pending_learning_action.is_empty():
+                brain.observe_gameplay(pending_learning_state, pending_learning_action, 2.0, "goal_reached", false)
             brain.save_memory()
         pending_learning_state = ""
         pending_learning_action = ""
@@ -444,6 +446,8 @@ func _think() -> void:
             var event_decision: Dictionary = brain.decide(event_context)
             var event_action := str(event_decision.get("action", "return_home"))
             if event_action != "return_home":
+                pending_learning_state = str(event_decision.get("state", ""))
+                pending_learning_action = event_action
                 var event_targets := {
                     "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
                     "seek_shelter": home_position + Vector3(-2.0, 0.0, -2.0),
@@ -460,7 +464,12 @@ func _think() -> void:
                     "squad_spread": _squad_is_spread(),
                     "supplies_low": false
                 })
-                if str(urgent_decision.get("action", "")) in ["rally_squad", "regroup_squad"]:
+                var urgent_action := str(urgent_decision.get("action", ""))
+                if urgent_action in ["rally_squad", "regroup_squad"]:
+                    var urgent_state := str(urgent_decision.get("state", ""))
+                    if not urgent_state.is_empty():
+                        brain.observe_gameplay(urgent_state, urgent_action, 1.0, "squad_order_issued", false)
+                        brain.save_memory()
                     _issue_guard_order()
                     return
         elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
@@ -485,16 +494,9 @@ func _think() -> void:
     if npc_role == "village_family":
         if village_world != null:
             context = village_world.call("get_village_context")
-        var family_state := str(context.get("event", "daily_routine"))
         var family_decision: Dictionary = brain.decide(context)
+        var family_state := str(family_decision.get("state", context.get("event", "daily_routine")))
         var family_action := str(family_decision["action"])
-        var learned_action: String = brain.choose_gameplay_action(
-            family_state,
-            ["return_home", "help_neighbor", "seek_shelter", "regroup_family", "gather_food"],
-            family_action
-        )
-        if family_state == "daily_routine" and float(brain.gameplay_q.get(family_state + "|" + learned_action, 0.0)) > 0.05:
-            family_action = learned_action
         var family_targets := {
             "return_home": home_position,
             "help_neighbor": home_position + Vector3(3.0, 0.0, 1.0),
@@ -512,8 +514,16 @@ func _think() -> void:
         context["squad_spread"] = _squad_is_spread()
         context["supplies_low"] = false
         var decision: Dictionary = brain.decide(context)
-        match decision["action"]:
+        var commander_action := str(decision.get("action", "patrol_home"))
+        pending_learning_state = str(decision.get("state", ""))
+        pending_learning_action = commander_action
+        match commander_action:
             "regroup_squad", "rally_squad":
+                if not pending_learning_state.is_empty():
+                    brain.observe_gameplay(pending_learning_state, commander_action, 1.0, "squad_order_issued", false)
+                    brain.save_memory()
+                pending_learning_state = ""
+                pending_learning_action = ""
                 _issue_guard_order()
             "return_to_camp":
                 _set_ai_destination(home_position)
@@ -524,9 +534,17 @@ func _think() -> void:
             context["commander_visible"] = true
             context["commander_distance"] = global_position.distance_to(commander.global_position)
         var decision: Dictionary = brain.decide(context)
-        if decision["action"] == "follow_commander" and commander != null and is_instance_valid(commander):
+        var knight_action := str(decision.get("action", "guard_post"))
+        pending_learning_state = str(decision.get("state", ""))
+        pending_learning_action = knight_action
+        if knight_action == "follow_commander" and commander != null and is_instance_valid(commander):
             var follow_point := commander.global_position + Vector3(2.0, 0.0, 2.0)
             _set_ai_destination(follow_point)
+        elif not pending_learning_state.is_empty():
+            brain.observe_gameplay(pending_learning_state, knight_action, 0.5, "guard_post", false)
+            brain.save_memory()
+            pending_learning_state = ""
+            pending_learning_action = ""
 
 func _squad_is_spread() -> bool:
     for unit in get_tree().get_nodes_in_group("units"):
