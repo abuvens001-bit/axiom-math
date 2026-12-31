@@ -982,10 +982,16 @@ func _advance_dialogue_queue(delta: float) -> void:
 func resolve_npc_social_encounter(npc: Node) -> void:
     if npc == null or not is_instance_valid(npc):
         return
+    var a: Variant = npc.get("brain")
+    if a == null or not a.can_start_social_encounter():
+        return
     var nearest: Node = null
     var nearest_distance := 3.2
     for other in units:
         if other == npc or not is_instance_valid(other):
+            continue
+        var other_brain: Variant = other.get("brain")
+        if other_brain == null or not other_brain.can_start_social_encounter():
             continue
         var already_conversing := false
         for queued in dialogue_queue:
@@ -1002,11 +1008,8 @@ func resolve_npc_social_encounter(npc: Node) -> void:
             nearest_distance = distance
     if nearest == null:
         return
-    var a: Variant = npc.get("brain")
     var b: Variant = nearest.get("brain")
-    if a == null or b == null:
-        return
-    if not a.can_start_social_encounter() or not b.can_start_social_encounter():
+    if b == null:
         return
     var context := get_village_context()
     context["poi_id"] = get_npc_conversation_poi(npc, nearest)
