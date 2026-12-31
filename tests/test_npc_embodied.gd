@@ -125,8 +125,8 @@ func _run_test() -> void:
     _check(trusted_opener_seen, "trusted NPC pairs use warm relationship-specific opening lines")
     _check(trusted_reply_seen, "trusted NPC pairs respond with reciprocal trust and shared history")
 
-    brain_a.relationships["conversation_test_b"] = -0.52
-    brain_b.relationships["conversation_test_a"] = -0.48
+    brain_a.relationships["conversation_test_b"] = -0.25
+    brain_b.relationships["conversation_test_a"] = -0.28
     var guarded_opener_seen := false
     var guarded_reply_seen := false
     for seed in range(1, 121):
