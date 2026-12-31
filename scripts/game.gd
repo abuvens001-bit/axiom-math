@@ -212,6 +212,26 @@ func get_village_context() -> Dictionary:
         "event": village_event
     }
 
+func get_npc_conversation_poi(a: Node3D, b: Node3D) -> String:
+    if a == null or b == null:
+        return "default"
+    var poi_a := str(a.get("current_poi_id"))
+    var poi_b := str(b.get("current_poi_id"))
+    if not poi_a.is_empty() and poi_a == poi_b:
+        return poi_a
+    var midpoint := (a.global_position + b.global_position) * 0.5
+    var nearest_id := "default"
+    var nearest_distance := INF
+    for poi_id in village_pois:
+        var marker: Node3D = village_pois[poi_id]
+        if marker == null or not is_instance_valid(marker):
+            continue
+        var distance := Vector2(midpoint.x, midpoint.z).distance_to(Vector2(marker.global_position.x, marker.global_position.z))
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_id = str(poi_id)
+    return nearest_id if nearest_distance <= 14.0 else "default"
+
 func _setup_erosion_noise() -> void:
     # Domain-warped multi-octave noise creates natural ridges, valleys and eroded slopes.
     erosion_noise.seed = 481516
@@ -966,10 +986,6 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     for other in units:
         if other == npc or not is_instance_valid(other):
             continue
-        # Do not mix residents assigned to different work/social locations.
-        var other_poi := str(other.get("current_poi_id"))
-        if not npc_poi.is_empty() and not other_poi.is_empty() and npc_poi != other_poi:
-            continue
         var already_conversing := false
         for queued in dialogue_queue:
             var queued_npc: Node = queued.get("npc") as Node
@@ -992,7 +1008,7 @@ func resolve_npc_social_encounter(npc: Node) -> void:
     if not a.can_start_social_encounter() or not b.can_start_social_encounter():
         return
     var context := get_village_context()
-    context["poi_id"] = npc_poi if npc_poi == str(nearest.get("current_poi_id")) else "default"
+    context["poi_id"] = get_npc_conversation_poi(npc, nearest)
     context["speaker_activity"] = str(npc.get("current_activity_action"))
     context["listener_activity"] = str(nearest.get("current_activity_action"))
     var exchange: Dictionary = npc_conversation.create_exchange(npc, nearest, context)
@@ -1013,6 +1029,8 @@ func resolve_npc_social_encounter(npc: Node) -> void:
         b.update_relationship(self_id, -0.025)
         a.stress = minf(1.0, float(a.stress) + 0.035)
         b.stress = minf(1.0, float(b.stress) + 0.035)
+        a.remember("disagreement", {"with": other_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
+        b.remember("disagreement", {"with": self_id, "topic": str(exchange.get("topic", "разговор")), "reason": "stress_and_relationship_tension"})
     else:
         var positive_delta := 0.012 if relationship >= -0.25 else 0.004
         a.update_relationship(other_id, positive_delta)
