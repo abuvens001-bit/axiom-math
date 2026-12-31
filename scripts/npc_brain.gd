@@ -212,7 +212,7 @@ func _rule_based_decision(context: Dictionary) -> Dictionary:
         return {"action":"guard_post", "reason":"commander_near", "state":knight_state}
     return {"action":"guard_post", "reason":"post_secure", "state":""}
 
-func decide(context: Dictionary) -> Dictionary:
+func decide(context: Dictionary, exploration_rate: float = 0.0) -> Dictionary:
     var rule_decision := _rule_based_decision(context)
     var baseline_action := str(rule_decision.get("action", ""))
     var state := str(rule_decision.get("state", ""))
@@ -238,14 +238,15 @@ func decide(context: Dictionary) -> Dictionary:
         candidates = ["patrol_home", "regroup_squad", "rally_squad", "return_to_camp"]
     elif role == "common_knight":
         candidates = ["follow_commander", "guard_post"]
-    var learned_action := choose_gameplay_action(state, candidates, baseline_action)
+    var exploring := _should_explore(state, exploration_rate)
+    var learned_action := choose_gameplay_action(state, candidates, baseline_action, exploration_rate)
     var baseline_score := float(gameplay_q.get(state + "|" + baseline_action, 0.0))
     var learned_score := float(gameplay_q.get(state + "|" + learned_action, 0.0))
     var result := rule_decision.duplicate(true)
     result["rule_action"] = baseline_action
-    if learned_action != baseline_action and learned_score > baseline_score + 0.25:
+    if learned_action != baseline_action and (exploring or learned_score > baseline_score + 0.25):
         result["action"] = learned_action
-        result["reason"] = "learned_policy:" + str(rule_decision.get("reason", ""))
+        result["reason"] = ("exploration:" if exploring else "learned_policy:") + str(rule_decision.get("reason", ""))
     return result
 
 func observe_gameplay(state: String, action: String, reward: float, next_state: String = "", persist: bool = true) -> void:
@@ -262,17 +263,21 @@ func observe_gameplay(state: String, action: String, reward: float, next_state: 
     if persist:
         save_memory()
 
+func _should_explore(state: String, exploration_rate: float) -> bool:
+    var bounded_exploration := clampf(exploration_rate, 0.0, 1.0)
+    if bounded_exploration <= 0.0:
+        return false
+    # Deterministic epsilon-greedy exploration: reproducible in tests, varied across NPCs and episodes.
+    var exploration_key := npc_id + "|" + state + "|" + str(experience_points) + "|explore"
+    var exploration_roll := float(posmod(hash(exploration_key), 10000)) / 10000.0
+    return exploration_roll < bounded_exploration
+
 func choose_gameplay_action(state: String, candidates: Array, fallback: String, exploration_rate: float = 0.0) -> String:
     if candidates.is_empty():
         return fallback
-    var bounded_exploration := clampf(exploration_rate, 0.0, 1.0)
-    if bounded_exploration > 0.0:
-        # Deterministic epsilon-greedy exploration: reproducible in tests, varied across NPCs and episodes.
-        var exploration_key := npc_id + "|" + state + "|" + str(experience_points) + "|explore"
-        var exploration_roll := float(posmod(hash(exploration_key), 10000)) / 10000.0
-        if exploration_roll < bounded_exploration:
-            var choice_key := npc_id + "|" + state + "|" + str(experience_points) + "|choice"
-            return str(candidates[posmod(hash(choice_key), candidates.size())])
+    if _should_explore(state, exploration_rate):
+        var choice_key := npc_id + "|" + state + "|" + str(experience_points) + "|choice"
+        return str(candidates[posmod(hash(choice_key), candidates.size())])
     var best_action := fallback
     var best_score := float(gameplay_q.get(state + "|" + fallback, 0.0))
     for candidate in candidates:
