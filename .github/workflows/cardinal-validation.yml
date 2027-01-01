@@ -21,5 +21,11 @@ jobs:
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_memory.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_action_gate.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_director.gd
-      - name: Run CARDINAL deterministic safety and memory tests
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_world_observer.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_event_intelligence.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_boss_designer.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_threat_director.gd
+      - name: Run CARDINAL core tests
         run: godot --headless --path . -s res://tests/test_cardinal_core.gd
+      - name: Run CARDINAL intelligence tests
+        run: godot --headless --path . -s res://tests/test_cardinal_intelligence.gd
