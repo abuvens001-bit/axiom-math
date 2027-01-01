@@ -439,7 +439,7 @@ func _place(delta: float) -> void:
 func _make_landmarks() -> void:
 	var arena := Node3D.new()
 	for i in range(14):
-		var at := Vector2.from_angle(i * TAU / 14.0) * (gen.ARENA_RADIUS - 1.0)
+		var at: Vector2 = Vector2.from_angle(i * TAU / 14.0) * (float(gen.ARENA_RADIUS) - 1.0)
 		MODELS.column(arena, Vector3(at.x, 0, at.y), 7.0 if i % 2 == 0 else 4.0)
 		MODELS.part(arena, MODELS.ball(0.5), Vector3(at.x, (8.4 if i % 2 == 0 else 5.4), at.y), MODELS.EMBER, 2.5)
 	MODELS.part(arena, MODELS.cylinder(9.0, 9.0, 0.1, 40), Vector3(0, 0.06, 0), Color(0.16, 0.09, 0.07))
