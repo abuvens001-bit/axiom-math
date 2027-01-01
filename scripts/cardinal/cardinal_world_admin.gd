@@ -38,5 +38,15 @@ func execute(world: Node3D, action: Dictionary, snapshot: Dictionary, policy: Di
         _:
             return _deny("Administrative action is not allow-listed.")
 
+func rollback_action(world: Node3D, action_type: String, entity_id: String) -> Dictionary:
+    if not is_instance_valid(world):
+        return _deny("World is unavailable.")
+    if action_type == "spawn_npc":
+        return {"approved": entity_factory.rollback_spawn(world, entity_id), "action": action_type, "entity_id": entity_id}
+    if action_type == "create_location":
+        var removed := settlement_factory.rollback_settlement(world, entity_id)
+        return {"approved": removed > 0, "action": action_type, "entity_id": entity_id, "buildings_removed": removed}
+    return _deny("No rollback adapter is available for this action type.")
+
 func _deny(reason: String) -> Dictionary:
     return {"approved": false, "reason": reason}
