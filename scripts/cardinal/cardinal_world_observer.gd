@@ -18,10 +18,12 @@ func capture(world: Node) -> Dictionary:
         "stone": int(_property(world, "stone", 0))
     }
     var counts := {"watchtower": 0, "wall": 0, "gate": 0, "fort": 0, "barracks": 0, "school": 0}
+    var building_positions: Array[Vector3] = []
     for building in buildings:
         if not is_instance_valid(building):
             continue
         var kind := ECONOMY.kind_of(building)
+        building_positions.append(building.position)
         if counts.has(kind):
             counts[kind] += 1
     var soldiers: Array = []
@@ -61,6 +63,7 @@ func capture(world: Node) -> Dictionary:
         "population": residents,
         "active_players": active_players,
         "buildings": buildings.size(),
+        "building_positions": building_positions,
         "soldiers": soldiers.size(),
         "military_power": military_power,
         "defence_power": defence_power,
