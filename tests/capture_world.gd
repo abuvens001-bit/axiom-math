@@ -6,7 +6,7 @@ func _initialize() -> void:
 func _capture() -> void:
     var window := get_root()
     window.size = Vector2i(1280, 720)
-    var world := load("res://main.tscn").instantiate()
+    var world: Node3D = load("res://main.tscn").instantiate()
     window.add_child(world)
     for i in range(180):
         await process_frame
