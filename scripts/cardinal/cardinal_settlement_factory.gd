@@ -72,6 +72,7 @@ func create_settlement(world: Node3D, blueprint: Dictionary, gate_result: Dictio
             building.rotation.y += PI
         building.set_meta("player_built", true)
         building.set_meta("cardinal_created", true)
+        building.set_meta("cardinal_settlement_id", str(blueprint.get("id", "cardinal_settlement")))
         building.set_meta("kind", kind)
         world.call("_add_player_building", building)
         created.append(building)
@@ -80,6 +81,26 @@ func create_settlement(world: Node3D, blueprint: Dictionary, gate_result: Dictio
     world.call("_save_world_state")
     return {"approved": true, "settlement_kind": settlement_kind, "buildings_created": created.size(),
         "building_nodes": created, "persistent": true}
+
+func rollback_settlement(world: Node3D, settlement_id: String) -> int:
+    if not is_instance_valid(world) or settlement_id.is_empty():
+        return 0
+    var buildings: Variant = world.get("buildings")
+    if not buildings is Array:
+        return 0
+    var removed := 0
+    for building in buildings.duplicate():
+        if is_instance_valid(building) and bool(building.get_meta("cardinal_created", false)) and str(building.get_meta("cardinal_settlement_id", "")) == settlement_id:
+            buildings.erase(building)
+            if building.get_parent() == world:
+                world.remove_child(building)
+            building.queue_free()
+            removed += 1
+    world.set("buildings", buildings)
+    world.call("_assign_households")
+    world.call("_update_hud")
+    world.call("_save_world_state")
+    return removed
 
 func _deny(reason: String) -> Dictionary:
     return {"approved": false, "reason": reason}
