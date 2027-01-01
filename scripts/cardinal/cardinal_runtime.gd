@@ -57,7 +57,7 @@ func step() -> Dictionary:
     else:
         var event_result: Dictionary = event_intelligence.propose(
             last_observation,
-            last_observation.get("policy", {}),
+            threat.get("policy", {}),
             director.memory,
             int(last_observation.get("world_tick", 0))
         )
@@ -91,6 +91,7 @@ func reject_proposal(proposal_id: String, reason: String) -> bool:
     if pending.is_empty() or str(pending.get("id", "")) != proposal_id:
         return false
     history.append({"status": "rejected", "id": proposal_id, "reason": reason})
+    director.memory.remember_event(proposal_id)
     pending.clear()
     return true
 
