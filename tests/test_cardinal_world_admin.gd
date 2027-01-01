@@ -19,6 +19,8 @@ func _initialize() -> void:
     _check(not bool(unknown["approved"]), "world admin rejects arbitrary actions")
     var no_world: Dictionary = admin.execute(null, {"type": "start_event"}, weak_snapshot, {})
     _check(not bool(no_world["approved"]), "world admin rejects missing world")
+    _check(not bool(admin.rollback_action(null, "spawn_npc", "npc-1")["approved"]), "rollback rejects missing world")
+    _check(not bool(admin.rollback_action(Node3D.new(), "spawn_boss", "boss-1")["approved"]), "rollback rejects unsupported action types")
     var event_pending: Dictionary = admin.execute(Node3D.new(), {"type": "start_event", "count": 1}, weak_snapshot, {})
     _check(not bool(event_pending["approved"]) and event_pending.get("status", "") == "adapter_pending", "unimplemented event execution is reported honestly")
     print("CARDINAL WORLD ADMIN TEST: failures=%d" % failures)
