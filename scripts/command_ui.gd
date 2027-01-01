@@ -25,6 +25,10 @@ func setup(owner_world: Node3D, layer: CanvasLayer) -> void:
         panel.position = Vector2(820, 136)
         panel.custom_minimum_size = Vector2(440, 0)
         panel.visible = false
+        var backing := StyleBoxFlat.new()
+        backing.bg_color = Color(0.08, 0.09, 0.11, 0.97) # the chat box lies underneath
+        backing.set_content_margin_all(8.0)
+        panel.add_theme_stylebox_override("panel", backing)
         var column := VBoxContainer.new()
         column.name = "Column"
         panel.add_child(column)
