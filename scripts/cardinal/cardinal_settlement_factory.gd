@@ -55,7 +55,7 @@ func create_settlement(world: Node3D, blueprint: Dictionary, gate_result: Dictio
         for dx in [-2.0, 2.0]:
             for dz in [-2.0, 2.0]:
                 height = maxf(height, float(world.call("_height_at", spot.x + dx, spot.y + dz)))
-        var building = BuildingScript.new() as Node3D
+        var building = BuildingScript.new()
         if building == null:
             for made in created:
                 if is_instance_valid(made):
