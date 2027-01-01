@@ -56,7 +56,8 @@ func _initialize() -> void:
             })
             if bool(registered["approved"]):
                 created += 1
-        _check(memory.difficulty_bias >= -0.15 and memory.difficulty_bias <= 0.15, "learning remains bounded at tick %d" % tick) if tick % 100 == 0 else null
+        if tick % 100 == 0:
+            _check(memory.difficulty_bias >= -0.15 and memory.difficulty_bias <= 0.15, "learning remains bounded at tick %d" % tick)
     _check(max_major <= 1, "600-tick simulation never exceeds one simultaneous major threat")
     _check(created > 0, "simulation can create major threat arcs when readiness permits")
     _check(memory.difficulty_bias >= -0.15 and memory.difficulty_bias <= 0.15, "long-run learning remains inside hard bounds")
