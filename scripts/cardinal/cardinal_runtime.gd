@@ -8,6 +8,8 @@ const Events = preload("res://scripts/cardinal/cardinal_event_intelligence.gd")
 const Threats = preload("res://scripts/cardinal/cardinal_threat_director.gd")
 const Goals = preload("res://scripts/cardinal/cardinal_goal_planner.gd")
 const Diagnostics = preload("res://scripts/cardinal/cardinal_diagnostics.gd")
+const Architect = preload("res://scripts/cardinal/cardinal_world_architect.gd")
+const TerrainPlanner = preload("res://scripts/cardinal/cardinal_terrain_planner.gd")
 
 @export var planning_interval := 30.0
 @export var enabled := true
@@ -17,6 +19,8 @@ var director = Director.new()
 var event_intelligence = Events.new()
 var threat_director = Threats.new()
 var goal_planner = Goals.new()
+var world_architect = Architect.new()
+var terrain_planner = TerrainPlanner.new()
 var elapsed := 0.0
 var pending: Dictionary = {}
 var history: Array[Dictionary] = []
@@ -53,10 +57,14 @@ func step() -> Dictionary:
     goal_planner.update(last_observation, threat.get("policy", {}))
     var proposal: Dictionary = {}
     if bool(threat.get("approved", false)):
+        var threat_spec: Dictionary = threat["threat"].duplicate(true)
+        var dungeon: Dictionary = world_architect.propose_location(last_observation, int(last_observation.get("world_tick", 0)), "dungeon")
+        if bool(dungeon.get("valid", false)):
+            threat_spec["location_blueprint"] = dungeon
         proposal = {
-            "id": str(threat["threat"]["id"]),
+            "id": str(threat_spec["id"]),
             "kind": "major_threat",
-            "specification": threat["threat"],
+            "specification": threat_spec,
             "status": "proposed"
         }
     else:
@@ -67,10 +75,23 @@ func step() -> Dictionary:
             int(last_observation.get("world_tick", 0))
         )
         if bool(event_result.get("available", false)):
+            event_spec: Dictionary = event_result["event"].duplicate(true)
+            var location_kind := "ruin"
+            if str(event_spec.get("type", "")) == "ancient_wake":
+                location_kind = "dungeon"
+            elif str(event_spec.get("type", "")) == "dark_omen":
+                location_kind = "watchtower"
+            var location: Dictionary = world_architect.propose_location(last_observation, int(event_spec.get("seed", 1)), location_kind)
+            if bool(location.get("valid", false)):
+                event_spec["location_blueprint"] = location
+                var position: Vector2 = location["position"]
+                var terrain_change: Dictionary = terrain_planner.propose_change("clear_corruption", position, 5.0, int(event_spec.get("seed", 1)))
+                if bool(terrain_change.get("valid", false)):
+                    event_spec["terrain_blueprint"] = terrain_change
             proposal = {
-                "id": str(event_result["event"]["id"]),
+                "id": str(event_spec["id"]),
                 "kind": "world_event",
-                "specification": event_result["event"],
+                "specification": event_spec,
                 "status": "proposed"
             }
     if proposal.is_empty():
