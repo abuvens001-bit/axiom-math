@@ -45,7 +45,10 @@ Test weak-world threat blocking; duplicate event prevention; NPC/state-control r
 - `cardinal_event_intelligence.gd` and `cardinal_event_registry.gd`: contextual event specifications and staged lifecycle.
 - `cardinal_threat_director.gd` and `cardinal_boss_designer.gd`: fair darkness arcs and bounded boss specifications.
 - `cardinal_world_architect.gd`: deterministic, layout-aware location blueprints.
-- `cardinal_entity_designer.gd` and `cardinal_entity_factory.gd`: NPC creation requests and a guarded adapter to the existing independent-brain NPC factory.
+- `cardinal_entity_designer.gd` and `cardinal_entity_factory.gd`: NPC creation requests and a guarded adapter to the existing independent-brain NPC factory, including a removal rollback path.
+- `cardinal_settlement_factory.gd`: guarded city/village/outpost construction through the existing building placement and persistence systems.
+- `cardinal_world_admin.gd`: typed dispatcher that rechecks fresh approvals and exposes rollback for supported entity/settlement actions.
+- `cardinal_terrain_planner.gd`: reversible, bounded terrain-change blueprints that preserve roads and rivers.
 - `cardinal_goal_planner.gd`: long-term world-level goals.
 - `cardinal_safety_core.gd`: preflight and rollback journal.
 - `cardinal_diagnostics.gd`: explanation of policy and proposals.
@@ -54,4 +57,4 @@ Test weak-world threat blocking; duplicate event prevention; NPC/state-control r
 Major threats are disabled unless telemetry is explicitly marked complete. The current live NEXORA observer reports partial telemetry, so it intentionally cannot escalate to a major boss arc yet.
 
 ## Current implementation boundary
-The first code milestone implements deterministic policy, bounded memory, action gate and proposal director. It does not yet execute world edits, generate real bosses or terrain, call an external LLM, or train a neural network. Those require integration with the game systems and additional tests.
+The current branch implements the deterministic planning stack, proposal runtime, event lifecycle, boss and threat specifications, location and terrain blueprints, guarded NPC and settlement adapters, and safety/rollback helpers. The NPC and settlement adapters have not yet been validated by launching the full live game scene. Live event effects, real boss scenes/combat, live terrain mutation, full city navigation/interiors, external LLM integration and neural-network training remain incomplete. Major threats are blocked by the current observer because loss and event telemetry is still marked partial.
