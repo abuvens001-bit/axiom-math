@@ -13,6 +13,8 @@ func propose(snapshot: Dictionary, policy: Dictionary, memory: Object, seed_valu
         kind = "recovery_opportunity"
     elif active_major == 0 and bool(policy.get("allow_major_threat", false)) and tick % 5 == 0:
         kind = "ancient_wake"
+    elif int(policy.get("target_level", 1)) >= 2 and active_major == 0 and tick > 0 and tick % 5 == 0:
+        kind = "dark_omen"
     elif tick > 0 and tick % 4 == 0:
         kind = "frontier_mystery"
     elif tick > 0 and tick % 3 == 0:
