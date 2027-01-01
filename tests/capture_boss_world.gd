@@ -1,0 +1,57 @@
+extends SceneTree
+# Photos of the expedition as the player sees it. Needs a display.
+
+const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
+const REGIONS = preload("res://scripts/expedition/regions.gd")
+
+var run
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _clear_saves() -> void:
+	var directory := DirAccess.open(SAVE_CODEC.SAVE_DIR)
+	if directory != null:
+		for file in directory.get_files():
+			directory.remove(file)
+
+func _photo(name: String, seconds: float) -> void:
+	for i in range(int(seconds * 20)):
+		run.hero["health"] = run.hero["max"]
+		run.step(0.05)
+		await process_frame
+	var image := root.get_texture().get_image()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://photos"))
+	image.save_png("res://photos/%s.png" % name)
+	image.resize(640, 360)
+	print("BOSS_%s_BASE64: %s" % [name, Marshalls.raw_to_base64(image.save_jpg_to_buffer(0.75))])
+
+func _run() -> void:
+	_clear_saves()
+	root.size = Vector2i(1280, 720)
+	var world: Node = load("res://main.tscn").instantiate()
+	root.add_child(world)
+	for i in range(30):
+		await process_frame
+	world.expedition_progress.researched.append("ashen")
+	world.start_expedition()
+	await process_frame
+	run = world.expedition
+	run.set_process(false)
+	await _photo("camp", 0.5)
+	run.travel_to(run.gen.arena_centre() + Vector2(120, 200))
+	run.weather = "storm"
+	run.weather_clock = 100.0
+	run.spawn("hound", run.global_of(run.hero) + Vector2(5, -7))
+	run.spawn("brute", run.global_of(run.hero) + Vector2(-6, -9))
+	await _photo("storm", 1.5)
+	run.weather = "calm"
+	run.travel_to(run.gen.arena_centre() + Vector2(0, 17))
+	run.begin_fight()
+	await _photo("boss", 3.0)
+	run.damage_lord(run.mind.max_health * 0.7)
+	await _photo("boss_phase3", 3.2)
+	run.travel_to(REGIONS.point(1, 30000.0))
+	await _photo("frost_30km", 1.0)
+	_clear_saves()
+	quit(0)

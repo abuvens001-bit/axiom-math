@@ -103,6 +103,10 @@ func _army(column: VBoxContainer) -> void:
     _row(column, [["Идти", _aim.bind("move")], ["Охранять", _aim.bind("guard")], ["Патруль", _aim.bind("patrol")]])
     _row(column, [["Строй: " + army.FORMATION_NAMES[army.formation], _next_formation]])
 
+func _march() -> void:
+    panels["world"].visible = false
+    world.start_expedition()
+
 func _choose_squad(id: String) -> void:
     world.military.squad = id
     refresh("army")
@@ -134,6 +138,10 @@ func _cardinal(column: VBoxContainer) -> void:
         column.get_child(column.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _map(column: VBoxContainer) -> void:
+    var studied: bool = world.expedition_progress.researched.has("ashen")
+    _label(column, "Большой мир 100×100 км. Открыто регионов: %d из 7" % world.expedition_progress.discovered.size())
+    _row(column, [["Пепельные земли: " + ("изучены" if studied else "изучить (120 золота, 60 еды)"), func(): _say("world", world.research_region())]])
+    _row(column, [["Отправиться в поход", _march]])
     var realm = world.realm
     var grid := GridContainer.new()
     grid.name = "Map"

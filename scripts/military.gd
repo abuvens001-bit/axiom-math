@@ -107,6 +107,7 @@ func strength_of(fighter: Node3D) -> float:
                 strength *= 1.15
         if world.research.done.has("drill"):
             strength *= 1.25
+        strength *= world.expedition_progress.damage_scale()
     return strength
 
 func arrow(from: Vector3, to: Vector3) -> void:
