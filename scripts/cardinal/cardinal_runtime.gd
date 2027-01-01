@@ -10,6 +10,7 @@ const Goals = preload("res://scripts/cardinal/cardinal_goal_planner.gd")
 const Diagnostics = preload("res://scripts/cardinal/cardinal_diagnostics.gd")
 const Architect = preload("res://scripts/cardinal/cardinal_world_architect.gd")
 const TerrainPlanner = preload("res://scripts/cardinal/cardinal_terrain_planner.gd")
+const WorldAdmin = preload("res://scripts/cardinal/cardinal_world_admin.gd")
 
 @export var planning_interval := 30.0
 @export var enabled := true
@@ -21,6 +22,7 @@ var threat_director = Threats.new()
 var goal_planner = Goals.new()
 var world_architect = Architect.new()
 var terrain_planner = TerrainPlanner.new()
+var world_admin = WorldAdmin.new()
 var elapsed := 0.0
 var pending: Dictionary = {}
 var history: Array[Dictionary] = []
@@ -105,6 +107,15 @@ func step() -> Dictionary:
     while history.size() > 32:
         history.pop_front()
     return last_report
+
+func execute_action(action: Dictionary) -> Dictionary:
+    if not is_instance_valid(world):
+        return {"approved": false, "reason": "World is not bound."}
+    var fresh_snapshot: Dictionary = observer.capture(world)
+    if not bool(fresh_snapshot.get("valid", false)):
+        return {"approved": false, "reason": "Fresh world telemetry is unavailable."}
+    var current_policy: Dictionary = threat_director.assess(fresh_snapshot, {"difficulty_bias": director.memory.difficulty_bias}).get("policy", {})
+    return world_admin.execute(world, action, fresh_snapshot, current_policy)
 
 func resolve_proposal(proposal_id: String, outcome: Dictionary) -> bool:
     if pending.is_empty() or str(pending.get("id", "")) != proposal_id:
