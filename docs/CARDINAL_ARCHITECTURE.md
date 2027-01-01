@@ -38,5 +38,20 @@ Persist a versioned state containing sequence, bounded event history, bounded ou
 ## Validation plan
 Test weak-world threat blocking; duplicate event prevention; NPC/state-control rejection; spawn, terrain and footprint bounds; learning bounds; save/load; stale proposal rejection by the runtime adapter; real boss/event/location/terrain creation; and long-running simulation stability.
 
+## Implemented modules in this branch
+
+- `cardinal_director.gd`: observe, plan, validate and learn proposal loop.
+- `cardinal_world_observer.gd`: read-only NEXORA economy, buildings, military, research and rival-state snapshot.
+- `cardinal_event_intelligence.gd` and `cardinal_event_registry.gd`: contextual event specifications and staged lifecycle.
+- `cardinal_threat_director.gd` and `cardinal_boss_designer.gd`: fair darkness arcs and bounded boss specifications.
+- `cardinal_world_architect.gd`: deterministic, layout-aware location blueprints.
+- `cardinal_entity_designer.gd` and `cardinal_entity_factory.gd`: NPC creation requests and a guarded adapter to the existing independent-brain NPC factory.
+- `cardinal_goal_planner.gd`: long-term world-level goals.
+- `cardinal_safety_core.gd`: preflight and rollback journal.
+- `cardinal_diagnostics.gd`: explanation of policy and proposals.
+- `cardinal_runtime.gd`: persistent proposal runtime.
+
+Major threats are disabled unless telemetry is explicitly marked complete. The current live NEXORA observer reports partial telemetry, so it intentionally cannot escalate to a major boss arc yet.
+
 ## Current implementation boundary
 The first code milestone implements deterministic policy, bounded memory, action gate and proposal director. It does not yet execute world edits, generate real bosses or terrain, call an external LLM, or train a neural network. Those require integration with the game systems and additional tests.
