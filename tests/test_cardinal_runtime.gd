@@ -51,6 +51,8 @@ func _initialize() -> void:
     var restored = Runtime.new()
     restored.import_state(saved)
     _check(restored.director.memory.has_seen_event(proposal_id), "runtime persists event memory and learning")
+    restored.import_state({"version": 1, "pending": "corrupted", "history": 4, "director": null, "goals": []})
+    _check(restored.pending.is_empty(), "runtime safely rejects corrupted save fields")
     world.free()
     print("CARDINAL RUNTIME TEST: failures=%d" % failures)
     quit(1 if failures > 0 else 0)
