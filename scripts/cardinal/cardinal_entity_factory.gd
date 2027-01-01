@@ -41,6 +41,22 @@ func spawn_npc(world: Node3D, spec: Dictionary, gate_result: Dictionary, safety_
         world.set("units", units)
     return {"approved": true, "npc_id": npc_id, "node": npc, "mind_control": false}
 
+func rollback_spawn(world: Node3D, npc_id: String) -> bool:
+    if not is_instance_valid(world) or npc_id.is_empty():
+        return false
+    var units: Variant = world.get("units") if _has_property(world, "units") else []
+    if not units is Array:
+        return false
+    for npc in units.duplicate():
+        if is_instance_valid(npc) and str(npc.get("npc_id")) == npc_id:
+            units.erase(npc)
+            world.set("units", units)
+            if npc.get_parent() == world:
+                world.remove_child(npc)
+            npc.queue_free()
+            return true
+    return false
+
 func _has_property(object: Object, property_name: String) -> bool:
     for info in object.get_property_list():
         if str(info.get("name", "")) == property_name:
