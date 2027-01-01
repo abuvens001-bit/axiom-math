@@ -31,3 +31,9 @@ jobs:
         run: apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
       - name: Capture CARDINAL
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_cardinal.gd
+      - name: Upload real Godot screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardinal-godot-world-screenshot
+          path: cardinal_world.jpg
+          if-no-files-found: error
