@@ -13,6 +13,10 @@ const TERRAIN_SCRIPT = preload("res://scripts/terrain.gd")
 const VEGETATION_SCRIPT = preload("res://scripts/vegetation.gd")
 const QUALITY_SCRIPT = preload("res://scripts/quality.gd")
 const ECONOMY = preload("res://scripts/economy.gd")
+const MILITARY = preload("res://scripts/military.gd")
+const RESEARCH = preload("res://scripts/research.gd")
+const REALM = preload("res://scripts/realm.gd")
+const COMMAND_UI = preload("res://scripts/command_ui.gd")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
@@ -151,8 +155,13 @@ var world_reset_pending := false
 var placing_kind := ""
 const UPGRADE := "upgrade" # placing_kind while choosing a building to improve
 var newcomers := 0 # residents who settled after the starting five
+var military: Node3D
+var research = RESEARCH.new()
+var realm = REALM.new()
+var command_ui = COMMAND_UI.new()
+var saved_strategy := {}
 var build_button: Button
-var build_menu: VBoxContainer
+var build_menu: GridContainer
 var camera: Camera3D
 var hud_label: Label
 var hint_label: Label
@@ -208,6 +217,7 @@ func _ready() -> void:
     for index in range(newcomers):
         _spawn_newcomer(index)
     _assign_households()
+    _start_strategy()
     _update_hud()
     quality = QUALITY_SCRIPT.new()
     add_child(quality)
@@ -567,7 +577,8 @@ func _make_ui() -> void:
     upgrade.pressed.connect(begin_upgrade)
     layer.add_child(upgrade)
 
-    build_menu = VBoxContainer.new()
+    build_menu = GridContainer.new()
+    build_menu.columns = 2
     build_menu.name = "BuildMenu"
     build_menu.position = Vector2(16, 136)
     build_menu.visible = false
@@ -576,7 +587,7 @@ func _make_ui() -> void:
         var choice := Button.new()
         choice.name = kind
         choice.text = "%s: %s" % [ECONOMY.KINDS[kind]["title"], ECONOMY.price(kind)]
-        choice.custom_minimum_size = Vector2(420, 48)
+        choice.custom_minimum_size = Vector2(395, 48)
         choice.pressed.connect(begin_placement.bind(kind))
         build_menu.add_child(choice)
 
@@ -811,6 +822,17 @@ func _update_house_detail() -> void:
         if is_instance_valid(building) and building.has_interior:
             building.update_detail(camera.global_position, house_detail_distance)
 
+func _start_strategy() -> void:
+    realm.setup(LAYOUT.SEED)
+    realm.import_state(saved_strategy.get("realm", {}))
+    research.import_state(saved_strategy.get("research", {}))
+    military = MILITARY.new()
+    military.name = "Military"
+    military.world = self
+    add_child(military)
+    military.import_state(saved_strategy.get("military", {}))
+    command_ui.setup(self, ui_layer)
+
 func _doorstep(index: int) -> Vector3:
     var point: Vector2 = LAYOUT.front_of(index, 3.8)
     return Vector3(point.x, 0.0, point.y)
@@ -992,7 +1014,12 @@ func get_npc_schedule(npc: Node) -> Dictionary:
     var action := "choose_freely"
     var poi_id := ""
     var mandatory := false
-    if hour >= 22 or hour < 5:
+    if military != null and military.raid_active and role == "village_family":
+        activity = "shelter"
+        action = "take_shelter"
+        poi_id = "family_shelter"
+        mandatory = true
+    elif hour >= 22 or hour < 5:
         activity = "sleep"
         action = "sleep"
         poi_id = home
@@ -1371,6 +1398,12 @@ func _ground_under(screen_pos: Vector2) -> Vector3:
 func _select_or_move(screen_pos: Vector2) -> void:
     var hit := _raycast(screen_pos)
     var collider = hit.get("collider") if not hit.is_empty() else null
+    if military != null and not military.pending_order.is_empty():
+        if not hit.is_empty():
+            var sent: int = military.order_squad(military.pending_order, hit.position)
+            military.pending_order = ""
+            hint_label.text = "Приказ получили: %d" % sent if sent > 0 else "В этом отряде никого нет"
+        return
     if placing_kind == UPGRADE:
         if not hit.is_empty():
             upgrade_at(hit.position)
@@ -1587,7 +1620,8 @@ func placement_problem(point: Vector3, kind: String = "") -> String:
     var spot := Vector2(point.x, point.z)
     if absf(spot.x) > 100.0 or absf(spot.y) > 100.0:
         return "слишком близко к краю мира"
-    if LAYOUT.road_distance(spot) < 2.6:
+    var defensive := kind in ["wall", "gate"]
+    if kind != "gate" and LAYOUT.road_distance(spot) < 2.6:
         return "здесь дорога"
     if LAYOUT.river_distance(spot) < 7.0:
         return "слишком близко к реке"
@@ -1601,7 +1635,10 @@ func placement_problem(point: Vector3, kind: String = "") -> String:
         if field.grow(2.5).has_point(spot):
             return "здесь поле"
     for building in buildings:
-        if Vector2(building.position.x, building.position.z).distance_to(spot) < 6.0:
+        var spacing := 6.0
+        if defensive:
+            spacing = 3.7 if ECONOMY.kind_of(building) in ["wall", "gate"] else 4.5
+        if Vector2(building.position.x, building.position.z).distance_to(spot) < spacing:
             return "мешает другое здание"
     var centre := _height_at(spot.x, spot.y)
     for dx in [-2.4, 2.4]:
@@ -1636,6 +1673,9 @@ func place_building(kind: String, point: Vector3) -> bool:
     building.rotation.y = LAYOUT.facing_point(Vector2(point.x, point.z))
     if building.model_id.is_empty():
         building.rotation.y += PI # the procedural kit has its front on -Z
+    if kind in ["wall", "gate"]:
+        # A wall runs across the line from the village to the spot.
+        building.rotation.y = atan2(point.x, point.z)
     _add_player_building(building)
     _assign_households()
     placing_kind = ""
@@ -1655,7 +1695,10 @@ func _add_player_building(building: Node3D) -> void:
         building.bake_static()
 
 func run_economy_tick() -> void:
-    var change: Dictionary = ECONOMY.income(buildings, units.size())
+    var change: Dictionary = ECONOMY.income(buildings, units.size(), research.bonus(buildings))
+    var foreign: Dictionary = realm.income()
+    for resource in foreign:
+        change[resource] += foreign[resource]
     var limit: int = ECONOMY.capacity(buildings)
     gold = ECONOMY.stored(gold, int(change["gold"]), limit)
     wood = ECONOMY.stored(wood, int(change["wood"]), limit)
@@ -1668,7 +1711,23 @@ func run_economy_tick() -> void:
             _assign_households()
             hint_label.text = "В деревню пришёл новый житель"
             _save_world_state()
+    _strategy_tick()
     _update_hud()
+
+func _strategy_tick() -> void:
+    if military == null:
+        return
+    military.economy_tick()
+    var learned: String = research.tick(buildings)
+    if not learned.is_empty():
+        hint_label.text = "Изучено: " + str(research.TECHS[learned]["title"])
+    if realm.tick(self) and not military.raid_active:
+        var allies: int = realm.states.filter(func(s): return s["ally"]).size()
+        military.start_raid(maxi(2, 5 - allies * 2))
+    if not realm.news.is_empty():
+        hint_label.text = realm.news
+    if realm.ticks % REALM.EVENT_TICKS == 0:
+        hint_label.text = realm.event(self)
 
 func _doorstep_of(building: Node3D) -> Vector3:
     var spot := Vector2(building.position.x, building.position.z)
@@ -1794,6 +1853,10 @@ func _load_world_state() -> void:
         village_event = VILLAGE_EVENTS[village_event_index]
     village_event_clock = clampf(float(saved.get("village_event_clock", 0.0)), 0.0, 12.0)
     build_count = maxi(0, int(saved.get("build_count", 0)))
+    saved_strategy = {}
+    for part in ["research", "realm", "military"]:
+        if saved.get(part) is Dictionary:
+            saved_strategy[part] = saved[part]
     newcomers = clampi(int(saved.get("newcomers", 0)), 0, ECONOMY.MAX_RESIDENTS - ECONOMY.STARTING_RESIDENTS)
     if saved.has("rng_state"):
         var restored_rng_state := int(saved["rng_state"])
@@ -1872,6 +1935,9 @@ func _save_world_state(force: bool = false) -> void:
         "village_event_clock": village_event_clock,
         "build_count": build_count,
         "newcomers": newcomers,
+        "research": research.export_state(),
+        "realm": realm.export_state(),
+        "military": military.export_state() if military != null else {},
         "rng_state": int(rng.state),
         "camera": camera_state,
         "player_buildings": saved_buildings

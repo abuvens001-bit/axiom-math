@@ -21,6 +21,11 @@ const KINDS := {
     "quarry": {"title": "Каменоломня", "building": "Quarry Camp", "cost": {"wood": 60}, "yield": {"stone": 4}},
     "market": {"title": "Рынок", "building": "Market Hall", "cost": {"wood": 80, "stone": 40}, "yield": {"gold": 8}},
     "warehouse": {"title": "Склад", "building": "Warehouse", "cost": {"wood": 70, "stone": 30}, "yield": {}},
+    "watchtower": {"title": "Сторожевая башня", "building": "Watchtower", "cost": {"wood": 60, "stone": 50}, "yield": {}},
+    "wall": {"title": "Стена", "building": "Stone Wall", "cost": {"stone": 20}, "yield": {}},
+    "gate": {"title": "Ворота", "building": "Gatehouse", "cost": {"wood": 40, "stone": 20}, "yield": {}},
+    "church": {"title": "Церковь", "building": "Church", "cost": {"wood": 80, "stone": 80, "gold": 40}, "yield": {}},
+    "school": {"title": "Школа", "building": "School House", "cost": {"wood": 70, "stone": 40, "gold": 40}, "yield": {}},
     "barracks": {"title": "Казармы", "building": "Barracks", "cost": {"wood": 100, "stone": 60, "gold": 80}, "yield": {}},
     "fort": {"title": "Крепость", "building": "Timber Fort", "cost": {"wood": 150, "stone": 200, "gold": 150}, "yield": {}},
 }
@@ -54,7 +59,7 @@ static func price(kind: String) -> String:
     return ", ".join(parts)
 
 # Net change for one tick: production minus what the residents eat.
-static func income(buildings: Array, residents: int) -> Dictionary:
+static func income(buildings: Array, residents: int, bonus: Dictionary = {}) -> Dictionary:
     var total := {"gold": 0, "wood": 0, "food": -int(ceil(residents / 2.0)), "stone": 0}
     for building in buildings:
         if not is_instance_valid(building):
@@ -63,6 +68,8 @@ static func income(buildings: Array, residents: int) -> Dictionary:
         if KINDS.has(kind):
             for resource in KINDS[kind]["yield"]:
                 total[resource] += int(KINDS[kind]["yield"][resource]) * level_of(building)
+    for resource in bonus:
+        total[resource] += int(bonus[resource])
     return total
 
 static func level_of(building: Node) -> int:
@@ -70,7 +77,7 @@ static func level_of(building: Node) -> int:
 
 # Barracks and forts do nothing yet, so there is nothing to improve in them.
 static func upgradable(kind: String) -> bool:
-    return kind in ["house", "farm", "sawmill", "quarry", "market", "warehouse"]
+    return kind in ["house", "farm", "sawmill", "quarry", "market", "warehouse", "watchtower", "school"]
 
 static func upgrade_cost(kind: String, level: int) -> Dictionary:
     var cost := {}

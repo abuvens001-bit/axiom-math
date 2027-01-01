@@ -131,6 +131,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_economy.gd
       - name: Test residents, jobs, storage and upgrades
         run: godot --headless --path . -s res://tests/test_settlement.gd
+      - name: Test army, combat, research and rival states
+        run: godot --headless --path . -s res://tests/test_strategy.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
       - name: Validate village event context
@@ -190,6 +192,8 @@ jobs:
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_generation.gd
       - name: Measure rendering load at every graphics preset
         run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_performance.gd
+      - name: Capture the defences, a battle and the world map
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_strategy.gd
       - name: Upload world screenshots
         if: always()
         uses: actions/upload-artifact@v4

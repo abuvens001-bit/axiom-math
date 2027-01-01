@@ -23,6 +23,8 @@ func _ready() -> void:
     add_to_group("buildings")
     if _load_model():
         return
+    if _make_landmark():
+        return
     _select_profile()
     _make_collision()
     _make_foundation()
@@ -256,6 +258,72 @@ func update_detail(eye: Vector3, distance: float) -> void:
             node.visible = near and not (group == "Roof" and view_level > 0) and not (group == "Upper" and view_level > 1)
     for door in doors.values():
         door["body"].visible = near and not (door["upper"] and view_level > 1)
+
+func _block(size: Vector3, at: Vector3, layer: int = 1) -> void:
+    var body: CollisionObject3D = self
+    if layer != 1:
+        body = StaticBody3D.new()
+        body.collision_layer = layer
+        body.collision_mask = 0
+        body.set_meta("kind", "gate")
+        add_child(body)
+    var shape := BoxShape3D.new()
+    shape.size = size
+    var collider := CollisionShape3D.new()
+    collider.shape = shape
+    collider.position = at
+    body.add_child(collider)
+
+# Walls, gates, towers and churches have shapes of their own.
+func _make_landmark() -> bool:
+    var n := building_name.to_lower()
+    var stone := _mat(_stone_color())
+    var dark := _mat(_stone_color().darkened(0.25))
+    var wood := _mat(_wood_color())
+    if n == "stone wall":
+        _add_box("Wall", Vector3(4.0, 2.4, 0.8), Vector3(0, 1.0, 0), stone)
+        for i in range(4):
+            _add_box("Merlon", Vector3(0.55, 0.45, 0.8), Vector3(-1.5 + i, 2.42, 0), dark)
+        _block(Vector3(4.0, 3.2, 0.8), Vector3(0, 1.4, 0))
+    elif n == "gatehouse":
+        for side in [-1.0, 1.0]:
+            _add_box("Gate tower", Vector3(1.1, 3.6, 1.3), Vector3(side * 1.75, 1.6, 0), stone)
+            _add_box("Tower cap", Vector3(1.35, 0.35, 1.55), Vector3(side * 1.75, 3.55, 0), dark)
+            _block(Vector3(1.1, 3.6, 1.3), Vector3(side * 1.75, 1.6, 0))
+        _add_box("Lintel", Vector3(2.4, 0.5, 0.9), Vector3(0, 2.9, 0), wood)
+        _block(Vector3(2.4, 2.6, 0.3), Vector3(0, 1.3, 0), 8)
+    elif n == "watchtower":
+        for x in [-1.0, 1.0]:
+            for z in [-1.0, 1.0]:
+                _add_box("Post", Vector3(0.28, 4.8, 0.28), Vector3(x, 2.2, z), wood)
+        _add_box("Platform", Vector3(2.8, 0.25, 2.8), Vector3(0, 4.5, 0), wood)
+        for side in [-1.0, 1.0]:
+            _add_box("Rail", Vector3(2.8, 0.7, 0.14), Vector3(0, 4.95, side * 1.33), wood)
+            _add_box("Rail", Vector3(0.14, 0.7, 2.8), Vector3(side * 1.33, 4.95, 0), wood)
+            _add_box("Canopy post", Vector3(0.14, 1.6, 0.14), Vector3(side * 1.2, 5.4, side * 1.2), wood)
+        _add_box("Canopy", Vector3(3.1, 0.3, 3.1), Vector3(0, 6.25, 0), _mat(Color(0.45, 0.16, 0.12)))
+        _add_box("Base", Vector3(2.5, 0.5, 2.5), Vector3(0, 0.1, 0), stone)
+        _block(Vector3(2.4, 4.8, 2.4), Vector3(0, 2.4, 0))
+    elif n == "church":
+        var plaster := _mat(Color(0.86, 0.82, 0.72))
+        var slate := _mat(Color(0.24, 0.26, 0.34))
+        _add_box("Nave", Vector3(3.2, 2.8, 4.4), Vector3(0, 1.4, 0.5), plaster)
+        for side in [-1.0, 1.0]:
+            var roof := _add_box("Roof", Vector3(2.3, 0.18, 4.7), Vector3(side * 0.85, 3.4, 0.5), slate)
+            roof.rotation.z = -side * 0.72
+        _add_box("Bell tower", Vector3(1.6, 5.2, 1.6), Vector3(0, 2.6, -2.2), stone)
+        _add_box("Spire base", Vector3(1.8, 0.4, 1.8), Vector3(0, 5.35, -2.2), slate)
+        _add_box("Spire", Vector3(0.9, 1.2, 0.9), Vector3(0, 6.1, -2.2), slate)
+        _add_box("Cross", Vector3(0.14, 1.0, 0.14), Vector3(0, 7.15, -2.2), _mat(Color(0.9, 0.72, 0.2)))
+        _add_box("Cross arm", Vector3(0.55, 0.14, 0.14), Vector3(0, 7.3, -2.2), _mat(Color(0.9, 0.72, 0.2)))
+        _add_box("Door", Vector3(0.75, 1.5, 0.1), Vector3(0, 0.75, -3.02), wood)
+        for side in [-1.0, 1.0]:
+            for z in [-0.6, 0.6, 1.8]:
+                _add_box("Window", Vector3(0.08, 1.1, 0.4), Vector3(side * 1.62, 1.6, z), _mat(Color(0.25, 0.4, 0.7)))
+        _block(Vector3(3.2, 3.6, 5.6), Vector3(0, 1.8, 0))
+    else:
+        return false
+    return true
 
 func _select_profile() -> void:
     var n := building_name.to_lower()
