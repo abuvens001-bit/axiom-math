@@ -20,7 +20,10 @@ func execute(world: Node3D, action: Dictionary, snapshot: Dictionary, policy: Di
     if not bool(safety_result.get("approved", false)):
         return _deny(str(safety_result.get("reason", "Safety core rejected the request.")))
     var kind := str(action.get("type", ""))
-    var specification: Dictionary = action.get("specification", {})
+    var raw_specification: Variant = action.get("specification", {})
+    if not raw_specification is Dictionary:
+        return _deny("Action specification must be a structured dictionary.")
+    var specification: Dictionary = raw_specification
     match kind:
         "spawn_npc":
             return entity_factory.spawn_npc(world, specification, gate_result, safety_result)
