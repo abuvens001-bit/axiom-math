@@ -25,7 +25,7 @@ func propose_location(snapshot: Dictionary, seed_value: int, kind: String = "rui
             "kind": kind,
             "position": candidate,
             "footprint_radius": 30.0 if kind == "city" else (12.0 if kind in ["village", "outpost"] else 7.0),
-            "building_slots": rng.randi_range(24, 36) if kind == "city" else (rng.randi_range(8, 14) if kind == "village" else 0),
+            "building_slots": rng.randi_range(12, 18) if kind == "city" else (rng.randi_range(8, 14) if kind == "village" else 0),
             "districts": ["residential", "market", "craft", "defence"] if kind == "city" else [],
             "theme_seed": rng.randi(),
             "building_style": _style_for(kind, rng),
