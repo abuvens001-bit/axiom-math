@@ -85,7 +85,9 @@ func _battle(kinds: Array, know_weakness: bool) -> bool:
     var start: float = boss.health
     await _until(func(): return not cardinal.body.has_boss() or world.military.soldiers().is_empty(), 150.0)
     var won: bool = not cardinal.body.has_boss() and not world.military.soldiers().is_empty()
-    print("BATTLE %d soldiers, weakness %s: boss hp %d, won %s, survivors %d" % [kinds.size(), know_weakness, start, won, world.military.soldiers().size()])
+    var left: float = cardinal.body.boss.health if cardinal.body.has_boss() else 0.0
+    print("BATTLE %d soldiers, weakness %s: boss hp %d, left %d, won %s, survivors %d, difficulty %.2f" % [kinds.size(), know_weakness, start, left, won, world.military.soldiers().size(), cardinal.memory.difficulty])
+    cardinal.body.remove_boss() # a lost fight must not spill into the next one
     return won
 
 func _run() -> void:
@@ -204,7 +206,9 @@ func _run() -> void:
     _check(cardinal.arc.is_empty() and world.landforms.is_empty(), "when it falls the land returns to normal")
 
     # Every fight CARDINAL starts can be won, with or without the weakness.
-    _check(await _battle(["infantry", "infantry", "infantry", "infantry", "infantry", "infantry"], false), "six footmen can win knowing nothing")
+    cardinal.memory.difficulty = Policy.MAX_DIFFICULTY
+    _check(await _battle(["infantry", "infantry", "infantry", "infantry", "infantry", "infantry"], false), "six footmen can win knowing nothing, even at the hardest")
+    cardinal.memory.difficulty = Policy.MAX_DIFFICULTY
     _check(await _battle(["infantry", "infantry", "infantry", "infantry", "infantry", "archer", "archer", "archer", "cavalry", "cavalry", "cavalry", "infantry", "archer", "infantry"], true), "a developed army wins too")
     Engine.time_scale = 1.0
 

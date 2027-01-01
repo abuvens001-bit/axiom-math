@@ -307,7 +307,8 @@ func _connect_boss() -> void:
     body.boss.wants_help.connect(_summon)
 
 func _summon() -> void:
-    var count := mini(2, view()["soldiers"] / 4)
+    # Helpers only join against an army large enough to spare men for them.
+    var count := mini(2, int(view()["soldiers"]) / 10)
     var at: Vector3 = body.boss.global_position
     for i in range(count):
         var minion = world.military.add_fighter("infantry", 1, at + Vector3(2.0 - i * 4.0, 0, 1.0))
