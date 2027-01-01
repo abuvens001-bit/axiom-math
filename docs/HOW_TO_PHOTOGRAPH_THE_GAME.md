@@ -2,8 +2,7 @@
 
 You do not need Godot on your side: GitHub Actions runs the game and takes the photo.
 
-1. Make a branch named `photo/<anything>` from `main`
-   (until this tool is merged, from `feature/photo-tool`).
+1. Make a branch named `photo/<anything>` from `main`.
 2. Edit `tests/photo_shots.json`, commit and push. The push starts the **Game photo** workflow.
 3. Wait for it to turn green, open the run and download the `nexora-photos` artifact
    (ZIP with one PNG per shot, 1280x720).

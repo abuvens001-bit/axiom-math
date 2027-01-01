@@ -3,7 +3,7 @@ name: Game photo
 on:
   workflow_dispatch:
   push:
-    branches: ['photo/**', 'feature/photo-tool']
+    branches: ['photo/**']
 
 permissions:
   contents: read
