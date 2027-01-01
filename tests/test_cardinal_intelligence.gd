@@ -31,6 +31,9 @@ func _initialize() -> void:
     _check(not bool(blocked["approved"]), "threat director blocks a major threat in a weak world")
     var strong := {"world_tick": 10, "active_players": 4, "population": 60, "military_power": 40.0,
         "defence_power": 30.0, "food_days": 30.0, "stability": 0.9, "recent_losses_ratio": 0.0, "active_major_threats": 0, "telemetry_quality": "complete"}
+    var incomplete := strong.duplicate(true)
+    incomplete.erase("telemetry_quality")
+    _check(not bool(Threats.new().assess(incomplete)["approved"]), "missing telemetry blocks major escalation")
     var threat: Dictionary = Threats.new().assess(strong)
     _check(bool(threat["approved"]), "threat director can approve a prepared world's major arc")
     _check(threat["threat"]["stages"].size() == 3, "darkness movement has staged escalation")
