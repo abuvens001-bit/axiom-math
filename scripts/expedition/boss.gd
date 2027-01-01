@@ -4,7 +4,7 @@ extends RefCounted
 
 const PHASE_AT := [0.66, 0.33]
 const NAMES := ["Пламя клинка", "Пробуждение пепла", "Небесный огонь"]
-const BASE_HEALTH := 2000.0
+const BASE_HEALTH := 1700.0
 const REACH := 5.0
 
 var max_health := BASE_HEALTH
@@ -44,21 +44,21 @@ func think(delta: float, here: Vector2, hero: Vector2, arena: Vector2, arena_rad
 	clock -= delta
 	if clock > 0.0:
 		return order
-	clock = [3.2, 2.9, 2.2][phase - 1]
+	clock = [3.2, 3.0, 2.6][phase - 1]
 	turn += 1
-	var hit := 30.0 * scale
+	var hit := 22.0 * scale
 	if here.distance_to(hero) < 8.0 and turn % 2 == 0:
 		order["warnings"].append({"at": here, "radius": 7.5, "delay": 1.1, "damage": hit * 1.4})
 	else:
 		order["warnings"].append({"at": hero, "radius": 3.5, "delay": 1.2, "damage": hit})
 	if phase >= 2:
 		if turn % 4 == 1:
-			order["summon"] = ["hound", "hound", "wisp"]
+			order["summon"] = ["hound", "wisp"]
 		for i in range(3):
 			var at := hero + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(5.0, 11.0)
 			order["warnings"].append({"at": at, "radius": 3.0, "delay": 1.5, "damage": hit * 0.8})
 	if phase == 3:
-		for i in range(7):
+		for i in range(5):
 			var at := arena + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * arena_radius
 			order["warnings"].append({"at": at, "radius": 4.0, "delay": 1.8, "damage": hit})
 	return order

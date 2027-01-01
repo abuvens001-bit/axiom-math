@@ -24,6 +24,9 @@ func _clear_saves() -> void:
 		for file in directory.get_files():
 			directory.remove(file)
 
+func _marked(run, spot: Vector2) -> bool:
+	return run.warnings.any(func(w): return spot.distance_to(w["at"]) < float(w["radius"]) + 0.6)
+
 # A simple player: stays near the boss and, if careful, leaves marked circles.
 func _fight(run, careful: bool) -> Dictionary:
 	run.begin_fight()
@@ -35,12 +38,17 @@ func _fight(run, careful: bool) -> Dictionary:
 		var goal: Vector2 = run.global_of(run.lord)
 		goal += (at - goal).normalized() * 2.4
 		if careful:
-			for warning in run.warnings:
-				if at.distance_to(warning["at"]) < float(warning["radius"]) + 0.6:
-					goal = warning["at"] + (at - (warning["at"] as Vector2)).normalized() * (float(warning["radius"]) + 2.0)
-					if float(warning["left"]) < 0.25:
-						run.dodge()
-					break
+			if _marked(run, at) or _marked(run, goal):
+				# The closest unmarked spot, looking in widening circles.
+				var found := false
+				for ring in range(1, 9):
+					for i in range(16):
+						var spot := at + Vector2.from_angle(i * TAU / 16.0) * (ring * 1.5)
+						if not found and not _marked(run, spot):
+							goal = spot
+							found = true
+				if run.warnings.any(func(w): return at.distance_to(w["at"]) < float(w["radius"]) and float(w["left"]) < 0.25):
+					run.dodge()
 		var to := goal - at
 		run.move_input = to.limit_length(1.0)
 		phases[run.mind.phase] = true

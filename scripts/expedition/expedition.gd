@@ -283,7 +283,7 @@ func _warnings(delta: float) -> void:
 				if actor == hero and dodge_time > 0.0:
 					continue
 				# Guards take less, so that a long fight does not strip the escort.
-				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.4)
+				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.25)
 		warning["node"].queue_free()
 		warnings.erase(warning)
 
@@ -345,7 +345,7 @@ func _escorts(delta: float) -> void:
 		elif escort["moving"]:
 			set_global(escort, land.resolve(at + to.limit_length(maxf(7.0, SPEEDS[speed_index][1]) * delta), 0.3))
 			escort["body"].rotation.y = atan2(-to.x, -to.y)
-		_strike(escort, 11.0, 2.4, delta)
+		_strike(escort, 13.0, 2.4, delta)
 		if float(escort["health"]) <= 0.0:
 			escorts.remove_at(i)
 			_remove(escort)
