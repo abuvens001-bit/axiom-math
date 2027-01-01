@@ -11,15 +11,15 @@ var chosen_state := 1
 func setup(owner_world: Node3D, layer: CanvasLayer) -> void:
     world = owner_world
     var x := 830
-    for entry in [["army", "Армия"], ["science", "Наука"], ["world", "Мир"]]:
+    for entry in [["army", "Армия"], ["science", "Наука"], ["world", "Мир"], ["cardinal", "CARDINAL"]]:
         var button := Button.new()
         button.name = entry[0] + "_button"
         button.text = entry[1]
         button.position = Vector2(x, 82)
-        button.custom_minimum_size = Vector2(130, 46)
+        button.custom_minimum_size = Vector2(105, 46)
         button.pressed.connect(toggle.bind(entry[0]))
         layer.add_child(button)
-        x += 140
+        x += 110
         var panel := PanelContainer.new()
         panel.name = entry[0] + "_panel"
         panel.position = Vector2(820, 136)
@@ -76,6 +76,8 @@ func refresh(which: String) -> void:
     var column := _clear(which)
     if which == "army":
         _army(column)
+    elif which == "cardinal":
+        _cardinal(column)
     elif which == "science":
         _science(column)
     else:
@@ -125,6 +127,11 @@ func _science(column: VBoxContainer) -> void:
         var tech: Dictionary = research.TECHS[id]
         var mark := "изучено" if research.done.has(id) else ("%d/%d" % [research.progress, tech["points"]] if research.current == id else "%d золота" % tech["gold"])
         _row(column, [["%s, %s: %s" % [tech["title"], tech["effect"], mark], func(): _say("science", research.start(world, id))]])
+
+func _cardinal(column: VBoxContainer) -> void:
+    for line in world.cardinal.report():
+        _label(column, line)
+        column.get_child(column.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _map(column: VBoxContainer) -> void:
     var realm = world.realm

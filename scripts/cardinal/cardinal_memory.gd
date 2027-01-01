@@ -1,48 +1,59 @@
 extends RefCounted
-class_name CardinalMemory
-# Bounded, serializable outcome memory. This is online policy adaptation, not neural training.
-const MAX_RECORDS := 128
-const MAX_EVENT_HISTORY := 48
-var records: Array[Dictionary] = []
-var event_history: Array[String] = []
-var difficulty_bias := 0.0
+# What happened and how it went. Two things are learned from it, both visible
+# and bounded: which stories land well, and how hard fights should be.
+# This is bookkeeping, not a neural network.
 
-func remember_event(event_id: String) -> bool:
-    if event_id.is_empty() or event_history.has(event_id):
-        return false
-    event_history.append(event_id)
-    while event_history.size() > MAX_EVENT_HISTORY:
-        event_history.pop_front()
-    return true
+const Policy = preload("res://scripts/cardinal/cardinal_policy.gd")
+const Library = preload("res://scripts/cardinal/cardinal_library.gd")
+const MAX_RECORDS := 64
 
-func has_seen_event(event_id: String) -> bool:
-    return event_history.has(event_id)
+var records: Array = [] # {arc, result, losses, score}
+var difficulty := 1.0
 
-func observe_outcome(event_id: String, outcome: Dictionary) -> void:
-    var success := clampf(float(outcome.get("player_success", 0.5)), 0.0, 1.0)
-    var disruption := clampf(float(outcome.get("world_disruption", 0.0)), 0.0, 1.0)
-    var enjoyment := clampf(float(outcome.get("engagement", 0.5)), 0.0, 1.0)
-    records.append({"event_id": event_id, "player_success": success, "world_disruption": disruption, "engagement": enjoyment})
+# result: "won", "lost" or "ignored"; losses: share of the army that fell.
+func record(arc: String, result: String, losses: float = 0.0, fought: bool = false) -> void:
+    if not Library.ARCS.has(arc):
+        return
+    losses = clampf(losses, 0.0, 1.0)
+    var score: float = {"won": 1.0, "lost": 0.3, "ignored": 0.1}.get(result, 0.1)
+    if result == "won" and losses > 0.5:
+        score = 0.6 # a victory that hurt too much
+    records.append({"arc": arc, "result": result, "losses": losses, "score": score})
     while records.size() > MAX_RECORDS:
         records.pop_front()
-    var adjustment := (0.5 - success) * 0.04 + (enjoyment - 0.5) * 0.02 - disruption * 0.03
-    difficulty_bias = clampf(difficulty_bias + adjustment, -0.15, 0.15)
+    if fought:
+        if result != "won" or losses > 0.5:
+            difficulty -= 0.12
+        elif losses < 0.2:
+            difficulty += 0.07
+        difficulty = clampf(difficulty, Policy.MIN_DIFFICULTY, Policy.MAX_DIFFICULTY)
+
+# Liked stories return more often; the one just told waits its turn.
+func weight(arc: String) -> float:
+    var total := 0.0
+    var count := 0
+    for record_entry in records:
+        if record_entry["arc"] == arc:
+            total += float(record_entry["score"])
+            count += 1
+    var value: float = float(Library.ARCS[arc]["appeal"]) if count == 0 else total / count
+    if count == 0:
+        value += 0.4 # try what has not been tried
+    var recent := records.slice(-3)
+    for i in range(recent.size()):
+        if recent[i]["arc"] == arc:
+            value -= 0.25 * (i + 1)
+    return maxf(0.05, value)
 
 func export_state() -> Dictionary:
-    return {"records": records.duplicate(true), "event_history": event_history.duplicate(), "difficulty_bias": difficulty_bias}
+    return {"records": records.duplicate(true), "difficulty": difficulty}
 
 func import_state(data: Dictionary) -> void:
-    records.clear()
-    for item in data.get("records", []):
-        if item is Dictionary:
-            records.append(item.duplicate(true))
-    while records.size() > MAX_RECORDS:
-        records.pop_front()
-    event_history.clear()
-    for item in data.get("event_history", []):
-        var event_id := str(item)
-        if not event_id.is_empty() and not event_history.has(event_id):
-            event_history.append(event_id)
-    while event_history.size() > MAX_EVENT_HISTORY:
-        event_history.pop_front()
-    difficulty_bias = clampf(float(data.get("difficulty_bias", 0.0)), -0.15, 0.15)
+    records = []
+    var saved: Variant = data.get("records", [])
+    if saved is Array:
+        for item in saved.slice(-MAX_RECORDS):
+            if item is Dictionary and Library.ARCS.has(str(item.get("arc", ""))):
+                records.append({"arc": str(item["arc"]), "result": str(item.get("result", "ignored")),
+                    "losses": clampf(float(item.get("losses", 0.0)), 0.0, 1.0), "score": clampf(float(item.get("score", 0.1)), 0.0, 1.0)})
+    difficulty = clampf(float(data.get("difficulty", 1.0)), Policy.MIN_DIFFICULTY, Policy.MAX_DIFFICULTY)

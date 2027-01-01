@@ -26,6 +26,10 @@ var pending_order := "" # waiting for the player to tap the ground
 func soldiers(of_team: int = 0) -> Array:
     return fighters.filter(func(f): return is_instance_valid(f) and f.team == of_team and f.health > 0.0)
 
+# Raiders on the move; guards sitting in a far camp are not an attack.
+func attackers() -> Array:
+    return soldiers(1).filter(func(f): return f.order != "guard")
+
 func has_building(kind: String) -> bool:
     return world.buildings.any(func(b): return is_instance_valid(b) and ECONOMY.kind_of(b) == kind)
 
@@ -148,7 +152,7 @@ func plunder(raider: Node3D) -> void:
     raider.post = rally_point(1)
 
 func _check_raid_over() -> void:
-    if raid_active and soldiers(1).is_empty():
+    if raid_active and attackers().is_empty():
         raid_active = false
         world.hint_label.text = "Налёт отбит"
 
@@ -216,7 +220,7 @@ func economy_tick() -> void:
 func export_state() -> Dictionary:
     var saved: Array = []
     for f in fighters:
-        if is_instance_valid(f) and f.health > 0.0:
+        if is_instance_valid(f) and f.health > 0.0 and not f.has_meta("cardinal_boss"):
             saved.append({"kind": f.kind, "team": f.team, "hp": f.health, "morale": f.morale, "order": f.order,
                 "at": [f.position.x, f.position.z], "post": [f.post.x, f.post.z], "from": [f.patrol_from.x, f.patrol_from.z]})
     return {"fighters": saved, "queue": queue.duplicate(), "raids": raids, "raid_clock": raid_clock, "formation": formation}
@@ -243,4 +247,4 @@ func import_state(state: Dictionary) -> void:
         fighter.order = str(entry.get("order", "guard"))
         fighter.post = _point(entry.get("post"))
         fighter.patrol_from = _point(entry.get("from"))
-    raid_active = not soldiers(1).is_empty()
+    raid_active = not attackers().is_empty()

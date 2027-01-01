@@ -1,39 +1,51 @@
 extends RefCounted
-class_name CardinalPolicy
-# Deterministic difficulty and safety policy. No direct world mutation.
-const MAX_THREAT_LEVEL := 4
-const MAX_SIMULTANEOUS_MAJOR_THREATS := 1
+# Fairness: threats are sized from what the player really has.
 
-static func assess(snapshot: Dictionary, memory: Dictionary = {}) -> Dictionary:
-    var players := maxi(1, int(snapshot.get("active_players", 1)))
-    var population := maxi(1, int(snapshot.get("population", players)))
-    var military := maxf(0.0, float(snapshot.get("military_power", 0.0)))
-    var defence := maxf(0.0, float(snapshot.get("defence_power", 0.0)))
-    var supplies := maxf(0.0, float(snapshot.get("food_days", 0.0)))
-    var stability := clampf(float(snapshot.get("stability", 0.5)), 0.0, 1.0)
-    var losses := clampf(float(snapshot.get("recent_losses_ratio", 0.0)), 0.0, 1.0)
-    var active_major := maxi(0, int(snapshot.get("active_major_threats", 0)))
-    var telemetry_complete := str(snapshot.get("telemetry_quality", "partial")) == "complete"
-    var force := military + defence * 0.65 + sqrt(float(population)) * 0.8
-    var readiness := clampf(force / (12.0 + float(players) * 3.0), 0.0, 1.5)
-    var resilience := clampf((supplies / 14.0) * 0.35 + stability * 0.45 + (1.0 - losses) * 0.20, 0.0, 1.0)
-    var capacity := clampi(int(floor(readiness * 2.0 + resilience * 2.0)), 1, MAX_THREAT_LEVEL)
-    if supplies < 3.0 or stability < 0.20 or losses > 0.55:
-        capacity = mini(capacity, 1)
-    if active_major >= MAX_SIMULTANEOUS_MAJOR_THREATS or not telemetry_complete:
-        capacity = mini(capacity, 2)
-    var learned_bias := clampf(float(memory.get("difficulty_bias", 0.0)), -0.15, 0.15)
-    var target := clampi(int(round(float(capacity) + learned_bias)), 1, MAX_THREAT_LEVEL)
-    return {"capacity_level": capacity, "target_level": target, "readiness": readiness, "resilience": resilience,
-        "allow_major_threat": telemetry_complete and active_major == 0 and capacity >= 3 and supplies >= 7.0 and stability >= 0.45,
-        "max_simultaneous_major_threats": MAX_SIMULTANEOUS_MAJOR_THREATS,
-        "reason": _reason(supplies, stability, losses, active_major, capacity)}
+const FIGHTER = preload("res://scripts/fighter.gd")
+const BOSS_MIN_SOLDIERS := 6
+const BOSS_COOLDOWN := 60 # ticks between great threats
+const BOSS_SECONDS := 16.0 # how long the whole army needs to bring one down
+const MIN_DIFFICULTY := 0.75
+const MAX_DIFFICULTY := 1.25
 
-static func _reason(food_days: float, stability: float, losses: float, active_major: int, level: int) -> String:
-    if food_days < 3.0:
-        return "Supplies are critically low; keep threats local."
-    if stability < 0.20 or losses > 0.55:
-        return "The world is recovering; do not escalate."
-    if active_major > 0:
-        return "A major threat is already active."
-    return "Threat level is capped by current world readiness: %d." % level
+# frail: only help and discovery. guarded: small raids. ready: anything.
+static func tier(view: Dictionary) -> String:
+    if float(view.get("food_days", 0.0)) < 3.0 or float(view.get("recent_losses", 0.0)) > 0.4 or int(view.get("defenders", 0)) == 0:
+        return "frail"
+    return "ready" if int(view.get("soldiers", 0)) >= BOSS_MIN_SOLDIERS else "guarded"
+
+static func boss_block(view: Dictionary) -> String:
+    if str(view.get("telemetry", "")) != "complete":
+        return "the world cannot be read fully"
+    if int(view.get("soldiers", 0)) < BOSS_MIN_SOLDIERS:
+        return "fewer than %d soldiers" % BOSS_MIN_SOLDIERS
+    if tier(view) != "ready":
+        return "the village is recovering"
+    if float(view.get("food_days", 0.0)) < 5.0:
+        return "supplies are low"
+    if bool(view.get("under_attack", false)) or bool(view.get("boss_alive", false)):
+        return "a threat is already active"
+    if int(view.get("ticks_since_boss", BOSS_COOLDOWN)) < BOSS_COOLDOWN:
+        return "too soon after the last great threat"
+    return ""
+
+# Never more than about half the army plus the towers.
+static func raid_size(view: Dictionary, difficulty: float) -> int:
+    var wanted := int(round(float(view.get("soldiers", 0)) * 0.5 * difficulty)) + int(view.get("towers", 0))
+    return clampi(wanted, 1, mini(10, maxi(1, int(view.get("defenders", 0)))))
+
+# A boss the present army can beat: its health follows the army's strength,
+# and its blows are too weak to wear the army down first.
+static func boss_numbers(view: Dictionary, difficulty: float) -> Dictionary:
+    var scale := clampf(difficulty, MIN_DIFFICULTY, MAX_DIFFICULTY)
+    return {
+        "hp": snappedf(maxf(300.0, float(view.get("army_dps", 0.0)) * BOSS_SECONDS * scale), 1.0),
+        "damage": clampf(float(view.get("army_hp", 0.0)) / 75.0 * scale, 6.0, 30.0),
+        "slam": clampf(14.0 * scale, 10.0, 18.0),
+    }
+
+static func army_dps(soldiers: Array) -> float:
+    var total := 0.0
+    for soldier in soldiers:
+        total += float(FIGHTER.TYPES[soldier.kind]["damage"]) * (0.7 + 0.3 * soldier.morale) / FIGHTER.ATTACK_SECONDS
+    return total
