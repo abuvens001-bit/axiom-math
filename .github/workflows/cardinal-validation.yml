@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main, feature/nexora-npc-student-brain]
 
+concurrency:
+  group: cardinal-validation-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   cardinal-core:
     runs-on: ubuntu-latest
