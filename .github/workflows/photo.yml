@@ -1,0 +1,30 @@
+name: Game photo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['photo/**']
+
+permissions:
+  contents: read
+
+jobs:
+  photo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+      - name: Install virtual display
+        run: apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Take photos
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/take_photo.gd
+      - name: Upload photos
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-photos
+          path: photos/*.png
+          if-no-files-found: error
