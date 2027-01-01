@@ -20,13 +20,15 @@ func build_context(snapshot: Dictionary, goals: Array, memory_summary: Dictionar
     for goal in goals:
         if goal is Dictionary and str(goal.get("status", "active")) == "active":
             goal_titles.append(str(goal.get("title", "")))
+    var raw_events: Variant = memory_summary.get("event_history", [])
+    var recent_events: Array = raw_events.slice(-12) if raw_events is Array else []
     return {
         "schema_version": 1,
         "world": safe_snapshot,
         "active_goals": goal_titles.slice(0, 6),
         "memory": {
             "difficulty_bias": clampf(float(memory_summary.get("difficulty_bias", 0.0)), -0.15, 0.15),
-            "recent_event_ids": memory_summary.get("event_history", []).slice(-12)
+            "recent_event_ids": recent_events
         },
         "rules": [
             "Propose world-level events only; do not control NPC minds or govern states.",
