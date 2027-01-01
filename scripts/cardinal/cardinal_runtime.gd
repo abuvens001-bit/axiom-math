@@ -130,12 +130,19 @@ func import_state(data: Dictionary) -> void:
     if int(data.get("version", 0)) != 1:
         return
     elapsed = clampf(float(data.get("elapsed", 0.0)), 0.0, maxf(1.0, planning_interval))
-    pending = data.get("pending", {}).duplicate(true)
+    var raw_pending: Variant = data.get("pending", {})
+    pending = raw_pending.duplicate(true) if raw_pending is Dictionary else {}
     history.clear()
-    for item in data.get("history", []):
-        if item is Dictionary:
-            history.append(item.duplicate(true))
+    var raw_history: Variant = data.get("history", [])
+    if raw_history is Array:
+        for item in raw_history:
+            if item is Dictionary:
+                history.append(item.duplicate(true))
     while history.size() > 32:
         history.pop_front()
-    director.import_state(data.get("director", {}))
-    goal_planner.import_state(data.get("goals", {}))
+    var raw_director: Variant = data.get("director", {})
+    if raw_director is Dictionary:
+        director.import_state(raw_director)
+    var raw_goals: Variant = data.get("goals", {})
+    if raw_goals is Dictionary:
+        goal_planner.import_state(raw_goals)
