@@ -49,6 +49,7 @@ func step() -> Dictionary:
         return last_report
 
     var threat: Dictionary = threat_director.assess(last_observation, {"difficulty_bias": director.memory.difficulty_bias})
+    last_observation["policy"] = threat.get("policy", {})
     goal_planner.update(last_observation, threat.get("policy", {}))
     var proposal: Dictionary = {}
     if bool(threat.get("approved", false)):
