@@ -30,6 +30,7 @@ jobs:
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_safety_core.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_goal_planner.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_diagnostics.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_world_architect.gd
       - name: Run CARDINAL core tests
         run: godot --headless --path . -s res://tests/test_cardinal_core.gd
       - name: Run CARDINAL intelligence tests
@@ -40,3 +41,5 @@ jobs:
         run: godot --headless --path . -s res://tests/test_cardinal_safety_events.gd
       - name: Run CARDINAL goal planning tests
         run: godot --headless --path . -s res://tests/test_cardinal_planning.gd
+      - name: Run CARDINAL world architect tests
+        run: godot --headless --path . -s res://tests/test_cardinal_world_architect.gd
