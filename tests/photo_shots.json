@@ -1,0 +1,5 @@
+[
+	{ "name": "village", "from": [0, 22, 38], "look_at": [0, 0, 0] },
+	{ "name": "map", "from": [0, 230, 1], "look_at": [0, 0, 0], "fov": 60 },
+	{ "name": "army_panel", "from": [24, 16, 30], "look_at": [0, 2, 0], "panel": "army" }
+]
