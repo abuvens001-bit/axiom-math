@@ -6,6 +6,8 @@ const Observer = preload("res://scripts/cardinal/cardinal_world_observer.gd")
 const Director = preload("res://scripts/cardinal/cardinal_director.gd")
 const Events = preload("res://scripts/cardinal/cardinal_event_intelligence.gd")
 const Threats = preload("res://scripts/cardinal/cardinal_threat_director.gd")
+const Goals = preload("res://scripts/cardinal/cardinal_goal_planner.gd")
+const Diagnostics = preload("res://scripts/cardinal/cardinal_diagnostics.gd")
 
 @export var planning_interval := 30.0
 @export var enabled := true
@@ -14,6 +16,7 @@ var observer = Observer.new()
 var director = Director.new()
 var event_intelligence = Events.new()
 var threat_director = Threats.new()
+var goal_planner = Goals.new()
 var elapsed := 0.0
 var pending: Dictionary = {}
 var history: Array[Dictionary] = []
@@ -46,6 +49,7 @@ func step() -> Dictionary:
         return last_report
 
     var threat: Dictionary = threat_director.assess(last_observation, {"difficulty_bias": director.memory.difficulty_bias})
+    goal_planner.update(last_observation, threat.get("policy", {}))
     var proposal: Dictionary = {}
     if bool(threat.get("approved", false)):
         proposal = {
@@ -74,6 +78,7 @@ func step() -> Dictionary:
     pending = proposal
     last_report = {"status": "proposal_ready", "proposal": pending.duplicate(true), "observation": last_observation,
         "execution": "disabled_until_world_adapter_validation"}
+    last_report["diagnostics"] = Diagnostics.explain(last_report)
     history.append(last_report.duplicate(true))
     while history.size() > 32:
         history.pop_front()
@@ -97,7 +102,7 @@ func reject_proposal(proposal_id: String, reason: String) -> bool:
 
 func export_state() -> Dictionary:
     return {"version": 1, "elapsed": elapsed, "pending": pending.duplicate(true),
-        "history": history.duplicate(true), "director": director.export_state()}
+        "history": history.duplicate(true), "director": director.export_state(), "goals": goal_planner.export_state()}
 
 func import_state(data: Dictionary) -> void:
     if int(data.get("version", 0)) != 1:
@@ -111,3 +116,4 @@ func import_state(data: Dictionary) -> void:
     while history.size() > 32:
         history.pop_front()
     director.import_state(data.get("director", {}))
+    goal_planner.import_state(data.get("goals", {}))
