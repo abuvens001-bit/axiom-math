@@ -17,6 +17,7 @@ const MILITARY = preload("res://scripts/military.gd")
 const RESEARCH = preload("res://scripts/research.gd")
 const REALM = preload("res://scripts/realm.gd")
 const COMMAND_UI = preload("res://scripts/command_ui.gd")
+const CARDINAL = preload("res://scripts/cardinal/cardinal.gd")
 const WATER_SHADER = preload("res://shaders/water_waves.gdshader")
 const SKY_SHADER = preload("res://shaders/atmosphere_sky.gdshader")
 const MOTION_BLUR_SHADER = preload("res://shaders/motion_blur.gdshader")
@@ -160,6 +161,8 @@ var research = RESEARCH.new()
 var realm = REALM.new()
 var command_ui = COMMAND_UI.new()
 var saved_strategy := {}
+var cardinal = CARDINAL.new()
+var landforms: Array = [] # {x, z, radius, height} added to the natural ground
 var build_button: Button
 var build_menu: GridContainer
 var camera: Camera3D
@@ -301,6 +304,10 @@ func _height_at(x: float, z: float) -> float:
             _pad_heights.append(_natural_height_at(plot.x, plot.y))
     var point := Vector2(x, z)
     var height := _natural_height_at(x, z)
+    for form in landforms:
+        var reach := point.distance_to(Vector2(form["x"], form["z"])) / float(form["radius"])
+        if reach < 1.0:
+            height += float(form["height"]) * (1.0 - smoothstep(0.0, 1.0, reach))
     var blended := height
     for i in range(LAYOUT.PLOTS.size()):
         var distance: float = LAYOUT.PLOTS[i].distance_to(point)
@@ -832,6 +839,8 @@ func _start_strategy() -> void:
     add_child(military)
     military.import_state(saved_strategy.get("military", {}))
     command_ui.setup(self, ui_layer)
+    cardinal.setup(self)
+    cardinal.import_state(saved_strategy.get("cardinal", {}))
 
 func _doorstep(index: int) -> Vector3:
     var point: Vector2 = LAYOUT.front_of(index, 3.8)
@@ -1697,6 +1706,9 @@ func _add_player_building(building: Node3D) -> void:
 func run_economy_tick() -> void:
     var change: Dictionary = ECONOMY.income(buildings, units.size(), research.bonus(buildings))
     var foreign: Dictionary = realm.income()
+    var worldly: Dictionary = cardinal.income()
+    for resource in worldly:
+        change[resource] += worldly[resource]
     for resource in foreign:
         change[resource] += foreign[resource]
     var limit: int = ECONOMY.capacity(buildings)
@@ -1718,6 +1730,7 @@ func _strategy_tick() -> void:
     if military == null:
         return
     military.economy_tick()
+    cardinal.tick()
     var learned: String = research.tick(buildings)
     if not learned.is_empty():
         hint_label.text = "Изучено: " + str(research.TECHS[learned]["title"])
@@ -1854,7 +1867,7 @@ func _load_world_state() -> void:
     village_event_clock = clampf(float(saved.get("village_event_clock", 0.0)), 0.0, 12.0)
     build_count = maxi(0, int(saved.get("build_count", 0)))
     saved_strategy = {}
-    for part in ["research", "realm", "military"]:
+    for part in ["research", "realm", "military", "cardinal"]:
         if saved.get(part) is Dictionary:
             saved_strategy[part] = saved[part]
     newcomers = clampi(int(saved.get("newcomers", 0)), 0, ECONOMY.MAX_RESIDENTS - ECONOMY.STARTING_RESIDENTS)
@@ -1938,6 +1951,7 @@ func _save_world_state(force: bool = false) -> void:
         "research": research.export_state(),
         "realm": realm.export_state(),
         "military": military.export_state() if military != null else {},
+        "cardinal": cardinal.export_state(),
         "rng_state": int(rng.state),
         "camera": camera_state,
         "player_buildings": saved_buildings

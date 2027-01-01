@@ -11,6 +11,9 @@ const NEAR_DISTANCE := 85.0
 const FAR_STEP := 4
 
 var heights := PackedFloat32Array()
+var _root: Node3D
+var _material: ShaderMaterial
+var _shape: HeightMapShape3D
 
 func build(world: Node3D, height_at: Callable) -> ImageTexture:
     heights.resize(POINTS * POINTS)
@@ -28,6 +31,8 @@ func build(world: Node3D, height_at: Callable) -> ImageTexture:
     var root := Node3D.new()
     root.name = "Terrain"
     world.add_child(root)
+    _root = root
+    _material = material
     for cz in range(CELLS / CHUNK):
         for cx in range(CELLS / CHUNK):
             var near := _chunk(cx * CHUNK, cz * CHUNK, 1, material)
@@ -47,9 +52,27 @@ func build(world: Node3D, height_at: Callable) -> ImageTexture:
     shape.map_depth = POINTS
     shape.map_data = heights
     collision.shape = shape
+    _shape = shape
     body.add_child(collision)
     world.add_child(body)
     return control
+
+# Re-reads the ground inside a circle and rebuilds only the chunks it touches.
+func reshape(centre: Vector2, radius: float, height_at: Callable) -> void:
+    var low := Vector2i(clampi(int(centre.x - radius + LAYOUT.HALF_SIZE) - 1, 0, CELLS), clampi(int(centre.y - radius + LAYOUT.HALF_SIZE) - 1, 0, CELLS))
+    var high := Vector2i(clampi(int(centre.x + radius + LAYOUT.HALF_SIZE) + 2, 0, CELLS), clampi(int(centre.y + radius + LAYOUT.HALF_SIZE) + 2, 0, CELLS))
+    for z in range(low.y, high.y + 1):
+        for x in range(low.x, high.x + 1):
+            heights[z * POINTS + x] = height_at.call(x - LAYOUT.HALF_SIZE, z - LAYOUT.HALF_SIZE)
+    _shape.map_data = heights
+    var last := CELLS / CHUNK - 1
+    for cz in range(clampi((low.y - 1) / CHUNK, 0, last), clampi((high.y + 1) / CHUNK, 0, last) + 1):
+        for cx in range(clampi((low.x - 1) / CHUNK, 0, last), clampi((high.x + 1) / CHUNK, 0, last) + 1):
+            for entry in [["Chunk", 1], ["Far", FAR_STEP]]:
+                var old := _root.get_node("%s_%d_%d" % [entry[0], cx, cz]) as MeshInstance3D
+                var fresh := _chunk(cx * CHUNK, cz * CHUNK, entry[1], _material)
+                old.mesh = fresh.mesh
+                fresh.free()
 
 # Height of the rendered surface, between grid points, for things lying on it.
 func surface(x: float, z: float) -> float:

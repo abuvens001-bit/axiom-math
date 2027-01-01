@@ -1,0 +1,39 @@
+name: CARDINAL validation
+
+on:
+  push:
+    branches: [feature/cardinal-model-c-foundation]
+  pull_request:
+    branches: [main, feature/nexora-npc-student-brain]
+
+concurrency:
+  group: cardinal-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cardinal-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Run CARDINAL in the game
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 900 godot --headless --path . -s res://tests/test_cardinal.gd 2>&1 | tee cardinal.log
+          ! grep -E "SCRIPT ERROR|Parse Error" cardinal.log
+          grep -q "CARDINAL TEST: failures=0" cardinal.log
+      - name: Install a virtual display
+        run: apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Capture CARDINAL
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_cardinal.gd
+      - name: Upload real Godot screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardinal-godot-world-screenshot
+          path: cardinal_world.jpg
+          if-no-files-found: error

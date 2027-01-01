@@ -13,6 +13,7 @@ const SIGHT := 14.0
 const ATTACK_SECONDS := 1.1
 
 var army: Node
+var stats := {} # the kind's numbers, unless something special sets its own
 var kind := "infantry"
 var team := 0 # 0 player, 1 raiders
 var health := 100.0
@@ -31,6 +32,8 @@ var stride := 0.0
 
 func _ready() -> void:
     add_to_group("fighters")
+    if stats.is_empty():
+        stats = TYPES[kind]
     collision_layer = FIGHTER_LAYER
     collision_mask = 1 | (ENEMY_BLOCKER if team == 1 else 0)
     var shape := CapsuleShape3D.new()
@@ -40,7 +43,12 @@ func _ready() -> void:
     collider.shape = shape
     collider.position.y = 1.05
     add_child(collider)
-    body = VISUAL.create(str(TYPES[kind]["body"]), "soldier")
+    _make_body()
+    # A coloured disc tells friend from foe.
+    _make_mark()
+
+func _make_body() -> void:
+    body = VISUAL.create(str(stats["body"]), "soldier")
     if body != null:
         add_child(body)
         animation = VISUAL.animation_player(body)
@@ -48,7 +56,8 @@ func _ready() -> void:
         _add_horse()
     elif kind == "archer":
         _part(self, Vector3(0.05, 1.1, 0.07), Vector3(-0.34, 1.05, -0.15), Color(0.4, 0.25, 0.1))
-    # A coloured disc tells friend from foe.
+
+func _make_mark() -> void:
     var disc := CylinderMesh.new()
     disc.top_radius = 0.48
     disc.bottom_radius = 0.48
@@ -101,7 +110,7 @@ func take_damage(amount: float) -> void:
     if health <= 0.0:
         return
     health -= amount
-    morale = maxf(0.0, morale - amount / float(TYPES[kind]["hp"]) * 0.5)
+    morale = maxf(0.0, morale - amount / float(stats["hp"]) * 0.5)
     if health <= 0.0:
         army.fallen(self)
     elif morale < 0.25 and order != "retreat":
@@ -110,7 +119,7 @@ func take_damage(amount: float) -> void:
 
 func _nearest_foe() -> Node3D:
     var best: Node3D = null
-    var distance := maxf(SIGHT, float(TYPES[kind]["reach"]))
+    var distance := maxf(SIGHT, float(stats["reach"]))
     for other in army.fighters:
         if is_instance_valid(other) and other.team != team and other.health > 0.0:
             var gap: float = global_position.distance_to(other.global_position)
@@ -126,7 +135,7 @@ func _physics_process(delta: float) -> void:
     var goal := post
     var foe: Node3D = null if order in ["retreat", "move"] else _nearest_foe()
     if foe != null:
-        if global_position.distance_to(foe.global_position) <= float(TYPES[kind]["reach"]):
+        if global_position.distance_to(foe.global_position) <= float(stats["reach"]):
             _attack(foe)
             _settle(Vector3.ZERO, delta)
             return
@@ -154,7 +163,7 @@ func _physics_process(delta: float) -> void:
     if detour > 0.0:
         detour -= delta
         direction = direction.rotated(Vector3.UP, PI * 0.5)
-    _settle(direction * float(TYPES[kind]["speed"]), delta)
+    _settle(direction * float(stats["speed"]), delta)
 
 # Moves over the ground; raiders break walls that bar the way, others go round.
 func _settle(motion: Vector3, delta: float) -> void:
@@ -189,13 +198,16 @@ func _attack(target: Node) -> void:
     if cooldown > 0.0:
         return
     cooldown = ATTACK_SECONDS
-    var damage: float = float(TYPES[kind]["damage"]) * army.strength_of(self)
+    var damage: float = float(stats["damage"]) * army.strength_of(self)
     if kind == "cavalry" and not charged:
         damage *= 2.0 # the first blow of a charge
         charged = true
     if target.is_in_group("fighters"):
         if kind == "archer":
             army.arrow(global_position + Vector3(0, 1.4, 0), target.global_position + Vector3(0, 1.0, 0))
-        target.take_damage(damage)
+        if target.has_method("strike"):
+            target.strike(damage, kind) # a boss may be weak to this kind
+        else:
+            target.take_damage(damage)
     else:
         army.damage_wall(target, damage)
