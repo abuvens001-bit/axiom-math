@@ -1,0 +1,25 @@
+name: CARDINAL foundation validation
+
+on:
+  push:
+    branches: [feature/cardinal-model-c-foundation]
+  pull_request:
+    branches: [main, feature/nexora-npc-student-brain]
+
+jobs:
+  cardinal-core:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Parse CARDINAL modules
+        run: |
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_policy.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_memory.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_action_gate.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_director.gd
+      - name: Run CARDINAL deterministic safety and memory tests
+        run: godot --headless --path . -s res://tests/test_cardinal_core.gd
