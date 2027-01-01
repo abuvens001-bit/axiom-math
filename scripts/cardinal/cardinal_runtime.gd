@@ -11,6 +11,7 @@ const Diagnostics = preload("res://scripts/cardinal/cardinal_diagnostics.gd")
 const Architect = preload("res://scripts/cardinal/cardinal_world_architect.gd")
 const TerrainPlanner = preload("res://scripts/cardinal/cardinal_terrain_planner.gd")
 const WorldAdmin = preload("res://scripts/cardinal/cardinal_world_admin.gd")
+const ModelBridge = preload("res://scripts/cardinal/cardinal_model_bridge.gd")
 
 @export var planning_interval := 30.0
 @export var enabled := true
@@ -23,6 +24,7 @@ var goal_planner = Goals.new()
 var world_architect = Architect.new()
 var terrain_planner = TerrainPlanner.new()
 var world_admin = WorldAdmin.new()
+var model_bridge = ModelBridge.new()
 var elapsed := 0.0
 var pending: Dictionary = {}
 var history: Array[Dictionary] = []
@@ -107,6 +109,25 @@ func step() -> Dictionary:
     while history.size() > 32:
         history.pop_front()
     return last_report
+
+func build_model_context() -> Dictionary:
+    if not is_instance_valid(world):
+        return {"valid": false, "reason": "World is not bound."}
+    var snapshot: Dictionary = observer.capture(world)
+    if not bool(snapshot.get("valid", false)):
+        return {"valid": false, "reason": "World telemetry is unavailable."}
+    var policy: Dictionary = threat_director.assess(snapshot, {"difficulty_bias": director.memory.difficulty_bias}).get("policy", {})
+    snapshot["policy"] = policy
+    return {"valid": true, "context": model_bridge.build_context(snapshot, goal_planner.goals, director.memory.export_state())}
+
+func validate_model_response(raw_response: String) -> Dictionary:
+    if not is_instance_valid(world):
+        return {"approved": false, "reason": "World is not bound."}
+    var snapshot: Dictionary = observer.capture(world)
+    if not bool(snapshot.get("valid", false)):
+        return {"approved": false, "reason": "Fresh world telemetry is unavailable."}
+    var policy: Dictionary = threat_director.assess(snapshot, {"difficulty_bias": director.memory.difficulty_bias}).get("policy", {})
+    return model_bridge.decode_response(raw_response, snapshot, policy)
 
 func execute_action(action: Dictionary) -> Dictionary:
     if not is_instance_valid(world):
