@@ -43,3 +43,5 @@ jobs:
         run: godot --headless --path . -s res://tests/test_cardinal_planning.gd
       - name: Run CARDINAL world architect tests
         run: godot --headless --path . -s res://tests/test_cardinal_world_architect.gd
+      - name: Run CARDINAL long-run stability simulation
+        run: godot --headless --path . -s res://tests/test_cardinal_long_run.gd
