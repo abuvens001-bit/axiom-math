@@ -19,8 +19,11 @@ func spawn_npc(world: Node3D, spec: Dictionary, gate_result: Dictionary, safety_
         return _deny("NPC identity, role or position is invalid.")
     if absf(position.x) > WORLD_HALF_SIZE or absf(position.z) > WORLD_HALF_SIZE:
         return _deny("NPC spawn position is outside the world boundary.")
-    if not world.has_method("_open_spot") or not world.has_method("_height_at"):
-        return _deny("World does not expose the validated spawn-location adapter.")
+    if not world.has_method("_open_spot") or not world.has_method("_height_at") or not _has_property(world, "units"):
+        return _deny("World does not expose the validated spawn-location and unit-registration adapters.")
+    var existing_units: Variant = world.get("units")
+    if not existing_units is Array:
+        return _deny("World unit registry is not an array.")
     var open_position: Vector3 = world.call("_open_spot", Vector2(position.x, position.z))
     open_position.y = float(world.call("_height_at", open_position.x, open_position.z))
     var profile := {
@@ -33,10 +36,16 @@ func spawn_npc(world: Node3D, spec: Dictionary, gate_result: Dictionary, safety_
     if npc == null:
         return _deny("Existing NpcFactory rejected the creation request.")
     var units: Variant = world.get("units")
-    if units is Array and not units.has(npc):
+    if not units.has(npc):
         units.append(npc)
         world.set("units", units)
     return {"approved": true, "npc_id": npc_id, "node": npc, "mind_control": false}
+
+func _has_property(object: Object, property_name: String) -> bool:
+    for info in object.get_property_list():
+        if str(info.get("name", "")) == property_name:
+            return true
+    return false
 
 func _deny(reason: String) -> Dictionary:
     return {"approved": false, "reason": reason}
