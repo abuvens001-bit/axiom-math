@@ -35,6 +35,8 @@ jobs:
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_goal_planner.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_diagnostics.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_world_architect.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_entity_designer.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_entity_factory.gd
       - name: Run CARDINAL core tests
         run: godot --headless --path . -s res://tests/test_cardinal_core.gd
       - name: Run CARDINAL intelligence tests
@@ -49,3 +51,5 @@ jobs:
         run: godot --headless --path . -s res://tests/test_cardinal_world_architect.gd
       - name: Run CARDINAL long-run stability simulation
         run: godot --headless --path . -s res://tests/test_cardinal_long_run.gd
+      - name: Run CARDINAL entity creation tests
+        run: godot --headless --path . -s res://tests/test_cardinal_entity_factory.gd
