@@ -223,7 +223,7 @@ func _arena(delta: float) -> void:
 	for warning in order["warnings"]:
 		add_warning(warning)
 	for kind in order["summon"]:
-		if creatures.size() < MAX_CREATURES:
+		if creatures.size() < 3: # a few servants at a time
 			spawn(kind, global_of(lord) + Vector2.from_angle(rng.randf() * TAU) * 5.0)
 	var to: Vector2 = global_of(hero) - global_of(lord)
 	lord["body"].rotation.y = atan2(-to.x, -to.y)
@@ -283,7 +283,7 @@ func _warnings(delta: float) -> void:
 				if actor == hero and dodge_time > 0.0:
 					continue
 				# Guards take less, so that a long fight does not strip the escort.
-				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.25)
+				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.12)
 		warning["node"].queue_free()
 		warnings.erase(warning)
 
