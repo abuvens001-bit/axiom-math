@@ -40,6 +40,7 @@ jobs:
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_terrain_planner.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_settlement_factory.gd
           godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_world_admin.gd
+          godot --headless --path . --check-only --script res://scripts/cardinal/cardinal_model_bridge.gd
       - name: Run CARDINAL core tests
         run: godot --headless --path . -s res://tests/test_cardinal_core.gd
       - name: Run CARDINAL intelligence tests
@@ -62,3 +63,5 @@ jobs:
         run: godot --headless --path . -s res://tests/test_cardinal_settlement_factory.gd
       - name: Run CARDINAL world admin tests
         run: godot --headless --path . -s res://tests/test_cardinal_world_admin.gd
+      - name: Run CARDINAL model bridge tests
+        run: godot --headless --path . -s res://tests/test_cardinal_model_bridge.gd
