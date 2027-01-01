@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101820">
+<title>NEXORA · Live Observer</title>
+<style>
+:root{color-scheme:dark;font:14px system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#101820;color:#e8edf2}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#17232e}
+h1{font-size:16px;margin:0;letter-spacing:.08em}
+#status{font-size:12px;color:#a9c7b3}
+main{max-width:1100px;margin:auto;padding:10px}
+#screen{display:block;width:100%;aspect-ratio:16/9;background:#080d12;border:1px solid #344451;border-radius:8px;touch-action:none;object-fit:contain}
+#hint{color:#9eacb8;font-size:12px;padding:8px 2px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button,select{background:#243442;color:#f3f6f8;border:1px solid #465c6b;border-radius:8px;padding:10px 13px;font:inherit;min-height:42px}
+button:active{background:#3b5669}
+button.primary{background:#315b4a;border-color:#4d846d}
+select{flex:1;min-width:160px}
+#metrics{font-size:12px;color:#9eacb8;padding:5px 2px}
+@media(min-width:700px){main{padding:18px}button,select{cursor:pointer}}
+</style>
+</head>
+<body>
+<header><h1>NEXORA · OBSERVER</h1><div id="status">Подключение…</div></header>
+<main>
+<canvas id="screen" width="960" height="540" aria-label="Трансляция игрового мира"></canvas>
+<div id="hint">Перетаскивай изображение, чтобы вращать камеру. Колесо мыши или кнопки ± меняют масштаб.</div>
+<div class="controls">
+<button id="overview" class="primary">Общий вид</button>
+<button id="free">Свободная камера</button>
+<select id="target"><option value="">Выбрать NPC для слежения</option></select>
+</div>
+<div class="controls">
+<button id="minus" aria-label="Отдалить">−</button>
+<button id="plus" aria-label="Приблизить">+</button>
+<button id="reset">Сброс камеры</button>
+</div>
+<div id="metrics">Ожидание видеопотока…</div>
+</main>
+<script>
+const canvas=document.getElementById('screen'),ctx=canvas.getContext('2d');
+const statusEl=document.getElementById('status'),metrics=document.getElementById('metrics');
+const targetSelect=document.getElementById('target');
+const token=location.hash.slice(1);
+let ws=null,frames=0,lastLatency=0,yaw=0,pitch=.62,distance=34,mode='overview';
+let dragging=false,lastX=0,lastY=0,retryTimer=null,lastFrameAt=0;
+function sendControl(extra={}){
+  if(!ws||ws.readyState!==WebSocket.OPEN)return;
+  ws.send(JSON.stringify({type:'camera',mode,yaw,pitch,distance,...extra}));
+}
+function setMode(next){
+  mode=next;
+  if(next==='overview'){yaw=0;pitch=.62;distance=34;targetSelect.value='';sendControl({target_id:''});}
+  else if(next==='free'){targetSelect.value='';sendControl({target_id:''});}
+  else sendControl();
+}
+function connect(){
+  if(!token){statusEl.textContent='Требуется токен доступа в адресе страницы';return;}
+  const scheme=location.protocol==='https:'?'wss:':'ws:';
+  ws=new WebSocket(scheme+'//'+location.hostname+':8081);
+  ws.binaryType='arraybuffer';
+  const socket=ws;
+  socket.onopen=()=>{statusEl.textContent='Соединение установлено · проверка доступа';socket.send('auth:'+token);};
+  socket.onmessage=async event=>{
+    if(typeof event.data==='string'){
+      try{
+        const message=JSON.parse(event.data);
+        if(message.type==='targets'){
+          const selected=targetSelect.value;
+          targetSelect.innerHTML='<option value="">Выбрать NPC для слежения</option>';
+          for(const item of message.items||[]){
+            const option=document.createElement('option');
+            option.value=item.id;option.textContent=item.label||item.id;
+            targetSelect.appendChild(option);
+          }
+          targetSelect.value=selected;
+        }
+      }catch(e){statusEl.textContent='Ошибка данных управления';}
+      return;
+    }
+    if(!(event.data instanceof ArrayBuffer)||event.data.byteLength<10)return;
+    const header=new DataView(event.data,0,8),seq=header.getUint32(0,true);
+    lastLatency=header.getUint32(4,true);
+    try{
+      const bitmap=await createImageBitmap(new Blob([event.data.slice(8)],{type:'image/jpeg'}));
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();frames++;lastFrameAt=Date.now();
+    }finally{if(socket.readyState===WebSocket.OPEN)socket.send('ack:'+seq);}
+  };
+  socket.onclose=event=>{
+    if(event.code===4001){statusEl.textContent='Доступ запрещён: неверный токен';return;}
+    statusEl.textContent='Связь потеряна · переподключение…';
+    clearTimeout(retryTimer);retryTimer=setTimeout(connect,1200);
+  };
+  socket.onerror=()=>{statusEl.textContent='Ошибка соединения';};
+}
+canvas.addEventListener('pointerdown',event=>{
+  dragging=true;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove',event=>{
+  if(!dragging)return;
+  const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;
+  yaw-=dx*.006;pitch=Math.max(.18,Math.min(1.35,pitch+dy*.004));
+  if(mode==='overview')mode='free';
+  sendControl();
+});
+function stopDrag(){dragging=false;}
+canvas.addEventListener('pointerup',stopDrag);canvas.addEventListener('pointercancel',stopDrag);
+canvas.addEventListener('wheel',event=>{
+  event.preventDefault();distance=Math.max(12,Math.min(75,distance+event.deltaY*.035));
+  if(mode==='overview')mode='free';sendControl();
+},{passive:false});
+document.getElementById('overview').onclick=()=>setMode('overview');
+document.getElementById('free').onclick=()=>setMode('free');
+document.getElementById('plus').onclick=()=>{distance=Math.max(12,distance-3);if(mode==='overview')mode='free';sendControl();};
+document.getElementById('minus').onclick=()=>{distance=Math.min(75,distance+3);if(mode==='overview')mode='free';sendControl();};
+document.getElementById('reset').onclick=()=>{yaw=0;pitch=.62;distance=34;setMode('overview');};
+targetSelect.onchange=()=>{
+  if(targetSelect.value){mode='follow';sendControl({target_id:targetSelect.value});}
+  else setMode('free');
+};
+setInterval(()=>{
+  if(ws&&ws.readyState===WebSocket.OPEN){
+    const live=lastFrameAt>0&&Date.now()-lastFrameAt<2500;
+    statusEl.textContent=live?'LIVE':'Ожидание кадров…';
+    metrics.textContent=frames+' FPS · задержка подтверждения '+lastLatency+' мс · режим: '+mode;
+  }
+  frames=0;
+},1000);
+if(!token)statusEl.textContent='Требуется токен доступа в адресе страницы';
+connect();
+</script>
+</body>
+</html>

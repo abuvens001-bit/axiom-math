@@ -1,21 +1,346 @@
+# Includes the NPC runtime and complete village save/restore regression suite.
 name: Godot project validation
 
 on:
+  # Feature-branch pushes are already covered by pull_request; running both
+  # creates duplicate expensive Blender/Godot/Android jobs for every commit.
   push:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: godot-validation-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate:
+  houses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Blender (free, distribution package)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy python3-pil
+          blender --version | head -1
+      - name: Build and render the five houses
+        run: |
+          blender -b --python-exit-code 1 --python tools/houses/make_houses.py -- "$PWD/assets/3d/houses"
+          echo "SHEET_BASE64:$(base64 -w0 assets/3d/houses/preview/sheet.jpg)"
+          echo "CUTAWAY_BASE64:$(base64 -w0 assets/3d/houses/preview/inside.jpg)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nexora-houses
+          path: |
+            assets/3d/houses/*.glb
+            assets/3d/houses/houses.json
+            assets/3d/houses/preview/*
+          if-no-files-found: error
+          retention-days: 30
+
+  rust-motion:
     runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/glb_motion
+      - name: Test Rust GLB motion generator
+        run: cargo test --manifest-path tools/glb_motion/Cargo.toml
+      - name: Generate animated GLB variants with Rust
+        run: cargo run --release --manifest-path tools/glb_motion/Cargo.toml -- assets/3d/models assets/3d/animated
+      - name: Download CC0 rigged base character
+        run: |
+          mkdir -p assets/3d/base
+          curl --fail --location --retry 3 --retry-all-errors \
+            https://grab3d.com/dl/man-base-character-rigged/man-base-character-rigged.glb \
+            --output assets/3d/base/man_base_character_rigged.glb
+          test -s assets/3d/base/man_base_character_rigged.glb
+          file assets/3d/base/man_base_character_rigged.glb
+      - name: Upload generated and base character GLB assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-character-motion-assets
+          path: |
+            assets/3d/animated/*.glb
+            assets/3d/base/*.glb
+          if-no-files-found: error
+          retention-days: 30
+
+  godot-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [rust-motion, houses]
     container:
       image: barichello/godot-ci:4.3
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
-      - name: Parse and import Godot project
+        uses: actions/checkout@v7
+      - name: Download generated and base character GLBs
+        uses: actions/download-artifact@v8
+        with:
+          name: nexora-character-motion-assets
+          path: assets/3d
+      - name: Download house models
+        uses: actions/download-artifact@v8
+        with:
+          name: nexora-houses
+          path: assets/3d/houses
+      - name: Import project and GLB assets
         run: godot --headless --editor --path . --quit
-      - name: Test building catalog and generation
+      - name: Validate NPC brain and embodied unit scripts before scene tests
+        run: |
+          godot --headless --path . --check-only --script res://scripts/npc_brain.gd
+          godot --headless --path . --check-only --script res://scripts/npc_conversation.gd
+          godot --headless --path . --check-only --script res://scripts/unit.gd
+          godot --headless --path . --check-only --script res://scripts/npc_factory.gd
+          godot --headless --path . --check-only --script res://scripts/building.gd
+      - name: Validate original, animated and rigged character GLBs
+        run: godot --headless --path . -s res://tests/test_asset_import.gd
+      - name: Validate imported GLB models in the actual gameplay scene (headless-safe)
+        run: godot --headless --path . -s res://tests/test_world_asset_display.gd
+      - name: Validate gameplay humanoid preserves imported skeletal scale
+        run: godot --headless --path . -s res://tests/test_unit_visual_scale.gd
+      - name: Validate model bounds use child transforms
+        run: godot --headless --path . -s res://tests/test_model_bounds.gd
+      - name: Validate touch controls and ground clicks
+        run: godot --headless --path . -s res://tests/test_touch_controls.gd
+      - name: Validate terrain winding and population
+        run: godot --headless --path . -s res://tests/test_terrain_rendering.gd
+      - name: Validate that the world scripts parse
+        run: |
+          for script in world_layout terrain vegetation quality game; do
+            godot --headless --path . --check-only --script res://scripts/$script.gd
+          done
+      - name: Validate building catalog and generation (headless-safe)
         run: godot --headless --path . -s res://tests/test_buildings.gd
-      - name: Launch main scene headlessly
+      - name: Validate deterministic starter village in the actual gameplay scene
+        run: godot --headless --path . -s res://tests/test_npc_starter_village.gd
+      - name: Upload starter village validation report
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-starter-village-report
+          path: build/npc_starter_village_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Validate construction and the resource economy
+        run: godot --headless --path . -s res://tests/test_economy.gd
+      - name: Test residents, jobs, storage and upgrades
+        run: godot --headless --path . -s res://tests/test_settlement.gd
+      - name: Test army, combat, research and rival states
+        run: godot --headless --path . -s res://tests/test_strategy.gd
+      - name: Validate main game script parses without errors
+        run: godot --headless --path . --check-only --script res://scripts/game.gd
+      - name: Validate village event context
+        run: godot --headless --path . -s res://tests/test_village_events.gd
+      - name: Validate NPC brain profiles and decisions
+        run: godot --headless --path . -s res://tests/test_npc_brain.gd
+      - name: Validate reusable NPC factory and profile contract
+        run: godot --headless --path . -s res://tests/test_npc_factory.gd
+      - name: Validate embodied NPC runtime save and restoration
+        run: godot --headless --path . -s res://tests/test_npc_runtime_persistence.gd
+      - name: Validate village world, resources and player-built structure persistence
+        run: godot --headless --path . -s res://tests/test_world_persistence.gd
+      - name: Validate one million simulated gameplay-feedback episodes, NPC memory and chat
+        run: godot --headless --path . -s res://tests/test_npc_training.gd
+      - name: Validate NPC perception, physical obstacle avoidance and embodied feedback
+        run: godot --headless --path . -s res://tests/test_npc_embodied.gd
+      - name: Train every NPC in generated medieval village for one million varied episodes
+        run: godot --headless --path . -s res://tests/test_npc_village_million.gd
+      - name: Upload million-episode village NPC training report
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-npc-village-million-report
+          path: build/npc_village_million_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload NPC embodied physics report
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-npc-embodied-report
+          path: build/npc_embodied_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload NPC training report
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-npc-training-report
+          path: build/npc_training_report.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Launch animated asset preview scene headlessly
+        run: godot --headless --path . res://asset_preview.tscn --quit-after 8
+      - name: Install software rendering and virtual display
+        run: |
+          apt-get update
+          apt-get install -y xvfb libgl1-mesa-dri zip
+      - name: Validate imported GLB models with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_asset_display.gd
+      - name: Validate building mesh surfaces with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_buildings.gd
+      - name: Validate terrain shader and biome control map with software rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_terrain_material.gd
+      - name: Validate the five house models in the village and measure rendering
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_houses.gd
+      - name: Validate that each NPC brain drives its own character model
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_npc_characters.gd
+      - name: Validate that every new world is different and coherent
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_world_generation.gd
+      - name: Measure rendering load at every graphics preset
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/test_performance.gd
+      - name: Capture the defences, a battle and the world map
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_strategy.gd
+      - name: Upload world screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-world-screenshots
+          path: build/world-*.png
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Upload house village and interior screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-house-screenshots
+          path: |
+            build/houses-*.png
+            build/inside-*.png
+            build/door-open.png
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Capture current NEXORA world screenshot
+        run: xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_world_preview.gd
+      - name: Upload current NEXORA world screenshot
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-current-world-preview
+          path: build/nexora-world-preview.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install Node for spectator test
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Spectator smoke test
+        run: |
+          command -v curl || apt-get install -y curl
+          LIBGL_ALWAYS_SOFTWARE=1 bash tools/smoke.sh
+      - name: Upload spectator frame and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-spectator-check
+          path: |
+            spectator_frame.jpg
+            spectator.log
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Package complete project with downloaded and generated 3D assets
+        run: |
+          mkdir -p build
+          zip -qr build/nexora-project-with-assets.zip . -x '.git/*' '.godot/*' 'build/*'
+          test -s build/nexora-project-with-assets.zip
+      - name: Upload playable project source with all 3D assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-project-with-assets
+          path: build/nexora-project-with-assets.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Launch main game scene headlessly
         run: godot --headless --path . --quit-after 5
+
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [rust-motion, houses]
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Download generated and base character GLBs
+        uses: actions/download-artifact@v8
+        with:
+          name: nexora-character-motion-assets
+          path: assets/3d
+      - name: Download house models
+        uses: actions/download-artifact@v8
+        with:
+          name: nexora-houses
+          path: assets/3d/houses
+      - name: Use the image's export templates and Android settings
+        run: |
+          mkdir -p "$HOME/.local/share/godot" "$HOME/.config/godot"
+          cp -r /root/.local/share/godot/. "$HOME/.local/share/godot/"
+          cp -r /root/.config/godot/. "$HOME/.config/godot/"
+      - name: Build debug APK
+        run: |
+          mkdir -p build
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug Android build/nexora-debug.apk
+          test -s build/nexora-debug.apk
+          ls -l build/nexora-debug.apk
+      - name: Check that the debug APK carries all five houses and their textures
+        run: |
+          command -v python3 || { apt-get update && apt-get install -y python3; }
+          python3 tools/check_house_apk.py build/nexora-debug.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-android-debug-apk
+          path: build/nexora-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Prepare hardened Android Gradle template for Release
+        run: |
+          set -eu
+          command -v python3 || { apt-get update && apt-get install -y python3; }
+          command -v unzip || { apt-get update && apt-get install -y unzip; }
+          template="$(find "$HOME/.local/share/godot/export_templates" -name android_source.zip -print -quit)"
+          test -n "$template"
+          template_dir="$(dirname "$template")"
+          version_file="$template_dir/version.txt"
+          test -s "$version_file"
+          template_version="$(tr -d '\r\n' < "$version_file")"
+          engine_version="$(godot --version | sed -E 's/^Godot Engine v([^ ]+).*/\1/')"
+          engine_config="${engine_version%%.official*}"
+          test -n "$template_version"
+          test "$engine_config" = "$template_version" || {
+            echo "Godot/template version mismatch: engine=$engine_config template=$template_version"
+            exit 1
+          }
+          mkdir -p android/build
+          unzip -q "$template" -d android/build
+          test -s android/build/AndroidManifest.xml
+          test -x android/build/gradlew || chmod +x android/build/gradlew
+          # Match Godot 4.3 ExportTemplateManager::install_android_template_from_file:
+          # .build_version lives beside android/build and stores VERSION_FULL_CONFIG.
+          printf '%s\n' "$template_version" > android/.build_version
+          : > android/build/.gdignore
+          test "$(cat android/.build_version)" = "$engine_config"
+          python3 tools/harden_android_manifest.py android/build/AndroidManifest.xml
+      - name: Build unsigned release APK and check its manifest
+        run: |
+          godot --headless --path . --export-release "Android Release" build/nexora-release-unsigned.apk
+          test -s build/nexora-release-unsigned.apk
+          command -v python3 || { apt-get update && apt-get install -y python3; }
+          aapt=$(ls /usr/lib/android-sdk/build-tools/*/aapt | tail -1)
+          python3 tools/check_release_apk.py "$aapt" build/nexora-release-unsigned.apk
+          python3 -m zipfile -t build/nexora-release-unsigned.apk
+          apksigner=$(dirname "$aapt")/apksigner
+          if "$apksigner" verify build/nexora-release-unsigned.apk; then echo "Release APK is unexpectedly signed"; exit 1; fi
+          "$apksigner" verify --verbose build/nexora-debug.apk
+          sha256sum build/nexora-debug.apk build/nexora-release-unsigned.apk
+      - name: Upload unsigned release APK for audit only (do not install)
+        uses: actions/upload-artifact@v7
+        with:
+          name: nexora-release-audit-only-unsigned
+          path: build/nexora-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,34 @@
+name: NPC save codec validation
+
+on:
+  pull_request:
+  # Pull requests already validate feature-branch commits; avoid duplicate runs.
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: npc-save-codec-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npc-save-codec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Parse versioned NPC save codec
+        run: godot --headless --path . --check-only --script res://scripts/npc_save_codec.gd
+      - name: Test NPC save roundtrip and identity isolation
+        run: godot --headless --path . -s res://tests/test_npc_save_codec.gd
+      - name: Test integrated NPC brain persistence and legacy compatibility
+        run: godot --headless --path . -s res://tests/test_npc_brain.gd
+      - name: Test embodied NPC runtime persistence
+        run: godot --headless --path . -s res://tests/test_npc_runtime_persistence.gd
+      - name: Test complete village world persistence
+        run: godot --headless --path . -s res://tests/test_world_persistence.gd
