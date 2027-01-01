@@ -13,17 +13,26 @@ var safety_core = Safety.new()
 func execute(world: Node3D, action: Dictionary, snapshot: Dictionary, policy: Dictionary) -> Dictionary:
     if not is_instance_valid(world):
         return _deny("World is unavailable.")
-    var gate_result: Dictionary = Gate.validate(action, snapshot, policy)
-    if not bool(gate_result.get("approved", false)):
-        return _deny(str(gate_result.get("reason", "Action gate rejected the request.")))
-    var safety_result: Dictionary = safety_core.preflight(action, snapshot, gate_result)
-    if not bool(safety_result.get("approved", false)):
-        return _deny(str(safety_result.get("reason", "Safety core rejected the request.")))
     var kind := str(action.get("type", ""))
     var raw_specification: Variant = action.get("specification", {})
     if not raw_specification is Dictionary:
         return _deny("Action specification must be a structured dictionary.")
     var specification: Dictionary = raw_specification
+    if bool(specification.get("controls_npc_mind", false)) or bool(specification.get("changes_state_governance", false)):
+        return _deny("NPC autonomy and state independence are protected.")
+    var checked_action := action.duplicate(true)
+    if kind == "create_location":
+        checked_action["radius"] = float(specification.get("footprint_radius", checked_action.get("radius", 0.0)))
+        if str(specification.get("kind", "")) == "city":
+            checked_action["impact"] = "regional"
+    elif kind == "spawn_boss":
+        checked_action["impact"] = "regional"
+    var gate_result: Dictionary = Gate.validate(checked_action, snapshot, policy)
+    if not bool(gate_result.get("approved", false)):
+        return _deny(str(gate_result.get("reason", "Action gate rejected the request.")))
+    var safety_result: Dictionary = safety_core.preflight(checked_action, snapshot, gate_result)
+    if not bool(safety_result.get("approved", false)):
+        return _deny(str(safety_result.get("reason", "Safety core rejected the request.")))
     match kind:
         "spawn_npc":
             return entity_factory.spawn_npc(world, specification, gate_result, safety_result)
