@@ -58,7 +58,7 @@ func _fight(run, careful: bool) -> Dictionary:
 			falls += 1
 		seconds += 0.05
 	run.move_input = Vector2.ZERO
-	return {"phases": phases.size(), "seconds": seconds, "falls": falls, "health": run.hero["health"], "escorts": run.escorts.size()}
+	return {"boss_left": run.mind.health, "phases": phases.size(), "seconds": seconds, "falls": falls, "health": run.hero["health"], "escorts": run.escorts.size()}
 
 func _run() -> void:
 	_clear_saves()

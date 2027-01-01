@@ -53,7 +53,7 @@ func think(delta: float, here: Vector2, hero: Vector2, arena: Vector2, arena_rad
 		order["warnings"].append({"at": hero, "radius": 3.5, "delay": 1.2, "damage": hit})
 	if phase >= 2:
 		if turn % 4 == 1:
-			order["summon"] = ["hound", "wisp"]
+			order["summon"] = ["hound", "hound"]
 		for i in range(3):
 			var at := hero + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(5.0, 11.0)
 			order["warnings"].append({"at": at, "radius": 3.0, "delay": 1.5, "damage": hit * 0.8})

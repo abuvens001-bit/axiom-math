@@ -389,10 +389,10 @@ func _creatures(delta: float, region: int) -> void:
 func _hazards(delta: float) -> void:
 	if dodge_time <= 0.0 and land.inside(global_of(hero), "lava"):
 		hero["health"] = float(hero["health"]) - 25.0 * delta
-	var safe := lord == null and creatures.is_empty()
-	if safe:
-		for actor in [hero] + escorts:
-			actor["health"] = minf(float(actor["max"]), float(actor["health"]) + 8.0 * delta)
+	# Wounds close quickly at rest and very slowly in the middle of a fight.
+	var rate := 8.0 if lord == null and creatures.is_empty() else 1.5
+	for actor in [hero] + escorts:
+		actor["health"] = minf(float(actor["max"]), float(actor["health"]) + rate * delta)
 
 func _fall() -> void:
 	travel_to(gen.camp_centre())
