@@ -21,6 +21,7 @@ jobs:
       - name: Import Godot project
         run: godot --headless --editor --path . --quit
       - name: Run CARDINAL in the game
+        shell: bash
         run: |
           set -o pipefail
           timeout 900 godot --headless --path . -s res://tests/test_cardinal.gd 2>&1 | tee cardinal.log
