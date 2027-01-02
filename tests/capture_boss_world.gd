@@ -3,6 +3,7 @@ extends SceneTree
 
 const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
 const REGIONS = preload("res://scripts/expedition/regions.gd")
+const BOSS_MODELS = preload("res://scripts/expedition/boss_models.gd")
 
 var run
 
@@ -95,5 +96,47 @@ func _run() -> void:
 	run.travel_to(REGIONS.point(5, 12000.0))
 	run._clear_creatures()
 	await _photo("phone_crystal", 2.0)
+	for index in range(1, REGIONS.LIST.size()):
+		run.visit_boss(index)
+		run.boss_ready_clock = 100.0
+		run.travel_to(run.gen.arena_centre(index) - REGIONS.direction(index) * 15.0)
+		run.begin_fight(index)
+		await _photo("fight_" + str(REGIONS.LIST[index]["id"]), 2.6)
+		run.end_fight()
+	await _portraits()
 	_clear_saves()
 	quit(0)
+
+# The seven models on a plain stage, to compare with the turnaround sheets.
+func _portraits() -> void:
+	run.visible = false
+	run.hud.visible = false
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var camera := Camera3D.new()
+	camera.fov = 40.0
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.55, 0.56, 0.58)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color.WHITE
+	environment.ambient_light_energy = 0.75
+	camera.environment = environment
+	stage.add_child(camera)
+	camera.look_at_from_position(Vector3(0, 5.0, -17.0), Vector3(0, 3.8, 0))
+	camera.current = true
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40, 150, 0)
+	stage.add_child(sun)
+	for id in ["ashen", "frost", "forest", "sky", "swamp", "crystal", "dark"]:
+		var model: Node3D = BOSS_MODELS.create(id)
+		model.rotation.y = 0.45
+		stage.add_child(model)
+		for i in range(3):
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		image.resize(640, 360)
+		print("BOSS_model_%s_BASE64: %s" % [id, Marshalls.raw_to_base64(image.save_jpg_to_buffer(0.8))])
+		stage.remove_child(model)
+		model.free()

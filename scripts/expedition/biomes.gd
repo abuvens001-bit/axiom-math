@@ -224,6 +224,9 @@ static func _elder(streamer, node: Node3D, entry: Dictionary, at: Vector2, local
 static func _island(node: Node3D, streamer, corner: Vector2, rng: RandomNumberGenerator, stone: Material, foliage: Material) -> void:
 	var local := Vector2(rng.randf() * streamer.CHUNK, rng.randf() * streamer.CHUNK)
 	var ground: float = streamer.gen.height(corner.x + local.x, corner.y + local.y)
+	# None over an arena, where the camera rises during a fight.
+	if streamer.gen.flats.any(func(flat): return float(flat["radius"]) > 30.0 and (corner + local).distance_to(flat["centre"]) < 70.0):
+		return
 	var wide := rng.randf_range(4.0, 8.0)
 	# High enough that the hanging rock never touches the ground.
 	var at := Vector3(local.x, ground + wide * 1.3 + rng.randf_range(7.0, 12.0), local.y)

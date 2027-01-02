@@ -2,7 +2,7 @@ name: Boss world
 
 on:
   push:
-    branches: [feature/boss-world]
+    branches: [feature/boss-world, feature/all-bosses]
   pull_request:
     branches: [main]
 
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   boss-world:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     container:
       image: barichello/godot-ci:4.3
     steps:
