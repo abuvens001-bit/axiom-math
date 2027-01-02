@@ -91,6 +91,7 @@ var dodge_way := Vector2.DOWN
 var face_lock := 0.0
 var hitstop := 0.0
 var frame_delta := 0.0
+var hud_clock := 0.0 # words and the map change ten times a second, not every frame
 var dust_clock := 0.0
 var lead := Vector2.ZERO # the camera looks a little ahead
 var fov_kick := 0.0
@@ -1391,11 +1392,17 @@ func quest_now() -> Dictionary:
 	return {"text": ("Повторить бой: %s" if done else "Победить: %s") % REGIONS.LIST[index]["boss"], "target": gen.arena_centre(index)}
 
 func _update_hud(region: int) -> void:
+	hud_clock -= frame_delta
+	var redraw := hud_clock <= 0.0
+	if redraw:
+		hud_clock = 0.1
 	var at := global_of(hero)
 	var to_arena: Vector2 = gen.arena_centre(arena_index()) - at
-	info.text = "%s · %.1f, %.1f км · отряд %d · арена %d м · %d FPS" % [REGIONS.title(region), at.x / 1000.0, -at.y / 1000.0, escorts.size(), int(to_arena.length()), Engine.get_frames_per_second()]
-	var quest: Dictionary = quest_now()
-	quest_label.text = "Цель: %s (%d м)" % [quest["text"], int(at.distance_to(quest["target"]))]
+	if redraw:
+		info.text = "%s · %.1f, %.1f км · отряд %d · арена %d м · %d FPS" % [REGIONS.title(region), at.x / 1000.0, -at.y / 1000.0, escorts.size(), int(to_arena.length()), Engine.get_frames_per_second()]
+	if redraw:
+		var quest: Dictionary = quest_now()
+		quest_label.text = "Цель: %s (%d м)" % [quest["text"], int(at.distance_to(quest["target"]))]
 	var lost := last_health - float(hero["health"])
 	last_health = hero["health"]
 	var veil: float = hurt_veil.color.a
@@ -1403,7 +1410,8 @@ func _update_hud(region: int) -> void:
 	if float(hero["health"]) < float(hero["max"]) * 0.3:
 		veil = maxf(veil, 0.12 + 0.06 * sin(clock * 6.0))
 	hurt_veil.color.a = veil
-	minimap.queue_redraw()
+	if redraw:
+		minimap.queue_redraw()
 	hero_bar.max_value = hero["max"]
 	hero_bar.value = hero["health"]
 	if lost > 4.0:

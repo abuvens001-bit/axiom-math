@@ -116,6 +116,13 @@ jobs:
           godot --headless --path . -s res://tests/test_mobile_app.gd 2>&1 | tee mobile.log
           ! grep -E "SCRIPT ERROR|Parse Error" mobile.log
           grep -q "MOBILE APP TEST: failures=0" mobile.log
+      - name: Test what keeps a phone cool
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . -s res://tests/test_mobile_power.gd 2>&1 | tee power.log
+          ! grep -E "SCRIPT ERROR|Parse Error" power.log
+          grep -q "MOBILE POWER TEST: failures=0" power.log
       - name: Test combat, movement and feedback
         shell: bash
         run: |

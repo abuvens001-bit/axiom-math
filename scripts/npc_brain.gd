@@ -363,7 +363,23 @@ func _get_persistent_state() -> Dictionary:
         "runtime_state": runtime_state.duplicate(true)
     }
 
+# Flash storage writes heat a phone, so routine changes are gathered up and
+# written at most this often. Pausing or closing the game still saves at once.
+const SAVE_EVERY_MS := 30000
+var written_at := -SAVE_EVERY_MS
+var unsaved := false
+static var writes := 0 # how often memory went to storage, for the tests
+
+func request_save() -> void:
+    if Time.get_ticks_msec() - written_at >= SAVE_EVERY_MS:
+        save_memory()
+    else:
+        unsaved = true
+
 func save_memory() -> void:
+    written_at = Time.get_ticks_msec()
+    unsaved = false
+    writes += 1
     if not SAVE_CODEC.save(npc_id, role, _get_persistent_state()):
         push_warning("NPC memory could not be saved for " + npc_id)
 
