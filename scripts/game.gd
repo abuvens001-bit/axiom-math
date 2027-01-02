@@ -162,6 +162,11 @@ var realm = REALM.new()
 var command_ui = COMMAND_UI.new()
 var saved_strategy := {}
 var cardinal = CARDINAL.new()
+const EXPEDITION = preload("res://scripts/expedition/expedition.gd")
+const EXPEDITION_PROGRESS = preload("res://scripts/expedition/progress.gd")
+var expedition_progress = EXPEDITION_PROGRESS.new()
+var expedition: Node3D
+var hidden_layers: Array = []
 var landforms: Array = [] # {x, z, radius, height} added to the natural ground
 var build_button: Button
 var build_menu: GridContainer
@@ -221,6 +226,8 @@ func _ready() -> void:
         _spawn_newcomer(index)
     _assign_households()
     _start_strategy()
+    expedition_progress.load_state()
+    _collect_expedition_rewards()
     _update_hud()
     quality = QUALITY_SCRIPT.new()
     add_child(quality)
@@ -823,11 +830,74 @@ func apply_quality(preset: Dictionary) -> void:
     for instance in [grass_multimesh_instance, rock_multimesh_instance]:
         instance.multimesh.visible_instance_count = int(instance.multimesh.instance_count * float(preset["density"]))
     _update_house_detail()
+    if expedition != null:
+        expedition.set_quality(quality.level)
 
 func _update_house_detail() -> void:
     for building in buildings:
         if is_instance_valid(building) and building.has_interior:
             building.update_detail(camera.global_position, house_detail_distance)
+
+# The 100 km world. The village stands still while its ruler is away.
+func research_region() -> String:
+    if expedition_progress.researched.has("ashen"):
+        return "Пепельные земли уже изучены"
+    var short: String = ECONOMY.shortfall(_stock(), EXPEDITION_PROGRESS.RESEARCH_COST)
+    if not short.is_empty():
+        return "Не хватает: " + short
+    _pay(EXPEDITION_PROGRESS.RESEARCH_COST)
+    expedition_progress.researched.append("ashen")
+    expedition_progress.save_state()
+    _update_hud()
+    return "Пепельные земли изучены: арена открыта"
+
+func start_expedition() -> void:
+    if expedition != null:
+        return
+    _save_world_state(true)
+    expedition = EXPEDITION.new()
+    expedition.progress = expedition_progress
+    expedition.world_seed = LAYOUT.SEED
+    expedition.soldiers = military.soldiers().size()
+    expedition.difficulty = empire_difficulty()
+    expedition.quality = quality.level
+    expedition.left.connect(end_expedition)
+    hidden_layers = find_children("*", "CanvasLayer", true, false).filter(func(layer): return layer.visible)
+    for layer in hidden_layers:
+        layer.visible = false
+    visible = false
+    process_mode = Node.PROCESS_MODE_DISABLED
+    get_parent().add_child(expedition)
+
+func end_expedition() -> void:
+    if expedition == null:
+        return
+    expedition.queue_free()
+    expedition = null
+    process_mode = Node.PROCESS_MODE_INHERIT
+    visible = true
+    for layer in hidden_layers:
+        layer.visible = true
+    camera.current = true
+    _collect_expedition_rewards()
+
+func _collect_expedition_rewards() -> void:
+    var owed: Dictionary = expedition_progress.owed
+    if owed.is_empty():
+        return
+    gold += int(owed.get("gold", 0))
+    wood += int(owed.get("wood", 0))
+    food += int(owed.get("food", 0))
+    stone += int(owed.get("stone", 0))
+    expedition_progress.owed = {}
+    _save_world_state(true)
+    expedition_progress.save_state()
+    _update_hud()
+    hint_label.text = "Добыча из похода доставлена в деревню"
+
+# A stronger empire meets a stronger Ash Lord, within fixed limits.
+func empire_difficulty() -> float:
+    return clampf(0.85 + buildings.size() * 0.006 + military.soldiers().size() * 0.012 + expedition_progress.victories * 0.08, 0.85, 1.5)
 
 func _start_strategy() -> void:
     realm.setup(LAYOUT.SEED)
