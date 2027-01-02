@@ -29,7 +29,7 @@ const SKY := {
 		"sun": Color(0.7, 0.92, 0.78), "ambient": Color(0.42, 0.66, 0.55), "exposure": 1.05, "smoke": 0.55,
 		"motes": Color(0.45, 1.0, 0.4)},
 	"sky": {"horizon": Color(0.74, 0.84, 0.98), "zenith": Color(0.2, 0.38, 0.75), "fog": 0.0025,
-		"sun": Color(1.0, 0.94, 0.86), "ambient": Color(0.66, 0.72, 0.92), "exposure": 0.7, "smoke": 0.6,
+		"sun": Color(1.0, 0.94, 0.86), "ambient": Color(0.66, 0.72, 0.92), "exposure": 0.6, "smoke": 0.6,
 		"motes": Color(1.0, 0.95, 0.75), "clouds": Color(0.95, 0.96, 1.0)},
 	"swamp": {"horizon": Color(0.42, 0.5, 0.46), "zenith": Color(0.17, 0.22, 0.23), "fog": 0.011,
 		"sun": Color(0.78, 0.88, 0.76), "ambient": Color(0.55, 0.66, 0.58), "exposure": 0.95, "smoke": 0.7,
@@ -224,8 +224,9 @@ static func _elder(streamer, node: Node3D, entry: Dictionary, at: Vector2, local
 static func _island(node: Node3D, streamer, corner: Vector2, rng: RandomNumberGenerator, stone: Material, foliage: Material) -> void:
 	var local := Vector2(rng.randf() * streamer.CHUNK, rng.randf() * streamer.CHUNK)
 	var ground: float = streamer.gen.height(corner.x + local.x, corner.y + local.y)
-	var at := Vector3(local.x, ground + rng.randf_range(11.0, 22.0), local.y)
-	var wide := rng.randf_range(4.0, 9.0)
+	var wide := rng.randf_range(4.0, 8.0)
+	# High enough that the hanging rock never touches the ground.
+	var at := Vector3(local.x, ground + wide * 1.3 + rng.randf_range(7.0, 12.0), local.y)
 	var rock := TEXTURES.material("frost/rock", Color(1.05, 1.0, 1.05), 0.3)
 	_skinned(node, MODELS.cylinder(wide, 0.3, wide * 1.3, 8), at - Vector3(0, wide * 0.65, 0), rock)
 	_skinned(node, MODELS.cylinder(wide * 1.05, wide, 0.8, 8), at + Vector3(0, 0.3, 0), foliage)
