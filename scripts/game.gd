@@ -905,7 +905,7 @@ func _update_house_detail() -> void:
         if is_instance_valid(building) and building.has_interior:
             building.update_detail(camera.global_position, house_detail_distance)
 
-# The 100 km world. The village stands still while its ruler is away.
+# The 100 km world around the village, walked in the same scene.
 func research_region() -> String:
     if expedition_progress.researched.has("ashen"):
         return "Пепельные земли уже изучены"
@@ -928,21 +928,29 @@ func start_expedition() -> void:
     expedition.soldiers = military.soldiers().size()
     expedition.difficulty = empire_difficulty()
     expedition.quality = quality.level
+    expedition.village = self
     expedition.left.connect(end_expedition)
     hidden_layers = find_children("*", "CanvasLayer", true, false).filter(func(layer): return layer.visible)
     for layer in hidden_layers:
         layer.visible = false
-    visible = false
-    process_mode = Node.PROCESS_MODE_DISABLED
+    # The same world, seen from the ground: the village stays where it is.
+    sun_light.visible = false # the traveller's sun lights both
     get_parent().add_child(expedition)
+
+# Far from home the village is neither drawn nor simulated.
+func set_awake(awake: bool) -> void:
+    if visible == awake:
+        return
+    visible = awake
+    process_mode = Node.PROCESS_MODE_INHERIT if awake else Node.PROCESS_MODE_DISABLED
 
 func end_expedition() -> void:
     if expedition == null:
         return
     expedition.queue_free()
     expedition = null
-    process_mode = Node.PROCESS_MODE_INHERIT
-    visible = true
+    set_awake(true)
+    sun_light.visible = true
     for layer in hidden_layers:
         layer.visible = true
     camera.current = true
@@ -1481,6 +1489,8 @@ func _spawn_starting_units() -> void:
         units.append(villager)
 
 func _unhandled_input(event: InputEvent) -> void:
+    if expedition != null:
+        return # the hero is being steered, not the village
     # Touches arrive as touch events; skip the mouse events Godot emulates from them.
     if event is InputEventMouse and event.device == -1:
         return

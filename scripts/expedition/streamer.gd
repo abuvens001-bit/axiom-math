@@ -135,7 +135,9 @@ func _build(key: Vector2i, detailed: bool) -> void:
 		for i in range(cells + 1):
 			var at := (j + 1) * row + i + 1
 			var h := heights[at]
-			vertices.append(Vector3(i * step, h, j * step))
+			# Just under the village's own ground, which is drawn over it.
+			var sunk := 0.25 if gen.in_village(x0 + i * step, z0 + j * step, 0.1) else 0.0
+			vertices.append(Vector3(i * step, h - sunk, j * step))
 			normals.append(Vector3(heights[at - 1] - heights[at + 1], 2.0 * step, heights[at - row] - heights[at + row]).normalized())
 			var shade: Color = gen.colour(x0 + i * step, z0 + j * step, h)
 			shade.a = 1.0 - float(gen.lava(x0 + i * step, z0 + j * step))
@@ -143,6 +145,9 @@ func _build(key: Vector2i, detailed: bool) -> void:
 			uvs.append(Vector2(gen.region_weight(x0 + i * step, z0 + j * step, own), 0))
 	for j in range(cells):
 		for i in range(cells):
+			# The village draws its own square; leave that hole in ours.
+			if gen.in_village(x0 + i * step, z0 + j * step, -0.5) and gen.in_village(x0 + (i + 1) * step, z0 + (j + 1) * step, -0.5):
+				continue
 			var a := j * (cells + 1) + i
 			var b := a + cells + 1
 			indices.append_array([a, a + 1, b, a + 1, b + 1, b])
@@ -244,6 +249,8 @@ func _scenery(key: Vector2i, entry: Dictionary) -> void:
 
 # Room for scenery: off the lava and away from every built place.
 func _free(global: Vector2, room: float) -> bool:
+	if gen.in_village(global.x, global.y, room):
+		return false
 	if gen.lava(global.x, global.y) > 0.1:
 		return false
 	return gen.flats.all(func(flat): return global.distance_to(flat["centre"]) > float(flat["radius"]) + room)

@@ -4,10 +4,15 @@ extends RefCounted
 
 const REGIONS = preload("res://scripts/expedition/regions.gd")
 const SITES = preload("res://scripts/expedition/ashen/sites.gd")
-const ARENA_DISTANCE := 3800.0
+const ARENA_DISTANCE := 1100.0 # a minute and a half on horseback
 const ARENA_RADIUS := 32.0
-const CAMP_DISTANCE := 3650.0
+const CAMP_DISTANCE := 950.0
 const FLAT_BLEND := 30.0
+# The village stands on its own 256 m square at the middle of the world.
+const HOME_HALF := 128.0
+const HOME_BLEND := 64.0
+
+var home: Callable # the village's own ground height, when there is a village
 
 var world_seed := 0
 var hills := FastNoiseLite.new()
@@ -66,7 +71,15 @@ func height(x: float, z: float) -> float:
 		if distance < float(flat["radius"]) + FLAT_BLEND:
 			var t := smoothstep(float(flat["radius"]), float(flat["radius"]) + FLAT_BLEND, distance)
 			result = lerpf(float(flat["height"]), result, t)
+	var reach := maxf(absf(x), absf(z))
+	if home.is_valid() and reach < HOME_HALF + HOME_BLEND:
+		# Inside the square it is the village's ground; around it the two meet.
+		var edge: float = home.call(clampf(x, -HOME_HALF, HOME_HALF), clampf(z, -HOME_HALF, HOME_HALF))
+		return lerpf(edge, result, smoothstep(HOME_HALF, HOME_HALF + HOME_BLEND, reach))
 	return result
+
+func in_village(x: float, z: float, margin: float = 0.0) -> bool:
+	return home.is_valid() and maxf(absf(x), absf(z)) < HOME_HALF + margin
 
 # Blends the two regions that meet at this point, and the home lands.
 func _shape(x: float, z: float) -> Dictionary:

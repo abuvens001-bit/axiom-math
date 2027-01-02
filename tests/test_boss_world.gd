@@ -106,7 +106,7 @@ func _run() -> void:
 	await process_frame
 	var run = world.expedition
 	run.set_process(false)
-	_check(run != null and not world.visible and world.process_mode == Node.PROCESS_MODE_DISABLED, "the village stands still during the expedition")
+	_check(run != null and run.village == world, "the expedition is the same world as the village")
 	_check(run.land.chunks.size() == 81, "only the chunks around the hero exist (%d)" % run.land.chunks.size())
 	run.step(0.05)
 	_check(world.expedition_progress.discovered.has("ashen"), "walking in discovers the region")

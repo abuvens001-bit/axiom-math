@@ -48,6 +48,12 @@ const STORM := {"calm": 50.0, "warning": 8.0, "storm": 22.0}
 const SHIFT_AT := 384.0
 
 var progress
+var village: Node3D # the village in the same world, alive when the hero is near
+const NEAR_HOME := 600.0 # within this the scene's zero point stays on the village
+const VILLAGE_AWAKE := 420.0
+const SQUARE := Vector2(0, 12)
+const HOME_SKY := {"horizon": Color(0.63, 0.73, 0.82), "zenith": Color(0.28, 0.48, 0.8), "fog": 0.0012,
+	"ambient": Color(0.72, 0.78, 0.68), "sun": Color(1.0, 0.96, 0.9), "exposure": 0.9}
 var world_seed := 1
 var soldiers := 0 # the village army that came along
 var difficulty := 1.0
@@ -131,6 +137,8 @@ func _ready() -> void:
 	rng.seed = world_seed
 	gen = GENERATOR.new()
 	gen.setup(world_seed)
+	if village != null:
+		gen.home = village._height_at
 	land = STREAMER.new()
 	land.gen = gen
 	land.set_quality(quality == "high")
@@ -143,7 +151,8 @@ func _ready() -> void:
 	add_child(sound)
 	_make_sky()
 	_make_hud()
-	var start: Vector2 = gen.camp_centre()
+	# The first step into the world is from the village square.
+	var start: Vector2 = SQUARE if village != null else gen.camp_centre()
 	if progress.position != null:
 		start = Vector2(float(progress.position[0]), float(progress.position[1]))
 	hero = _actor(_character("elite_commander"), start, HERO_HEALTH)
@@ -151,8 +160,12 @@ func _ready() -> void:
 		escorts.append(_actor(_character("common_knight"), start + _slot(i), 120.0))
 	_make_landmarks()
 	travel_to(start)
+	if village != null and start.length() < VILLAGE_AWAKE:
+		_add_buildings()
+		# The view glides down from where the ruler was looking.
+		camera.global_position = village.camera.global_position
 	last_health = hero["health"]
-	say("Поход начат. Зажгите три алтаря, чтобы пробудить Пепельного Владыку.", 7.0)
+	say("Весь мир перед вами: идите пешком в любую сторону. Быстрый путь - кнопка «Боссы».", 7.0)
 	set_quality(quality)
 
 func _character(role: String) -> Node3D:
@@ -207,7 +220,7 @@ func travel_to(at: Vector2) -> void:
 		actor["vel"] = Vector2.ZERO
 		actor["push"] = Vector2.ZERO
 	lead = Vector2.ZERO
-	_shift(Vector2i(at) - land.origin)
+	_shift((Vector2i.ZERO if at.length() < NEAR_HOME else Vector2i(at)) - land.origin)
 	set_global(hero, at)
 	for i in range(escorts.size()):
 		set_global(escorts[i], at + _slot(i))
@@ -255,8 +268,11 @@ func step(delta: float) -> void:
 	_dying(delta)
 	if float(hero["health"]) <= 0.0:
 		_fall()
-	if (hero["pos"] as Vector2).length() > SHIFT_AT:
+	if global_of(hero).length() < NEAR_HOME:
+		_shift(-land.origin) # the village is drawn around the true zero
+	elif (hero["pos"] as Vector2).length() > SHIFT_AT:
 		_shift(Vector2i(hero["pos"] as Vector2))
+	_village_life()
 	_effects(delta)
 	_place(delta)
 	_update_hud(region)
@@ -306,6 +322,18 @@ func dodge() -> void:
 		_dust(hero["body"].position, 12)
 		sound.play("dodge", -8.0)
 
+# Near home the village is in plain sight and goes on living; far away it
+# sleeps, which also spares the phone.
+func _village_life() -> void:
+	if village != null:
+		village.set_awake(global_of(hero).length() < VILLAGE_AWAKE)
+
+# Houses are as solid to the hero as rocks are.
+func _add_buildings() -> void:
+	for building in village.buildings:
+		if is_instance_valid(building):
+			land.solid.append({"at": Vector2(building.position.x, building.position.z), "radius": 2.4})
+
 func sheltered() -> bool:
 	return land.inside(global_of(hero), "shelters")
 
@@ -328,17 +356,17 @@ func _weather(delta: float, region: int) -> void:
 		horizon = Color(0.3, 0.15, 0.09)
 		zenith = Color(0.14, 0.09, 0.07)
 	elif region == REGIONS.HOME:
-		horizon = Color(0.6, 0.72, 0.85)
+		horizon = Color(0.63, 0.73, 0.82)
 		zenith = Color(0.25, 0.45, 0.75)
 	elif region > 0:
 		horizon = (REGIONS.LIST[region]["high"] as Color).darkened(0.2)
 		zenith = (REGIONS.LIST[region]["colour"] as Color).darkened(0.35)
-	var biome: Dictionary = {} if region < 0 else BIOMES.SKY.get(REGIONS.LIST[region]["id"], {})
+	var biome: Dictionary = HOME_SKY if region < 0 else BIOMES.SKY.get(REGIONS.LIST[region]["id"], {})
 	if not biome.is_empty():
 		horizon = biome["horizon"]
 		zenith = biome["zenith"]
 		environment.fog_density = lerpf(environment.fog_density, biome["fog"], blend)
-	motes.emitting = not biome.is_empty()
+	motes.emitting = biome.has("motes")
 	if motes.emitting:
 		motes.material_override = MODELS.material(biome["motes"], 1.5)
 		motes.direction = biome.get("drift", Vector3(0.2, 1, 0))
