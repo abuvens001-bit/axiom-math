@@ -13,6 +13,7 @@ var name_field: LineEdit
 var pad
 var first_pin := ""
 var starting := false
+var centre: CenterContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -24,7 +25,7 @@ func _ready() -> void:
 	back.color = Color(0.05, 0.07, 0.11)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var centre := CenterContainer.new()
+	centre = CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	column = VBoxContainer.new()
@@ -36,6 +37,19 @@ func _ready() -> void:
 		show_welcome()
 	else:
 		show_create()
+
+# The phone keyboard covers the lower half: keep the form above it.
+func _process(_delta: float) -> void:
+	if centre == null or not OS.has_feature("mobile"):
+		return
+	var height := float(DisplayServer.virtual_keyboard_get_height())
+	var window := float(DisplayServer.window_get_size().y)
+	centre.offset_bottom = -height * size.y / window if window > 0.0 else 0.0
+
+# Back on the first screen leaves the app, as a phone user expects.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not starting:
+		get_tree().quit()
 
 func _clear(title: String, subtitle: String = "") -> void:
 	for child in column.get_children():
