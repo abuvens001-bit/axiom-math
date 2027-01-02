@@ -4,6 +4,7 @@ extends SceneTree
 const REGIONS = preload("res://scripts/expedition/regions.gd")
 const GENERATOR = preload("res://scripts/expedition/generator.gd")
 const BOSS = preload("res://scripts/expedition/boss.gd")
+const BOSS_MODELS = preload("res://scripts/expedition/boss_models.gd")
 const PROGRESS = preload("res://scripts/expedition/progress.gd")
 const SITES = preload("res://scripts/expedition/ashen/sites.gd")
 const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
@@ -268,6 +269,48 @@ func _run() -> void:
 		_check(run.gen.region_weight(spot.x, spot.y, index) > 0.99, id + " textures cover its heart")
 	var seam := REGIONS.direction(4).rotated(REGIONS.sector() / 2.0) * 12000.0
 	_check(run.gen.region_weight(seam.x, seam.y, 4) < 0.01 and run.gen.region_weight(seam.x, seam.y, 5) < 0.01, "biomes meet without a seam")
+	run.travel_to(returning)
+
+	# Each of the six other bosses can be visited, fought through three phases and beaten.
+	var kept := [run.progress.victories, run.progress.artifacts.duplicate(), run.progress.owed.duplicate()]
+	for index in range(1, REGIONS.LIST.size()):
+		var id: String = REGIONS.LIST[index]["id"]
+		run.visit_boss(index)
+		run.hero["health"] = run.hero["max"]
+		run.boss_ready_clock = 0.0
+		run.set_global(run.hero, run.gen.arena_centre(index) - REGIONS.direction(index) * 20.0)
+		run.step(0.05)
+		_check(run.lord != null and run.fight == index and str(run.lord["body"].name) == "Boss_" + id, id + " boss wakes in its arena")
+		var result := {"phases": {}, "falls": 0, "seconds": 0.0}
+		while run.lord != null and float(result["seconds"]) < 400.0:
+			var at: Vector2 = run.global_of(run.hero)
+			var goal: Vector2 = run.global_of(run.lord)
+			goal += (at - goal).normalized() * 2.4
+			if _marked(run, at) or _marked(run, goal):
+				var safe := at
+				for ring in range(1, 14):
+					for k in range(16):
+						var spot := at + Vector2.from_angle(k * TAU / 16.0) * ring
+						if safe == at and not _marked(run, spot):
+							safe = spot
+				goal = safe
+			run.move_input = (goal - at).limit_length(1.0).rotated(run.camera_yaw)
+			var before := float(run.hero["health"])
+			result["phases"][run.mind.phase] = true
+			run.step(0.05)
+			if float(run.hero["health"]) > before + 100.0:
+				result["falls"] += 1
+			result["seconds"] += 0.05
+		run.move_input = Vector2.ZERO
+		print("BOSS %s: phases=%d falls=%d seconds=%.0f health=%.0f" % [id, result["phases"].size(), result["falls"], result["seconds"], run.hero["health"]])
+		_check(run.progress.artifacts.has(id) and result["phases"].size() == 3 and result["falls"] == 0, id + " boss is beaten through three phases")
+	for id in ["ashen", "frost", "forest", "sky", "swamp", "crystal", "dark"]:
+		var model: Node3D = BOSS_MODELS.create(id)
+		_check(model.has_node("leg-1") and model.has_node("leg1") and model.get_child_count() > 3, id + " boss has a model")
+		model.free()
+	run.progress.victories = kept[0]
+	run.progress.artifacts = kept[1]
+	run.progress.owed = kept[2]
 	run.travel_to(returning)
 
 	# Phones draw the 3D picture smaller and a lighter world.

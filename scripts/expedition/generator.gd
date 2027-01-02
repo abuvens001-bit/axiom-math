@@ -26,12 +26,15 @@ func setup(value: int) -> void:
 	rivers.seed = value + 2
 	rivers.frequency = 0.0055
 	flats = []
-	for spot in [[arena_centre(), ARENA_RADIUS + 6.0], [camp_centre(), 16.0]] + SITES.flat_spots(arena_centre()):
+	var spots: Array = [[arena_centre(), ARENA_RADIUS + 6.0], [camp_centre(), 16.0]] + SITES.flat_spots(arena_centre())
+	for index in range(1, REGIONS.LIST.size()):
+		spots.append([arena_centre(index), ARENA_RADIUS + 6.0])
+	for spot in spots:
 		var centre: Vector2 = spot[0]
 		flats.append({"centre": centre, "radius": spot[1], "height": _wild_height(centre.x, centre.y)})
 
-func arena_centre() -> Vector2:
-	return REGIONS.point(0, ARENA_DISTANCE)
+func arena_centre(index: int = 0) -> Vector2:
+	return REGIONS.point(index, ARENA_DISTANCE)
 
 func camp_centre() -> Vector2:
 	return REGIONS.point(0, CAMP_DISTANCE)

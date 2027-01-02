@@ -9,6 +9,9 @@ const GENERATOR = preload("res://scripts/expedition/generator.gd")
 const STREAMER = preload("res://scripts/expedition/streamer.gd")
 const MODELS = preload("res://scripts/expedition/models.gd")
 const BOSS = preload("res://scripts/expedition/boss.gd")
+const BOSSES = preload("res://scripts/expedition/bosses.gd")
+const BOSS_MODELS = preload("res://scripts/expedition/boss_models.gd")
+const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
 const NPC_VISUAL = preload("res://scripts/npc_visual.gd")
 const PROPS = preload("res://scripts/expedition/ashen/props.gd")
 const SITES = preload("res://scripts/expedition/ashen/sites.gd")
@@ -63,6 +66,8 @@ var creatures: Array = []
 var warnings: Array = []
 var lord: Variant = null # the boss actor while the fight lasts
 var mind
+var fight := 0 # region index of the arena in use
+var travel_panel: VBoxContainer
 var speed_index := 1
 var move_input := Vector2.ZERO
 var camera_yaw := 0.0
@@ -343,7 +348,10 @@ func _sites(delta: float) -> void:
 			say(str(result["text"]), 10.0 if result["done"] == "lore" else 4.0)
 
 # The Ash Lord can be fought once all altars burn, and again after a victory.
-func may_wake() -> String:
+# The other six wait in their arenas from the start.
+func may_wake(index: int = 0) -> String:
+	if index != 0:
+		return ""
 	if not progress.researched.has("ashen"):
 		return "Сначала изучите Пепельные земли (панель «Мир» в деревне)."
 	if SITES.altars_lit(progress) < 3 and not progress.artifacts.has("ashen"):
@@ -352,20 +360,40 @@ func may_wake() -> String:
 
 # --- the arena ---------------------------------------------------------------
 
+# The region whose arena matters here: the one being fought in, or the one we are in.
+func arena_index() -> int:
+	if lord != null:
+		return fight
+	var at := global_of(hero)
+	return maxi(0, REGIONS.index_at(at.x, at.y))
+
+# Where a visitor arrives: on the side of the arena that faces home.
+func entrance(index: int) -> Vector2:
+	return gen.arena_centre(index) - REGIONS.direction(index) * (float(gen.ARENA_RADIUS) + 8.0)
+
+func visit_boss(index: int) -> void:
+	travel_panel.visible = false
+	travel_to(entrance(index))
+	var ahead := REGIONS.direction(index)
+	camera_yaw = atan2(-ahead.x, -ahead.y)
+	boss_ready_clock = 2.0
+	say("%s. %s ждёт на арене." % [REGIONS.title(index), REGIONS.LIST[index]["boss"]])
+
 func _arena(delta: float) -> void:
-	var centre: Vector2 = gen.arena_centre()
+	var index := arena_index()
+	var centre: Vector2 = gen.arena_centre(index)
 	var distance := global_of(hero).distance_to(centre)
 	if lord == null:
 		if distance < gen.ARENA_RADIUS - 8.0 and boss_ready_clock <= 0.0:
-			var reason := may_wake()
+			var reason := may_wake(index)
 			if reason.is_empty():
-				begin_fight()
+				begin_fight(index)
 			else:
 				say(reason)
 		return
 	if distance > gen.ARENA_RADIUS + 12.0:
 		end_fight()
-		say("Вы покинули арену. Владыка восстановил силы.")
+		say("Вы покинули арену. Босс восстановил силы.")
 		return
 	var order: Dictionary = mind.think(delta, global_of(lord), global_of(hero), centre, gen.ARENA_RADIUS)
 	for warning in order["warnings"]:
@@ -373,27 +401,40 @@ func _arena(delta: float) -> void:
 		swing = 0.6
 	for kind in order["summon"]:
 		if creatures.size() < 3: # a few servants at a time
-			spawn(kind, global_of(lord) + Vector2.from_angle(rng.randf() * TAU) * 5.0)
+			_tint(spawn(kind, global_of(lord) + Vector2.from_angle(rng.randf() * TAU) * 5.0)["body"], boss_colour())
 	var to: Vector2 = global_of(hero) - global_of(lord)
 	lord["body"].rotation.y = atan2(-to.x, -to.y)
 	lord["moving"] = to.length() > mind.REACH
 	if lord["moving"]:
 		set_global(lord, global_of(lord) + to.normalized() * (1.6 + mind.phase * 0.4) * delta)
 
-func begin_fight() -> void:
+func boss_colour() -> Color:
+	return BOSSES.LIST[REGIONS.LIST[arena_index()]["id"]]["colour"]
+
+# A boss's servants glow in its colour instead of ember.
+func _tint(body: Node3D, colour: Color) -> void:
+	for child in body.get_children():
+		if child is MeshInstance3D and child.material_override is StandardMaterial3D and child.material_override.emission_enabled:
+			child.material_override = MODELS.material(colour, 2.0)
+
+func begin_fight(index: int = 0) -> void:
 	if lord != null:
 		return
 	_clear_creatures()
+	fight = index
+	var id: String = REGIONS.LIST[index]["id"]
 	mind = BOSS.new()
-	mind.setup(difficulty, escorts.size(), world_seed + progress.victories)
-	lord = _actor(MODELS.ash_lord(), gen.arena_centre(), mind.max_health)
+	mind.setup(difficulty, escorts.size(), world_seed + progress.victories, id)
+	lord = _actor(BOSS_MODELS.create(id), gen.arena_centre(index), mind.max_health)
+	_place(0.0)
 	boss_bar.max_value = mind.max_health
+	boss_bar.value = mind.health
 	boss_bar.visible = true
 	boss_label.visible = true
 	shake = 0.8
 	sound.play("roar", 0.0)
-	_burst(lord["body"].position + Vector3(0, 3, 0), MODELS.EMBER, 80)
-	say("Пепельный Владыка пробудился!")
+	_burst(lord["body"].position + Vector3(0, 3, 0), boss_colour(), 80)
+	say("%s пробудился!" % REGIONS.LIST[index]["boss"])
 
 func end_fight() -> void:
 	if lord == null:
@@ -411,29 +452,32 @@ func damage_lord(amount: float) -> void:
 	if lord == null:
 		return
 	if mind.hurt(amount):
-		say("Фаза %d: %s" % [mind.phase, mind.NAMES[mind.phase - 1]])
+		say("Фаза %d: %s" % [mind.phase, mind.names[mind.phase - 1]])
 		lord["body"].scale = Vector3.ONE * (1.0 + 0.08 * (mind.phase - 1))
 		shake = 0.9
 		sound.play("roar", 0.0)
-		_burst(lord["body"].position + Vector3(0, 4, 0), Color(1.0, 0.6, 0.1), 90)
+		_burst(lord["body"].position + Vector3(0, 4, 0), boss_colour(), 90)
 	lord["health"] = mind.health
 	if mind.health <= 0.0:
-		var result: Dictionary = progress.claim_victory("ashen")
+		var region: Dictionary = REGIONS.LIST[fight]
+		var result: Dictionary = progress.claim_victory(region["id"])
 		shake = 1.2
 		sound.play("boom", 0.0)
 		sound.play("chime", 0.0)
-		_burst(lord["body"].position + Vector3(0, 3, 0), Color(1.0, 0.75, 0.2), 160)
+		_burst(lord["body"].position + Vector3(0, 3, 0), boss_colour(), 160)
 		end_fight()
 		_clear_creatures()
-		say("Победа! " + ("Получено Сердце Вулкана: урон армии +15%." if result["first"] else "Награда за повторное испытание получена."), 8.0)
+		var prize := "Получено: %s." % region["reward"] + (" Урон армии +15%." if region["id"] == "ashen" else "")
+		say("Победа! " + (prize if result["first"] else "Награда за повторное испытание получена."), 8.0)
 
 func add_warning(warning: Dictionary) -> void:
 	var node := Node3D.new()
-	MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.12, 24), Vector3.ZERO, Color(1.0, 0.15, 0.05, 0.45))
-	var fill := MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.16, 24), Vector3.ZERO, Color(1.0, 0.45, 0.05, 0.5))
-	var meteor := MODELS.part(node, PROPS.rock(2), Vector3(0, 30, 0), MODELS.EMBER, 2.5)
+	var colour := boss_colour()
+	MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.12, 24), Vector3.ZERO, Color(colour.darkened(0.25), 0.45))
+	var fill := MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.16, 24), Vector3.ZERO, Color(colour.lightened(0.15), 0.5))
+	var meteor := MODELS.part(node, PROPS.rock(2), Vector3(0, 30, 0), colour, 2.5)
 	meteor.scale = Vector3.ONE * 0.9
-	PROPS.halo(meteor, Vector3.ZERO, 4.0, Color(1.0, 0.4, 0.05, 0.7))
+	PROPS.halo(meteor, Vector3.ZERO, 4.0, Color(colour, 0.7))
 	meteor.visible = false
 	add_child(node)
 	warnings.append({"at": warning["at"], "radius": warning["radius"], "left": warning["delay"], "delay": warning["delay"], "damage": warning["damage"], "node": node, "fill": fill, "meteor": meteor})
@@ -449,7 +493,7 @@ func _warnings(delta: float) -> void:
 		if float(warning["left"]) > 0.0:
 			continue
 		var landed: Vector3 = warning["node"].position
-		_burst(landed + Vector3(0, 0.5, 0), MODELS.EMBER, 22)
+		_burst(landed + Vector3(0, 0.5, 0), boss_colour(), 22)
 		shake = maxf(shake, 0.25)
 		sound.play("boom", -10.0)
 		for actor in [hero] + escorts:
@@ -594,11 +638,13 @@ func _hazards(delta: float) -> void:
 		actor["health"] = minf(float(actor["max"]), float(actor["health"]) + rate * delta)
 
 func _fall() -> void:
-	travel_to(gen.camp_centre())
+	# Beaten in a far arena, the hero wakes at its edge rather than at the camp.
+	var far_away := fight if lord != null else 0
+	travel_to(gen.camp_centre() if far_away == 0 else entrance(far_away))
 	guards.clear()
 	hero["health"] = hero["max"]
 	boss_ready_clock = 6.0
-	say("Вы пали. Отряд отнёс вас в лагерь.")
+	say("Вы пали. Отряд отнёс вас в безопасное место.")
 
 func _remove(actor: Dictionary) -> void:
 	var body: Node3D = actor["body"]
@@ -709,7 +755,11 @@ func _animate(actor: Dictionary, body: Node3D) -> void:
 	for side in [-1, 1]:
 		var leg: Node3D = model.get_node_or_null("leg%d" % side)
 		if leg != null:
-			leg.rotation.x = stride * side * (0.5 if model.name == "AshLord" else 1.0)
+			leg.rotation.x = stride * side * (0.5 if str(model.name).begins_with("Boss_") else 1.0)
+	for side in [-1, 1]:
+		var wing: Node3D = model.get_node_or_null("wing%d" % side)
+		if wing != null:
+			wing.rotation.z = sin(clock * 2.2) * 0.22 * side
 	var arm: Node3D = model.get_node_or_null("arm")
 	if arm != null:
 		if lord != null and actor == lord:
@@ -743,6 +793,8 @@ func _make_landmarks() -> void:
 	arena.add_child(heart_light)
 	PROPS.merge(arena)
 	_landmark(arena, gen.arena_centre())
+	for index in range(1, REGIONS.LIST.size()):
+		_make_arena(index)
 	var camp := Node3D.new()
 	for tent in [Vector3(-7, 0, 3), Vector3(7, 0, 2), Vector3(-5, 0, 10)]:
 		MODELS.part(camp, MODELS.cylinder(0.0, 2.2, 2.6, 4), tent + Vector3(0, 1.3, 0), Color(0.55, 0.42, 0.28))
@@ -768,6 +820,30 @@ func _make_landmarks() -> void:
 	_landmark(falls, fall_at)
 	for side in [-6.5, 0.0, 6.5]:
 		land.solid.append({"at": fall_at + Vector2(side, -2.5), "radius": 4.0})
+
+# The ring of standing stones of one of the six other bosses.
+func _make_arena(index: int) -> void:
+	var id: String = REGIONS.LIST[index]["id"]
+	var colour: Color = BOSSES.LIST[id]["colour"]
+	var skin: String = {"frost": "frost/rock", "forest": "forest/ground", "sky": "sky/marble",
+		"swamp": "swamp/moss", "crystal": "crystal/ground", "dark": "dark/stone"}[id]
+	var stone := TEXTURES.material(skin, Color(1.4, 1.4, 1.4) if id == "forest" else Color.WHITE, 0.35)
+	var arena := Node3D.new()
+	var radius: float = gen.ARENA_RADIUS
+	MODELS.part(arena, MODELS.cylinder(radius - 2.0, radius - 2.0, 0.1, 48), Vector3(0, 0.03, 0), colour).material_override = TEXTURES.material(skin, Color(0.7, 0.7, 0.72), 0.16)
+	for i in range(14):
+		var at: Vector2 = Vector2.from_angle(i * TAU / 14.0) * (radius - 1.0)
+		var tall := 7.0 if i % 2 == 0 else 4.0
+		MODELS.part(arena, MODELS.cylinder(0.55, 0.9, tall, 6), Vector3(at.x, tall / 2.0, at.y), colour).material_override = stone
+		MODELS.part(arena, MODELS.cylinder(0.0, 0.45, 1.1, 6), Vector3(at.x, tall + 0.6, at.y), colour, 2.0)
+		PROPS.halo(arena, Vector3(at.x, tall + 0.8, at.y), 3.0, Color(colour, 0.55))
+	for ring in [8.0, 17.0, 26.0]:
+		var seal := TorusMesh.new()
+		seal.inner_radius = ring - 0.18
+		seal.outer_radius = ring
+		MODELS.part(arena, seal, Vector3(0, 0.1, 0), colour, 1.2)
+	PROPS.merge(arena)
+	_landmark(arena, gen.arena_centre(index))
 
 func _landmark(node: Node3D, global: Vector2) -> void:
 	node.set_meta("global", global)
@@ -929,16 +1005,39 @@ func _make_hud() -> void:
 	speed_button = _button(SPEEDS[speed_index][0], Vector2(950, 622), Vector2(150, 74), _next_speed)
 	_button("Уклон", Vector2(1110, 622), Vector2(150, 74), dodge)
 	_button("Звук", Vector2(790, 16), Vector2(150, 56), func(): sound.toggle())
+	_button("Боссы", Vector2(1110, 270), Vector2(150, 60), func(): travel_panel.visible = not travel_panel.visible)
+	_make_travel_panel()
+
+func _make_travel_panel() -> void:
+	travel_panel = VBoxContainer.new()
+	travel_panel.position = Vector2(400, 170)
+	travel_panel.visible = false
+	hud.add_child(travel_panel)
+	for index in range(REGIONS.LIST.size()):
+		var button := Button.new()
+		button.text = "%s — %s" % [REGIONS.title(index), REGIONS.LIST[index]["boss"]]
+		button.custom_minimum_size = Vector2(480, 60)
+		button.focus_mode = Control.FOCUS_NONE
+		button.pressed.connect(visit_boss.bind(index))
+		travel_panel.add_child(button)
 
 func _next_speed() -> void:
 	speed_index = (speed_index + 1) % SPEEDS.size()
 	speed_button.text = SPEEDS[speed_index][0]
 
+# The Ashen Lands have their quest; elsewhere the goal is the local boss.
+func quest_now() -> Dictionary:
+	var index := arena_index()
+	if index == 0:
+		return sites.quest(progress)
+	var done: bool = progress.artifacts.has(REGIONS.LIST[index]["id"])
+	return {"text": ("Повторить бой: %s" if done else "Победить: %s") % REGIONS.LIST[index]["boss"], "target": gen.arena_centre(index)}
+
 func _update_hud(region: int) -> void:
 	var at := global_of(hero)
-	var to_arena: Vector2 = gen.arena_centre() - at
+	var to_arena: Vector2 = gen.arena_centre(arena_index()) - at
 	info.text = "%s · %.1f, %.1f км · отряд %d · арена %d м · %d FPS" % [REGIONS.title(region), at.x / 1000.0, -at.y / 1000.0, escorts.size(), int(to_arena.length()), Engine.get_frames_per_second()]
-	var quest: Dictionary = sites.quest(progress)
+	var quest: Dictionary = quest_now()
 	quest_label.text = "Цель: %s (%d м)" % [quest["text"], int(at.distance_to(quest["target"]))]
 	var lost := last_health - float(hero["health"])
 	last_health = hero["health"]
@@ -952,7 +1051,7 @@ func _update_hud(region: int) -> void:
 	hero_bar.value = hero["health"]
 	if lord != null:
 		boss_bar.value = mind.health
-		boss_label.text = "Пепельный Владыка · фаза %d из 3" % mind.phase
+		boss_label.text = "%s · фаза %d из 3" % [REGIONS.LIST[fight]["boss"], mind.phase]
 
 func leave() -> void:
 	end_fight()
