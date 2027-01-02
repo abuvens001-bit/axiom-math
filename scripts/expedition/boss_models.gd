@@ -87,14 +87,14 @@ static func _eyes(parent: Node3D, at: Vector3, colour: Color, apart: float = 0.2
 
 # The glowing heart with cracks running from it.
 static func _heart(parent: Node3D, at: Vector3, colour: Color) -> void:
-	var glow := _flat(colour, 0.0, 2.6)
-	_put(parent, MODELS.ball(0.3), at, glow, Vector3(0, 0, PI / 4.0), Vector3(1, 1.4, 0.6))
+	var glow := _flat(colour, 0.0, 1.1)
+	_put(parent, MODELS.ball(0.22), at, glow, Vector3(0, 0, PI / 4.0), Vector3(1, 1.4, 0.6))
 	for i in range(4):
 		var angle := PI / 4.0 + i * PI / 2.0
-		_bar(parent, at, at + Vector3(cos(angle) * 0.95, sin(angle) * 0.85, 0.16), 0.08, 0.01, glow, 4)
+		_bar(parent, at, at + Vector3(cos(angle) * 0.75, sin(angle) * 0.65, 0.12), 0.055, 0.01, glow, 4)
 	for i in range(3):
 		for side in [-1.0, 1.0]:
-			_bar(parent, at + Vector3(0, -0.5 - i * 0.28, 0.05), at + Vector3(side * (0.5 - i * 0.1), -0.25 - i * 0.28, 0.14), 0.05, 0.02, glow, 4)
+			_bar(parent, at + Vector3(0, -0.5 - i * 0.28, 0.05), at + Vector3(side * (0.5 - i * 0.1), -0.25 - i * 0.28, 0.14), 0.03, 0.01, glow, 4)
 
 static func _cloak(parent: Node3D, material: Material, edge: Material) -> void:
 	for i in range(7):
@@ -370,7 +370,7 @@ static func _guardian(body: Node3D) -> void:
 static func _titan(body: Node3D) -> void:
 	var rock := _stone(Color(0.72, 0.72, 0.82))
 	var slab := _stone(Color(1.05, 1.05, 1.18), "old_stone", 0.8)
-	var crystal := TEXTURES.glowing("crystal/crystal", Color(0.85, 0.35, 1.0), 0.8, 0.9)
+	var crystal := _flat(Color(0.62, 0.24, 0.9), 0.5, 0.55)
 	var violet := Color(0.78, 0.3, 1.0)
 	var glow := _flat(violet, 0.0, 2.2)
 	for side in [-1.0, 1.0]:
@@ -414,8 +414,8 @@ static func _titan(body: Node3D) -> void:
 # --- the celestial dragon ----------------------------------------------------------
 
 static func _dragon(body: Node3D) -> void:
-	var scales := _stone(Color(1.9, 1.95, 2.05), "sky/marble", 0.8)
-	var pale := _flat(Color(0.86, 0.86, 0.9), 0.15)
+	var scales := _stone(Color(1.12, 1.15, 1.25), "sky/marble", 0.8)
+	var pale := _flat(Color(0.68, 0.7, 0.78), 0.15)
 	var gold := _flat(Color(0.86, 0.64, 0.24), 0.8, 0.12)
 	var membrane := _flat(Color(0.52, 0.74, 0.92), 0.2, 0.25, true)
 	var light := Color(0.35, 0.8, 1.0)
