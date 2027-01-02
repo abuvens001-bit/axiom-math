@@ -10,12 +10,20 @@ const STREAMER = preload("res://scripts/expedition/streamer.gd")
 const MODELS = preload("res://scripts/expedition/models.gd")
 const BOSS = preload("res://scripts/expedition/boss.gd")
 const NPC_VISUAL = preload("res://scripts/npc_visual.gd")
+const PROPS = preload("res://scripts/expedition/ashen/props.gd")
+const SITES = preload("res://scripts/expedition/ashen/sites.gd")
+const SOUND = preload("res://scripts/expedition/ashen/sound.gd")
+const SKY = preload("res://scripts/expedition/ashen/sky.gdshader")
+const MINIMAP = preload("res://scripts/expedition/minimap.gd")
 const SPEEDS := [["Шаг", 1.4], ["Бег", 5.0], ["Верхом", 12.0]]
 const CREATURES := {
 	"hound": {"health": 55.0, "damage": 8.0, "speed": 4.2, "reach": 1.6},
 	"brute": {"health": 160.0, "damage": 18.0, "speed": 2.2, "reach": 2.2},
 	"wisp": {"health": 40.0, "damage": 6.0, "speed": 3.0, "reach": 11.0},
+	"warrior": {"health": 70.0, "damage": 9.0, "speed": 3.4, "reach": 1.9},
+	"archer": {"health": 45.0, "damage": 7.0, "speed": 3.0, "reach": 14.0},
 }
+const GUARDS := ["warrior", "warrior", "warrior", "archer", "archer"]
 const MAX_CREATURES := 7
 const MAX_ESCORT := 8
 const HERO_HEALTH := 220.0
@@ -26,6 +34,25 @@ var progress
 var world_seed := 1
 var soldiers := 0 # the village army that came along
 var difficulty := 1.0
+var quality := "high" # the village's graphics level
+
+var sites
+var sound
+var sky_material: ShaderMaterial
+var sun: DirectionalLight3D
+var embers: CPUParticles3D
+var smoke: CPUParticles3D
+var heart_light: OmniLight3D
+var minimap: Control
+var quest_label: Label
+var hurt_veil: ColorRect
+var use_bar: ProgressBar
+var effects: Array = [] # short-lived nodes: {node, left, local velocity}
+var guards := {} # altar id -> its living guards
+var clock := 0.0
+var swing := 0.0
+var shake := 0.0
+var last_health := HERO_HEALTH
 
 var gen
 var land
@@ -68,6 +95,11 @@ func _ready() -> void:
 	land = STREAMER.new()
 	land.gen = gen
 	add_child(land)
+	sites = SITES.new()
+	add_child(sites)
+	sites.setup(gen.arena_centre(), progress)
+	sound = SOUND.new()
+	add_child(sound)
 	_make_sky()
 	_make_hud()
 	var start: Vector2 = gen.camp_centre()
@@ -78,7 +110,8 @@ func _ready() -> void:
 		escorts.append(_actor(_character("common_knight"), start + _slot(i), 120.0))
 	_make_landmarks()
 	travel_to(start)
-	say("Поход начат. Арена Пепельного Владыки к северу от лагеря.")
+	last_health = hero["health"]
+	say("Поход начат. Зажгите три алтаря, чтобы пробудить Пепельного Владыку.", 7.0)
 
 func _character(role: String) -> Node3D:
 	var body := NPC_VISUAL.create(role, "")
@@ -116,6 +149,7 @@ func travel_to(at: Vector2) -> void:
 	at = at.clamp(Vector2.ONE * (-REGIONS.HALF + 500.0), Vector2.ONE * (REGIONS.HALF - 500.0))
 	end_fight()
 	_clear_creatures()
+	_clear_effects()
 	_shift(Vector2i(at) - land.origin)
 	set_global(hero, at)
 	for i in range(escorts.size()):
@@ -129,6 +163,8 @@ func _shift(by: Vector2i) -> void:
 	for actor in actors():
 		actor["pos"] = (actor["pos"] as Vector2) - Vector2(by)
 	land.shift(by)
+	for effect in effects:
+		effect["node"].position -= Vector3(by.x, 0, by.y)
 	camera.position -= Vector3(by.x, 0, by.y)
 
 func step(delta: float) -> void:
@@ -143,7 +179,11 @@ func step(delta: float) -> void:
 	var region: int = REGIONS.index_at(global_of(hero).x, global_of(hero).y)
 	if progress.discover(region):
 		say("Открыт новый регион: " + REGIONS.title(region))
+	clock += delta
+	swing = maxf(0.0, swing - delta)
 	_weather(delta, region)
+	_guards()
+	_sites(delta)
 	_arena(delta)
 	_escorts(delta)
 	_creatures(delta, region)
@@ -153,6 +193,7 @@ func step(delta: float) -> void:
 		_fall()
 	if (hero["pos"] as Vector2).length() > SHIFT_AT:
 		_shift(Vector2i(hero["pos"] as Vector2))
+	_effects(delta)
 	_place(delta)
 	_update_hud(region)
 
@@ -180,6 +221,7 @@ func dodge() -> void:
 	if dodge_cooldown <= 0.0:
 		dodge_time = 0.25
 		dodge_cooldown = 1.0
+		sound.play("dodge", -8.0)
 
 func sheltered() -> bool:
 	return land.inside(global_of(hero), "shelters")
@@ -193,15 +235,84 @@ func _weather(delta: float, region: int) -> void:
 			say("Надвигается пепельная буря! Укройтесь в руинах.")
 	var here: bool = region == 0 and weather == "storm"
 	ash.emitting = here
-	var fog := 0.022 if here else (0.006 if region == 0 else 0.002)
-	environment.fog_density = lerpf(environment.fog_density, fog, minf(1.0, delta * 1.5))
-	var sky := Color(0.22, 0.15, 0.12) if region == 0 else Color(0.5, 0.65, 0.8)
-	if region >= 1:
-		sky = (REGIONS.LIST[region]["high"] as Color).darkened(0.3)
-	environment.background_color = environment.background_color.lerp(sky, minf(1.0, delta))
-	environment.fog_light_color = environment.background_color
+	embers.emitting = region == 0
+	var fog := 0.02 if here else (0.0045 if region == 0 else 0.002)
+	var blend := minf(1.0, delta * 1.5)
+	environment.fog_density = lerpf(environment.fog_density, fog, blend)
+	var horizon := Color(0.55, 0.2, 0.09)
+	var zenith := Color(0.07, 0.05, 0.07)
+	if here:
+		horizon = Color(0.3, 0.15, 0.09)
+		zenith = Color(0.14, 0.09, 0.07)
+	elif region == REGIONS.HOME:
+		horizon = Color(0.6, 0.72, 0.85)
+		zenith = Color(0.25, 0.45, 0.75)
+	elif region > 0:
+		horizon = (REGIONS.LIST[region]["high"] as Color).darkened(0.2)
+		zenith = (REGIONS.LIST[region]["colour"] as Color).darkened(0.35)
+	var seen: Color = environment.fog_light_color
+	seen = seen.lerp(horizon.darkened(0.15), blend)
+	environment.fog_light_color = seen
+	sky_material.set_shader_parameter("horizon", horizon)
+	sky_material.set_shader_parameter("zenith", zenith)
+	sky_material.set_shader_parameter("volcano", 0.0 if here or region != 0 else 1.0)
+	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else 0.25)
+	sun.light_color = Color(1.0, 0.74, 0.54) if region == 0 else Color(1.0, 0.95, 0.88)
+	sound.wind.volume_db = lerpf(sound.wind.volume_db, -7.0 if here else -20.0, blend)
 	if here and not sheltered() and lord == null:
 		hero["health"] = float(hero["health"]) - 3.0 * delta
+
+# --- places and their guards --------------------------------------------------
+
+# War bands stand at every altar that has not been won.
+func _guards() -> void:
+	for id in SITES.ALTARS:
+		var entry: Dictionary = sites.get_entry(id)
+		var distance := global_of(hero).distance_to(entry["global"])
+		if not guards.has(id) and not progress.altars.has(id) and distance < 75.0:
+			guards[id] = []
+			for i in range(GUARDS.size()):
+				var guard := spawn(GUARDS[i], (entry["global"] as Vector2) + Vector2.from_angle(i * TAU / GUARDS.size()) * 8.0)
+				guard["home"] = entry["global"]
+				guards[id].append(guard)
+		elif guards.has(id) and distance > 130.0:
+			for guard in guards[id]:
+				if creatures.has(guard):
+					creatures.erase(guard)
+					_remove(guard)
+			guards.erase(id)
+
+func guarded(id: String) -> bool:
+	return guards.has(id) and guards[id].any(func(g): return creatures.has(g))
+
+func _sites(delta: float) -> void:
+	use_bar.visible = false
+	if lord != null:
+		return
+	var here := global_of(hero)
+	var under_guard := SITES.ALTARS.any(func(id): return here.distance_to(sites.get_entry(id)["global"]) < 8.0 and guarded(id))
+	var result: Dictionary = sites.use(delta, here, under_guard, progress)
+	if result.has("blocked"):
+		say(result["blocked"], 1.5)
+	elif result.has("progress"):
+		use_bar.visible = true
+		use_bar.value = float(result["progress"]) * 100.0
+	elif result.has("done"):
+		sound.play("chime")
+		_burst(hero["body"].position + Vector3(0, 1, 0), Color(1.0, 0.8, 0.3), 30)
+		if result["done"] == "altar":
+			var lit: int = SITES.altars_lit(progress)
+			say("%s горит (%d из 3)." % [result["title"], lit] + (" Пепельный Владыка ждёт на арене." if lit == 3 else ""), 7.0)
+		else:
+			say(str(result["text"]), 10.0 if result["done"] == "lore" else 4.0)
+
+# The Ash Lord can be fought once all altars burn, and again after a victory.
+func may_wake() -> String:
+	if not progress.researched.has("ashen"):
+		return "Сначала изучите Пепельные земли (панель «Мир» в деревне)."
+	if SITES.altars_lit(progress) < 3 and not progress.artifacts.has("ashen"):
+		return "Владыка спит. Зажгите алтари: %d из 3." % SITES.altars_lit(progress)
+	return ""
 
 # --- the arena ---------------------------------------------------------------
 
@@ -210,10 +321,11 @@ func _arena(delta: float) -> void:
 	var distance := global_of(hero).distance_to(centre)
 	if lord == null:
 		if distance < gen.ARENA_RADIUS - 8.0 and boss_ready_clock <= 0.0:
-			if progress.researched.has("ashen"):
+			var reason := may_wake()
+			if reason.is_empty():
 				begin_fight()
 			else:
-				say("Сначала изучите Пепельные земли (панель «Мир» в деревне).")
+				say(reason)
 		return
 	if distance > gen.ARENA_RADIUS + 12.0:
 		end_fight()
@@ -222,12 +334,14 @@ func _arena(delta: float) -> void:
 	var order: Dictionary = mind.think(delta, global_of(lord), global_of(hero), centre, gen.ARENA_RADIUS)
 	for warning in order["warnings"]:
 		add_warning(warning)
+		swing = 0.6
 	for kind in order["summon"]:
 		if creatures.size() < 3: # a few servants at a time
 			spawn(kind, global_of(lord) + Vector2.from_angle(rng.randf() * TAU) * 5.0)
 	var to: Vector2 = global_of(hero) - global_of(lord)
 	lord["body"].rotation.y = atan2(-to.x, -to.y)
-	if to.length() > mind.REACH:
+	lord["moving"] = to.length() > mind.REACH
+	if lord["moving"]:
 		set_global(lord, global_of(lord) + to.normalized() * (1.6 + mind.phase * 0.4) * delta)
 
 func begin_fight() -> void:
@@ -240,6 +354,9 @@ func begin_fight() -> void:
 	boss_bar.max_value = mind.max_health
 	boss_bar.visible = true
 	boss_label.visible = true
+	shake = 0.8
+	sound.play("roar", 0.0)
+	_burst(lord["body"].position + Vector3(0, 3, 0), MODELS.EMBER, 80)
 	say("Пепельный Владыка пробудился!")
 
 func end_fight() -> void:
@@ -260,9 +377,16 @@ func damage_lord(amount: float) -> void:
 	if mind.hurt(amount):
 		say("Фаза %d: %s" % [mind.phase, mind.NAMES[mind.phase - 1]])
 		lord["body"].scale = Vector3.ONE * (1.0 + 0.08 * (mind.phase - 1))
+		shake = 0.9
+		sound.play("roar", 0.0)
+		_burst(lord["body"].position + Vector3(0, 4, 0), Color(1.0, 0.6, 0.1), 90)
 	lord["health"] = mind.health
 	if mind.health <= 0.0:
 		var result: Dictionary = progress.claim_victory("ashen")
+		shake = 1.2
+		sound.play("boom", 0.0)
+		sound.play("chime", 0.0)
+		_burst(lord["body"].position + Vector3(0, 3, 0), Color(1.0, 0.75, 0.2), 160)
 		end_fight()
 		_clear_creatures()
 		say("Победа! " + ("Получено Сердце Вулкана: урон армии +15%." if result["first"] else "Награда за повторное испытание получена."), 8.0)
@@ -270,14 +394,28 @@ func damage_lord(amount: float) -> void:
 func add_warning(warning: Dictionary) -> void:
 	var node := Node3D.new()
 	MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.12, 24), Vector3.ZERO, Color(1.0, 0.15, 0.05, 0.45))
+	var fill := MODELS.part(node, MODELS.cylinder(warning["radius"], warning["radius"], 0.16, 24), Vector3.ZERO, Color(1.0, 0.45, 0.05, 0.5))
+	var meteor := MODELS.part(node, PROPS.rock(2), Vector3(0, 30, 0), MODELS.EMBER, 2.5)
+	meteor.scale = Vector3.ONE * 0.9
+	PROPS.halo(meteor, Vector3.ZERO, 4.0, Color(1.0, 0.4, 0.05, 0.7))
+	meteor.visible = false
 	add_child(node)
-	warnings.append({"at": warning["at"], "radius": warning["radius"], "left": warning["delay"], "damage": warning["damage"], "node": node})
+	warnings.append({"at": warning["at"], "radius": warning["radius"], "left": warning["delay"], "delay": warning["delay"], "damage": warning["damage"], "node": node, "fill": fill, "meteor": meteor})
 
 func _warnings(delta: float) -> void:
 	for warning in warnings.duplicate():
 		warning["left"] -= delta
+		var done := clampf(1.0 - float(warning["left"]) / float(warning["delay"]), 0.05, 1.0)
+		warning["fill"].scale = Vector3(done, 1, done)
+		var meteor: MeshInstance3D = warning["meteor"]
+		meteor.visible = float(warning["radius"]) < 6.0 and float(warning["left"]) < 0.6
+		meteor.position.y = maxf(0.5, float(warning["left"]) * 45.0)
 		if float(warning["left"]) > 0.0:
 			continue
+		var landed: Vector3 = warning["node"].position
+		_burst(landed + Vector3(0, 0.5, 0), MODELS.EMBER, 22)
+		shake = maxf(shake, 0.25)
+		sound.play("boom", -10.0)
 		for actor in [hero] + escorts:
 			if global_of(actor).distance_to(warning["at"]) < float(warning["radius"]):
 				if actor == hero and dodge_time > 0.0:
@@ -315,11 +453,21 @@ func _strike(actor: Dictionary, damage: float, reach: float, delta: float) -> vo
 		return
 	actor["cooldown"] = 0.7
 	damage *= progress.damage_scale()
+	actor["attack"] = 0.4
+	var body: Node3D = actor["body"]
+	var toward: Vector2 = global_of(target) - global_of(actor)
+	body.rotation.y = atan2(-toward.x, -toward.y)
+	var struck: Vector3 = target["body"].position + Vector3(0, 3.5 if lord != null and target == lord else 1.1, 0)
+	_burst(struck, Color(1.0, 0.7, 0.3), 6)
+	if actor == hero:
+		sound.play("hit", -8.0)
+		_number(struck, str(int(damage)))
 	if lord != null and target == lord:
 		damage_lord(damage)
 		return
 	target["health"] = float(target["health"]) - damage
 	if float(target["health"]) <= 0.0:
+		_burst(target["body"].position + Vector3(0, 1, 0), Color(0.35, 0.3, 0.3), 26)
 		creatures.erase(target)
 		_remove(target)
 
@@ -352,7 +500,8 @@ func _escorts(delta: float) -> void:
 			return
 
 func spawn(kind: String, at: Vector2) -> Dictionary:
-	var creature := _actor(MODELS.creature(kind), at, CREATURES[kind]["health"])
+	var model: Node3D = PROPS.warrior(kind == "archer") if kind in ["warrior", "archer"] else MODELS.creature(kind)
+	var creature := _actor(model, at, CREATURES[kind]["health"])
 	creature["kind"] = kind
 	creatures.append(creature)
 	return creature
@@ -363,7 +512,7 @@ func _creatures(delta: float, region: int) -> void:
 	var near_arena: bool = global_of(hero).distance_to(gen.arena_centre()) < gen.ARENA_RADIUS + 25.0
 	if spawn_clock <= 0.0:
 		spawn_clock = 5.0
-		if region == 0 and lord == null and not at_camp and not near_arena and creatures.size() < MAX_CREATURES:
+		if region == 0 and lord == null and not at_camp and not near_arena and guards.is_empty() and creatures.size() < MAX_CREATURES:
 			var kind: String = ["hound", "hound", "brute", "wisp"][rng.randi_range(0, 3)]
 			spawn(kind, global_of(hero) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(22.0, 34.0))
 	for creature in creatures.duplicate():
@@ -375,19 +524,33 @@ func _creatures(delta: float, region: int) -> void:
 			continue
 		var prey: Variant = _nearest(at, [hero] + escorts, 30.0)
 		creature["cooldown"] = maxf(0.0, float(creature["cooldown"]) - delta)
+		creature["moving"] = false
+		# Guards do not chase far from their altar.
+		if creature.has("home") and (prey == null or at.distance_to(creature["home"]) > 40.0):
+			var back: Vector2 = (creature["home"] as Vector2) - at
+			if back.length() > 9.0:
+				creature["moving"] = true
+				creature["body"].rotation.y = atan2(-back.x, -back.y)
+				set_global(creature, at + back.normalized() * float(stats["speed"]) * delta)
+			continue
 		if prey == null:
 			continue
 		var to: Vector2 = global_of(prey) - at
 		creature["body"].rotation.y = atan2(-to.x, -to.y)
 		if to.length() > float(stats["reach"]):
+			creature["moving"] = true
 			set_global(creature, land.resolve(at + to.normalized() * float(stats["speed"]) * delta, 0.4))
 		elif float(creature["cooldown"]) <= 0.0:
 			creature["cooldown"] = 1.4
+			creature["attack"] = 0.4
+			if float(stats["reach"]) > 5.0:
+				_bolt(creature["body"].position + Vector3(0, 1.5, 0), prey["body"].position + Vector3(0, 1.1, 0))
 			if not (prey == hero and dodge_time > 0.0):
 				prey["health"] = float(prey["health"]) - float(stats["damage"]) * difficulty
 
 func _hazards(delta: float) -> void:
-	if dodge_time <= 0.0 and land.inside(global_of(hero), "lava"):
+	var under := global_of(hero)
+	if dodge_time <= 0.0 and gen.lava(under.x, under.y) > 0.5:
 		hero["health"] = float(hero["health"]) - 25.0 * delta
 	# Wounds close quickly at rest and very slowly in the middle of a fight.
 	var rate := 8.0 if lord == null and creatures.is_empty() else 1.5
@@ -396,6 +559,7 @@ func _hazards(delta: float) -> void:
 
 func _fall() -> void:
 	travel_to(gen.camp_centre())
+	guards.clear()
 	hero["health"] = hero["max"]
 	boss_ready_clock = 6.0
 	say("Вы пали. Отряд отнёс вас в лагерь.")
@@ -409,6 +573,62 @@ func _clear_creatures() -> void:
 	for creature in creatures:
 		_remove(creature)
 	creatures = []
+	guards.clear()
+
+# --- effects ------------------------------------------------------------------
+
+func _effect(node: Node3D, at: Vector3, life: float, velocity: Vector3 = Vector3.ZERO) -> void:
+	node.position = at
+	add_child(node)
+	effects.append({"node": node, "left": life, "velocity": velocity})
+
+func _effects(delta: float) -> void:
+	for effect in effects.duplicate():
+		effect["left"] -= delta
+		effect["node"].position += (effect["velocity"] as Vector3) * delta
+		if float(effect["left"]) <= 0.0:
+			effect["node"].queue_free()
+			effects.erase(effect)
+
+func _clear_effects() -> void:
+	for effect in effects:
+		effect["node"].queue_free()
+	effects = []
+
+func _burst(at: Vector3, colour: Color, count: int) -> void:
+	if effects.size() > 40:
+		return
+	var sparks := CPUParticles3D.new()
+	sparks.one_shot = true
+	sparks.explosiveness = 1.0
+	sparks.amount = count if quality != "low" else maxi(3, count / 3)
+	sparks.lifetime = 0.7
+	sparks.mesh = MODELS.box(Vector3.ONE * 0.16)
+	sparks.material_override = MODELS.material(colour, 2.0)
+	sparks.direction = Vector3.UP
+	sparks.spread = 80.0
+	sparks.initial_velocity_min = 3.0
+	sparks.initial_velocity_max = 8.0
+	sparks.gravity = Vector3(0, -14, 0)
+	_effect(sparks, at, 1.0)
+	sparks.emitting = true
+
+func _number(at: Vector3, text: String) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 56
+	label.outline_size = 14
+	label.modulate = Color(1.0, 0.85, 0.35)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.pixel_size = 0.012
+	_effect(label, at + Vector3(rng.randf_range(-0.5, 0.5), 0.8, 0), 0.7, Vector3(0, 2.2, 0))
+
+func _bolt(from: Vector3, to: Vector3) -> void:
+	var bolt := Node3D.new()
+	MODELS.part(bolt, MODELS.ball(0.16), Vector3.ZERO, Color(1.0, 0.5, 0.1), 3.0)
+	PROPS.halo(bolt, Vector3.ZERO, 1.6, Color(1.0, 0.4, 0.05, 0.6))
+	_effect(bolt, from, 0.28, (to - from) / 0.28)
 
 # --- presentation ---------------------------------------------------------------
 
@@ -418,8 +638,12 @@ func _place(delta: float) -> void:
 		var body: Node3D = actor["body"]
 		var pos: Vector2 = actor["pos"]
 		body.position = Vector3(pos.x, gen.height(at.x, at.y), pos.y)
+		actor["attack"] = maxf(0.0, float(actor.get("attack", 0.0)) - maxf(delta, 0.0))
 		if actor["anim"] != null:
-			NPC_VISUAL.play(actor["anim"], "Walk" if actor["moving"] else "Idle", 5.0)
+			var clip := "Walk" if actor["moving"] else ("Work" if float(actor["attack"]) > 0.0 else "Idle")
+			NPC_VISUAL.play(actor["anim"], clip, 5.0)
+		else:
+			_animate(actor, body)
 	for warning in warnings:
 		var at: Vector2 = warning["at"]
 		var local := at - Vector2(land.origin)
@@ -429,25 +653,69 @@ func _place(delta: float) -> void:
 	var offset := Vector3(0, back * 0.75, back).rotated(Vector3.UP, camera_yaw)
 	var wanted := focus + offset
 	camera.position = wanted if delta <= 0.0 else camera.position.lerp(wanted, minf(1.0, delta * 6.0))
-	camera.look_at(focus + Vector3(0, 2.0 if lord != null else 1.2, 0))
+	camera.look_at(focus + Vector3(0, 3.0 if lord != null else 2.4, 0))
+	shake = maxf(0.0, shake - delta * 1.6)
+	camera.h_offset = sin(clock * 47.0) * shake * 0.35
+	camera.v_offset = cos(clock * 53.0) * shake * 0.35
 	ash.position = focus + Vector3(0, 9, 0)
+	embers.position = focus
+	smoke.position = focus
+	sites.place(land.origin, gen.height)
 	for mark in get_tree().get_nodes_in_group("expedition_landmark"):
 		var global: Vector2 = mark.get_meta("global")
 		var local := global - Vector2(land.origin)
 		mark.position = Vector3(local.x, gen.height(global.x, global.y), local.y)
+
+# Swinging legs and weapon arms for bodies built in code.
+func _animate(actor: Dictionary, body: Node3D) -> void:
+	var model: Node3D = body
+	var stride := sin(clock * 9.0) * 0.6 if actor["moving"] else 0.0
+	for side in [-1, 1]:
+		var leg: Node3D = model.get_node_or_null("leg%d" % side)
+		if leg != null:
+			leg.rotation.x = stride * side * (0.5 if model.name == "AshLord" else 1.0)
+	var arm: Node3D = model.get_node_or_null("arm")
+	if arm != null:
+		if lord != null and actor == lord:
+			arm.rotation.x = -2.3 * sin(PI * swing / 0.6) + sin(clock * 1.5) * 0.08
+		else:
+			arm.rotation.x = -2.0 * sin(PI * float(actor.get("attack", 0.0)) / 0.4)
 
 func _make_landmarks() -> void:
 	var arena := Node3D.new()
 	for i in range(14):
 		var at: Vector2 = Vector2.from_angle(i * TAU / 14.0) * (float(gen.ARENA_RADIUS) - 1.0)
 		MODELS.column(arena, Vector3(at.x, 0, at.y), 7.0 if i % 2 == 0 else 4.0)
-		MODELS.part(arena, MODELS.ball(0.5), Vector3(at.x, (8.4 if i % 2 == 0 else 5.4), at.y), MODELS.EMBER, 2.5)
-	MODELS.part(arena, MODELS.cylinder(9.0, 9.0, 0.1, 40), Vector3(0, 0.06, 0), Color(0.16, 0.09, 0.07))
+		var top := Vector3(at.x, (8.4 if i % 2 == 0 else 5.4), at.y)
+		PROPS.fire(arena, top, 0.9)
+	# A paved floor crossed by glowing seals.
+	var floor_radius: float = gen.ARENA_RADIUS
+	MODELS.part(arena, MODELS.cylinder(floor_radius - 2.0, floor_radius - 2.0, 0.1, 48), Vector3(0, 0.03, 0), Color(0.13, 0.1, 0.1))
+	for ring in [8.0, 17.0, 26.0]:
+		var seal := TorusMesh.new()
+		seal.inner_radius = ring - 0.18
+		seal.outer_radius = ring
+		MODELS.part(arena, seal, Vector3(0, 0.08, 0), Color(0.9, 0.3, 0.04), 1.3)
+	for i in range(8):
+		var ray := Vector3(cos(i * TAU / 8.0), 0, sin(i * TAU / 8.0))
+		MODELS.part(arena, MODELS.box(Vector3(18.0, 0.04, 0.25)), ray * 17.0 + Vector3(0, 0.1, 0), Color(0.9, 0.3, 0.04), 1.0, Vector3(0, -i * TAU / 8.0, 0))
+	heart_light = OmniLight3D.new()
+	heart_light.position = Vector3(0, 7, 0)
+	heart_light.omni_range = 38.0
+	heart_light.light_color = Color(1.0, 0.45, 0.15)
+	heart_light.light_energy = 1.6
+	arena.add_child(heart_light)
 	_landmark(arena, gen.arena_centre())
 	var camp := Node3D.new()
 	for tent in [Vector3(-7, 0, 3), Vector3(7, 0, 2), Vector3(-5, 0, 10)]:
 		MODELS.part(camp, MODELS.cylinder(0.0, 2.2, 2.6, 4), tent + Vector3(0, 1.3, 0), Color(0.55, 0.42, 0.28))
-	MODELS.part(camp, MODELS.cylinder(0.0, 0.5, 1.2, 6), Vector3(0, 0.6, 6), MODELS.EMBER, 3.0)
+	PROPS.fire(camp, Vector3(0, 0.4, 6), 1.1)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0, 2.5, 6)
+	glow.omni_range = 16.0
+	glow.light_color = Color(1.0, 0.55, 0.2)
+	glow.light_energy = 1.8
+	camp.add_child(glow)
 	MODELS.part(camp, MODELS.box(Vector3(0.15, 5, 0.15)), Vector3(4, 2.5, 7), Color(0.3, 0.2, 0.12))
 	MODELS.part(camp, MODELS.box(Vector3(1.8, 1.1, 0.06)), Vector3(4.95, 4.3, 7), Color(0.2, 0.5, 1.0))
 	_landmark(camp, gen.camp_centre())
@@ -461,26 +729,45 @@ func _make_sky() -> void:
 	camera = Camera3D.new()
 	camera.fov = 60.0
 	camera.far = 520.0
+	sky_material = ShaderMaterial.new()
+	sky_material.shader = SKY
+	sky_material.set_shader_parameter("grain", STREAMER.grain())
+	var sky := Sky.new()
+	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	environment = Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.22, 0.15, 0.12)
+	environment.background_mode = Environment.BG_SKY
+	environment.sky = sky
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.75, 0.68, 0.66)
-	environment.ambient_light_energy = 0.7
+	environment.ambient_light_color = Color(0.62, 0.55, 0.68)
+	environment.ambient_light_energy = 0.75
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.15
 	environment.fog_enabled = true
-	environment.fog_density = 0.006
-	environment.fog_light_color = environment.background_color
+	environment.fog_density = 0.0045
+	environment.fog_light_color = Color(0.45, 0.17, 0.08)
 	environment.fog_sky_affect = 0.0
 	camera.environment = environment
 	add_child(camera)
 	camera.current = true
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_energy = 1.1
-	sun.light_color = Color(1.0, 0.86, 0.72)
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-38, 145, 0) # low light from beside the volcano
+	sun.light_energy = 1.25
+	sun.light_color = Color(1.0, 0.74, 0.54)
+	sun.shadow_enabled = quality != "low"
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = 48.0
 	add_child(sun)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-55, -40, 0)
+	fill.light_energy = 0.35
+	fill.light_color = Color(0.6, 0.65, 1.0)
+	add_child(fill)
+	embers = _drift(90, Color(1.0, 0.55, 0.1, 0.9), 0.07, Vector3(0.3, 1.0, 0.1), 0.4, 1.8)
+	smoke = _drift(18, Color(0.08, 0.06, 0.06, 0.22), 1.6, Vector3(1.0, 0.25, 0.2), 0.8, 1.8)
 	ash = CPUParticles3D.new()
-	ash.amount = 500
+	ash.amount = 500 if quality != "low" else 160
 	ash.lifetime = 2.5
 	ash.local_coords = false
 	ash.mesh = MODELS.box(Vector3(0.09, 0.09, 0.09))
@@ -494,6 +781,26 @@ func _make_sky() -> void:
 	ash.gravity = Vector3(0, -1.5, 0)
 	ash.emitting = false
 	add_child(ash)
+
+# Slow particles floating around the hero.
+func _drift(amount: int, colour: Color, size: float, direction: Vector3, slow: float, fast: float) -> CPUParticles3D:
+	var cloud := CPUParticles3D.new()
+	cloud.amount = amount if quality != "low" else amount / 3
+	cloud.lifetime = 5.0
+	cloud.preprocess = 5.0
+	cloud.local_coords = false
+	cloud.mesh = MODELS.ball(size / 2.0) if size > 0.5 else MODELS.box(Vector3.ONE * size)
+	cloud.material_override = MODELS.material(colour)
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	cloud.emission_box_extents = Vector3(28, 2.5, 28)
+	cloud.direction = direction
+	cloud.spread = 25.0
+	cloud.gravity = Vector3.ZERO
+	cloud.initial_velocity_min = slow
+	cloud.initial_velocity_max = fast
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cloud)
+	return cloud
 
 func say(text: String, seconds: float = 5.0) -> void:
 	message.text = text
@@ -536,12 +843,30 @@ func _make_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.layer = 5
 	add_child(hud)
+	hurt_veil = ColorRect.new()
+	hurt_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hurt_veil.color = Color(0.75, 0.04, 0.0, 0.0)
+	hurt_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hurt_veil)
 	info = _text(Vector2(20, 14), 700)
+	quest_label = _text(Vector2(20, 102), 320)
+	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	quest_label.add_theme_font_size_override("font_size", 18)
+	minimap = MINIMAP.new()
+	minimap.run = self
+	minimap.position = Vector2(1090, 86)
+	minimap.size = Vector2(170, 170)
+	minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(minimap)
+	use_bar = _bar(Vector2(490, 560), Vector2(300, 22), Color(1.0, 0.75, 0.2))
+	use_bar.visible = false
 	message = _text(Vector2(240, 150), 800)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hero_bar = _bar(Vector2(20, 76), Vector2(320, 18), Color(0.2, 0.7, 0.3))
 	boss_label = _text(Vector2(390, 84), 500)
+	boss_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.4))
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_bar = _bar(Vector2(340, 116), Vector2(600, 24), Color(0.85, 0.22, 0.08))
 	boss_bar.visible = false
@@ -550,6 +875,7 @@ func _make_hud() -> void:
 	_button("В лагерь", Vector2(950, 16), Vector2(150, 56), func(): travel_to(gen.camp_centre()))
 	speed_button = _button(SPEEDS[speed_index][0], Vector2(950, 622), Vector2(150, 74), _next_speed)
 	_button("Уклон", Vector2(1110, 622), Vector2(150, 74), dodge)
+	_button("Звук", Vector2(790, 16), Vector2(150, 56), func(): sound.toggle())
 
 func _next_speed() -> void:
 	speed_index = (speed_index + 1) % SPEEDS.size()
@@ -558,7 +884,17 @@ func _next_speed() -> void:
 func _update_hud(region: int) -> void:
 	var at := global_of(hero)
 	var to_arena: Vector2 = gen.arena_centre() - at
-	info.text = "%s · %.1f, %.1f км · отряд %d · до арены %d м" % [REGIONS.title(region), at.x / 1000.0, -at.y / 1000.0, escorts.size(), int(to_arena.length())]
+	info.text = "%s · %.1f, %.1f км · отряд %d · арена %d м · %d FPS" % [REGIONS.title(region), at.x / 1000.0, -at.y / 1000.0, escorts.size(), int(to_arena.length()), Engine.get_frames_per_second()]
+	var quest: Dictionary = sites.quest(progress)
+	quest_label.text = "Цель: %s (%d м)" % [quest["text"], int(at.distance_to(quest["target"]))]
+	var lost := last_health - float(hero["health"])
+	last_health = hero["health"]
+	var veil: float = hurt_veil.color.a
+	veil = maxf(veil * 0.88, clampf(lost / 60.0, 0.0, 0.4))
+	if float(hero["health"]) < float(hero["max"]) * 0.3:
+		veil = maxf(veil, 0.12 + 0.06 * sin(clock * 6.0))
+	hurt_veil.color.a = veil
+	minimap.queue_redraw()
 	hero_bar.max_value = hero["max"]
 	hero_bar.value = hero["health"]
 	if lord != null:

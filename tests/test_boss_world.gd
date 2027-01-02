@@ -5,6 +5,7 @@ const REGIONS = preload("res://scripts/expedition/regions.gd")
 const GENERATOR = preload("res://scripts/expedition/generator.gd")
 const BOSS = preload("res://scripts/expedition/boss.gd")
 const PROGRESS = preload("res://scripts/expedition/progress.gd")
+const SITES = preload("res://scripts/expedition/ashen/sites.gd")
 const SAVE_CODEC = preload("res://scripts/npc_save_codec.gd")
 
 var failures := 0
@@ -142,12 +143,16 @@ func _run() -> void:
 	run.travel_to(run.gen.arena_centre() + Vector2(0, 250))
 	var shelters := 0
 	var lava := 0
+	var mid: Vector2 = run.global_of(run.hero)
+	for i in range(-150, 150, 3):
+		for j in range(-150, 150, 3):
+			if run.gen.lava(mid.x + i, mid.y + j) > 0.5:
+				lava += 1
 	var solid := 0
 	for entry in run.land.chunks.values():
 		shelters += entry["shelters"].size()
-		lava += entry["lava"].size()
 		solid += entry["obstacles"].size()
-	_check(lava > 0 and solid > 50, "lava and solid scenery are placed (%d lava, %d solid, %d ruins)" % [lava, solid, shelters])
+	_check(lava > 0 and solid > 50, "lava rivers and solid scenery are there (%d lava samples, %d solid, %d ruins)" % [lava, solid, shelters])
 	var obstacle: Dictionary = run.land.around(run.global_of(run.hero), "obstacles")[0]
 	_check(run.land.resolve(obstacle["at"], 0.4).distance_to(obstacle["at"]) >= float(obstacle["radius"]), "solid things push the hero out")
 	run.weather = "calm"
@@ -168,6 +173,46 @@ func _run() -> void:
 			if not run.creatures.has(beast):
 				break
 		_check(not run.creatures.has(beast), "the %s can be killed" % kind)
+
+	# The places and the road to the boss.
+	var road_dry := true
+	for i in range(0, 150, 3):
+		var at: Vector2 = run.gen.camp_centre().lerp(run.gen.arena_centre(), i / 150.0)
+		road_dry = road_dry and run.gen.lava(at.x, at.y) == 0.0
+	_check(road_dry, "no lava on the road from the camp to the arena")
+	var dry := true
+	for entry in run.sites.list:
+		dry = dry and run.gen.lava(entry["global"].x, entry["global"].y) == 0.0
+	_check(dry and run.sites.list.size() == SITES.PLACES.size(), "every place stands on firm ground (%d places)" % run.sites.list.size())
+	run.travel_to(run.gen.arena_centre())
+	_check(run.may_wake().contains("алтари"), "the boss sleeps until the altars burn")
+	for id in SITES.ALTARS:
+		var altar: Dictionary = run.sites.get_entry(id)
+		run.travel_to(altar["global"] + Vector2(0, 3))
+		run.step(0.05)
+		_check(run.guarded(id) and run.guards[id].size() == 5, "%s has a war band" % id)
+		for i in range(50):
+			run.hero["health"] = run.hero["max"]
+			run.step(0.05)
+		_check(not run.progress.altars.has(id), "%s cannot be lit under guard" % id)
+		for guard in run.guards[id]:
+			run.creatures.erase(guard)
+			run._remove(guard)
+		run.guards[id] = []
+		run.set_global(run.hero, altar["global"])
+		for i in range(50):
+			run.step(0.05)
+		_check(run.progress.altars.has(id), "%s is lit after the fight" % id)
+	_check(run.may_wake().is_empty() and run.sites.quest(run.progress)["target"] == run.gen.arena_centre(), "three altars open the fight")
+	var owed_before: Dictionary = run.progress.owed.duplicate()
+	for id in ["lore_village", "chest_village", "ore_south"]:
+		run.travel_to(run.sites.get_entry(id)["global"])
+		run._clear_creatures()
+		for i in range(45):
+			run.step(0.05)
+	_check(run.progress.lore.has("lore_village") and run.progress.chests.has("chest_village") and run.sites.mined.has("ore_south"), "lore is read, the chest opened, ore mined")
+	_check(int(run.progress.owed.get("gold", 0)) - int(owed_before.get("gold", 0)) == SITES.CHEST_GOLD and int(run.progress.owed.get("stone", 0)) - int(owed_before.get("stone", 0)) == SITES.ORE_STONE, "finds are owed to the village")
+	var loot: Dictionary = run.progress.owed.duplicate()
 
 	# The Ash Lord.
 	var boss = BOSS.new()
@@ -190,7 +235,7 @@ func _run() -> void:
 	run.end_fight()
 	run.progress.artifacts.clear()
 	run.progress.victories = 0
-	run.progress.owed = {}
+	run.progress.owed = loot.duplicate()
 	run.travel_to(run.gen.arena_centre() + Vector2(0, 15))
 	run.hero["health"] = run.hero["max"]
 	var careful: Dictionary = _fight(run, true)
@@ -205,7 +250,7 @@ func _run() -> void:
 	_fight(run, true)
 	_check(run.progress.victories == 2, "the challenge can be repeated")
 	var owed: int = run.progress.owed.get("gold", 0)
-	_check(owed == PROGRESS.FIRST_REWARD["gold"] + PROGRESS.REPEAT_REWARD["gold"], "first and repeat rewards (%d)" % owed)
+	_check(owed == PROGRESS.FIRST_REWARD["gold"] + PROGRESS.REPEAT_REWARD["gold"] + int(loot.get("gold", 0)), "first and repeat rewards (%d)" % owed)
 
 	# Home again, with the loot; everything is saved.
 	var gold: int = world.gold
@@ -215,7 +260,7 @@ func _run() -> void:
 	_check(world.gold == gold + owed, "the loot reaches the village once")
 	var reloaded = PROGRESS.new()
 	reloaded.load_state()
-	_check(reloaded.victories == 2 and reloaded.artifacts.has("ashen") and reloaded.researched.has("ashen") and reloaded.owed.is_empty() and reloaded.position != null, "progress survives a reload")
+	_check(reloaded.victories == 2 and reloaded.artifacts.has("ashen") and reloaded.researched.has("ashen") and reloaded.owed.is_empty() and reloaded.altars.size() == 3 and reloaded.lore.size() >= 1 and reloaded.position != null, "progress survives a reload")
 	_clear_saves()
 	print("BOSS WORLD TEST: failures=%d" % failures)
 	quit(1 if failures > 0 else 0)

@@ -858,6 +858,7 @@ func start_expedition() -> void:
     expedition.world_seed = LAYOUT.SEED
     expedition.soldiers = military.soldiers().size()
     expedition.difficulty = empire_difficulty()
+    expedition.quality = quality.level
     expedition.left.connect(end_expedition)
     hidden_layers = find_children("*", "CanvasLayer", true, false).filter(func(layer): return layer.visible)
     for layer in hidden_layers:

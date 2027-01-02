@@ -4,6 +4,8 @@ extends Node3D
 
 const REGIONS = preload("res://scripts/expedition/regions.gd")
 const MODELS = preload("res://scripts/expedition/models.gd")
+const PROPS = preload("res://scripts/expedition/ashen/props.gd")
+const GROUND = preload("res://scripts/expedition/ashen/ground.gdshader")
 const CHUNK := 96.0
 const NEAR := 1 # rings of detailed chunks
 const FAR := 4 # rings in total
@@ -15,12 +17,25 @@ var origin := Vector2i.ZERO # global metres of the local zero point
 var chunks := {} # Vector2i -> {node, detailed, obstacles, lava, shelters}
 var pending: Array = []
 var centre := Vector2i(2147483647, 0)
-var ground: StandardMaterial3D
+var ground: ShaderMaterial
 
 func _init() -> void:
-	ground = StandardMaterial3D.new()
-	ground.vertex_color_use_as_albedo = true
-	ground.roughness = 1.0
+	ground = ShaderMaterial.new()
+	ground.shader = GROUND
+	ground.set_shader_parameter("grain", grain())
+
+static func grain() -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 11
+	noise.frequency = 0.035
+	noise.fractal_octaves = 4
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	return texture
 
 static func chunk_of(global: Vector2) -> Vector2i:
 	return Vector2i(floori(global.x / CHUNK), floori(global.y / CHUNK))
@@ -51,6 +66,8 @@ func update(global: Vector2, budget: int = 1) -> void:
 
 func shift(by: Vector2i) -> void:
 	origin += by
+	# The ground pattern stays put while the scene moves under it.
+	ground.set_shader_parameter("world_shift", Vector2(origin))
 	for entry in chunks.values():
 		entry["node"].position -= Vector3(by.x, 0, by.y)
 
@@ -84,7 +101,9 @@ func _build(key: Vector2i, detailed: bool) -> void:
 			var h := heights[at]
 			vertices.append(Vector3(i * step, h, j * step))
 			normals.append(Vector3(heights[at - 1] - heights[at + 1], 2.0 * step, heights[at - row] - heights[at + row]).normalized())
-			colours.append(gen.colour(x0 + i * step, z0 + j * step, h))
+			var shade: Color = gen.colour(x0 + i * step, z0 + j * step, h)
+			shade.a = 1.0 - float(gen.lava(x0 + i * step, z0 + j * step))
+			colours.append(shade)
 	for j in range(cells):
 		for i in range(cells):
 			var a := j * (cells + 1) + i
@@ -103,7 +122,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	land.mesh = mesh
 	land.material_override = ground
 	node.add_child(land)
-	var entry := {"node": node, "detailed": detailed, "obstacles": [], "lava": [], "shelters": []}
+	var entry := {"node": node, "detailed": detailed, "obstacles": [], "shelters": []}
 	chunks[key] = entry
 	if detailed:
 		_scenery(key, entry)
@@ -133,37 +152,52 @@ func _scenery(key: Vector2i, entry: Dictionary) -> void:
 	var node: Node3D = entry["node"]
 	var region := REGIONS.index_at(x0 + CHUNK / 2, z0 + CHUNK / 2)
 	var ashen := region == 0
-	var spots := {"rock": [], "tree": []}
-	for i in range(46):
+	var spots := {}
+	for i in range(70):
 		var local := Vector2(rng.randf() * CHUNK, rng.randf() * CHUNK)
 		var global := Vector2(x0, z0) + local
-		var kind := "rock" if i < 20 else "tree"
 		var size := rng.randf_range(0.6, 1.7)
-		if global.distance_to(gen.arena_centre()) < gen.ARENA_RADIUS + 8.0 or global.distance_to(gen.camp_centre()) < 18.0:
+		var kind := "rock" if i < 26 else ("tree" if i < 44 else ("basalt" if i < 49 else "pebble"))
+		if not ashen and (kind == "basalt" or i >= 44):
 			continue
+		if not _free(global, 4.0):
+			continue
+		if kind == "pebble":
+			size *= 0.3
+		var key_name := "%s%d" % [kind, i % 3]
+		if not spots.has(key_name):
+			spots[key_name] = []
 		var at := Vector3(local.x, gen.height(global.x, global.y), local.y)
-		spots[kind].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at))
-		entry["obstacles"].append({"at": global, "radius": (0.7 if kind == "rock" else 0.3) * size})
-	var leaf := MODELS.CHAR if ashen else (REGIONS.LIST[region]["high"] as Color if region >= 0 else Color(0.2, 0.42, 0.18))
-	_scatter(node, MODELS.cylinder(0.25, 0.9, 1.0, 5), spots["rock"], MODELS.STONE, Vector3(0, 0.4, 0))
-	_scatter(node, MODELS.cylinder(0.0 if not ashen else 0.06, 0.28 if ashen else 0.8, 3.0, 5), spots["tree"], leaf, Vector3(0, 1.5, 0))
+		spots[key_name].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at))
+		if kind != "pebble":
+			entry["obstacles"].append({"at": global, "radius": {"rock": 0.8, "tree": 0.35, "basalt": 1.4}[kind] * size})
+	var leaf := PROPS.DARK if ashen else (REGIONS.LIST[region]["high"] as Color if region >= 0 else Color(0.2, 0.42, 0.18))
+	for key_name in spots:
+		var variant := int(key_name.right(1))
+		if key_name.begins_with("tree"):
+			var mesh: Mesh = PROPS.tree(variant) if ashen else MODELS.cylinder(0.0, 0.8, 3.0, 6)
+			_scatter(node, mesh, spots[key_name], leaf, Vector3.ZERO if ashen else Vector3(0, 1.5, 0))
+		elif key_name.begins_with("basalt"):
+			_scatter(node, PROPS.basalt(), spots[key_name], PROPS.ASH_STONE.darkened(0.25), Vector3(0, -0.2, 0))
+		else:
+			_scatter(node, PROPS.rock(variant), spots[key_name], PROPS.ASH_STONE if ashen else MODELS.STONE, Vector3.ZERO)
 	if not ashen:
 		return
-	for i in range(rng.randi_range(2, 5)):
-		var local := Vector2(rng.randf_range(8, CHUNK - 8), rng.randf_range(8, CHUNK - 8))
-		var global := Vector2(x0, z0) + local
-		var radius := rng.randf_range(2.0, 4.5)
-		if global.distance_to(gen.arena_centre()) < gen.ARENA_RADIUS + 10.0 or global.distance_to(gen.camp_centre()) < 22.0:
-			continue
-		var at := Vector3(local.x, gen.height(global.x, global.y) + 0.12, local.y)
-		MODELS.part(node, MODELS.cylinder(radius, radius + 0.5, 0.25, 12), at, MODELS.EMBER, 1.5)
-		entry["lava"].append({"at": global, "radius": radius})
+	var remains := Vector2(rng.randf_range(10, CHUNK - 10), rng.randf_range(10, CHUNK - 10))
+	if rng.randf() < 0.3 and _free(Vector2(x0, z0) + remains, 8.0):
+		PROPS.bones(node, Vector3(remains.x, gen.height(x0 + remains.x, z0 + remains.y), remains.y), rng.randf() * TAU)
 	# One ruined hall in about every third chunk; it shelters from ash storms.
 	if rng.randf() < 0.34:
 		var local := Vector2(rng.randf_range(20, CHUNK - 20), rng.randf_range(20, CHUNK - 20))
 		var global := Vector2(x0, z0) + local
-		if global.distance_to(gen.arena_centre()) > gen.ARENA_RADIUS + 25.0:
+		if _free(global, 22.0):
 			ruin(node, entry, global, local, rng)
+
+# Room for scenery: off the lava and away from every built place.
+func _free(global: Vector2, room: float) -> bool:
+	if gen.lava(global.x, global.y) > 0.1:
+		return false
+	return gen.flats.all(func(flat): return global.distance_to(flat["centre"]) > float(flat["radius"]) + room)
 
 func ruin(node: Node3D, entry: Dictionary, global: Vector2, local: Vector2, rng: RandomNumberGenerator) -> void:
 	var floor_y: float = gen.height(global.x, global.y)
@@ -176,6 +210,12 @@ func ruin(node: Node3D, entry: Dictionary, global: Vector2, local: Vector2, rng:
 	MODELS.part(node, MODELS.box(Vector3(12, 3.0, 0.8)), Vector3(local.x, floor_y + 1.5, local.y - 5.4), MODELS.STONE)
 	for i in range(5):
 		entry["obstacles"].append({"at": global + Vector2(-4.8 + i * 2.4, -5.4), "radius": 1.2})
+	# A broken arch in front of the hall and one fallen column.
+	for side in [-2.2, 2.2]:
+		MODELS.part(node, MODELS.box(Vector3(1.0, 4.6, 1.0)), Vector3(local.x + side, floor_y + 2.3, local.y + 6.0), MODELS.STONE)
+		entry["obstacles"].append({"at": global + Vector2(side, 6.0), "radius": 0.8})
+	MODELS.part(node, MODELS.box(Vector3(5.4, 0.8, 1.2)), Vector3(local.x, floor_y + 4.9, local.y + 6.0), Color(0.3, 0.25, 0.23), 0.0, Vector3(0, 0, 0.07))
+	MODELS.part(node, MODELS.cylinder(0.55, 0.6, 5.0), Vector3(local.x + 8.0, floor_y + 0.5, local.y + 1.0), Color(0.34, 0.29, 0.26), 0.0, Vector3(PI / 2.0, 0.4, 0))
 	entry["shelters"].append({"at": global, "radius": 7.0})
 
 func _scatter(parent: Node3D, mesh: Mesh, transforms: Array, colour: Color, lift: Vector3) -> void:

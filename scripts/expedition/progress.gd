@@ -15,6 +15,9 @@ var researched: Array = []
 var discovered: Array = []
 var artifacts: Array = []
 var victories := 0
+var altars: Array = []
+var lore: Array = []
+var chests: Array = []
 var owed := {} # rewards not yet carried home
 var position: Variant = null # [x, z] in global metres
 
@@ -24,6 +27,9 @@ func load_state() -> void:
 	discovered = state.get("discovered", []).filter(func(id): return id is String)
 	artifacts = state.get("artifacts", []).filter(func(id): return id is String)
 	victories = maxi(0, int(state.get("victories", 0)))
+	altars = state.get("altars", []).filter(func(id): return id is String)
+	lore = state.get("lore", []).filter(func(id): return id is String)
+	chests = state.get("chests", []).filter(func(id): return id is String)
 	owed = {}
 	for resource in state.get("owed", {}):
 		if resource in ["gold", "wood", "food", "stone"]:
@@ -33,7 +39,7 @@ func load_state() -> void:
 
 func save_state() -> bool:
 	return SAVE_CODEC.save(SAVE_ID, SAVE_ROLE, {"researched": researched, "discovered": discovered,
-		"artifacts": artifacts, "victories": victories, "owed": owed, "position": position})
+		"artifacts": artifacts, "victories": victories, "altars": altars, "lore": lore, "chests": chests, "owed": owed, "position": position})
 
 func discover(index: int) -> bool:
 	if index == REGIONS.HOME or discovered.has(REGIONS.LIST[index]["id"]):

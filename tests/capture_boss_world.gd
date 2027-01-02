@@ -38,7 +38,18 @@ func _run() -> void:
 	await process_frame
 	run = world.expedition
 	run.set_process(false)
-	await _photo("camp", 0.5)
+	await _photo("camp", 0.8)
+	var altar: Dictionary = run.sites.get_entry("altar_west")
+	run.travel_to(altar["global"] + Vector2(3, 19))
+	await _photo("altar", 1.2)
+	run._clear_creatures()
+	run.progress.altars.append("altar_west")
+	run.sites.refresh(run.progress)
+	run.travel_to(run.sites.get_entry("village")["global"] + Vector2(2, 14))
+	run._clear_creatures()
+	await _photo("village", 0.6)
+	run.travel_to(run.sites.get_entry("ore_south")["global"] + Vector2(0, 6))
+	await _photo("ore", 0.6)
 	run.travel_to(run.gen.arena_centre() + Vector2(120, 200))
 	run.weather = "storm"
 	run.weather_clock = 100.0
@@ -48,7 +59,7 @@ func _run() -> void:
 	run.weather = "calm"
 	run.travel_to(run.gen.arena_centre() + Vector2(0, 17))
 	run.begin_fight()
-	await _photo("boss", 3.0)
+	await _photo("boss", 3.4)
 	run.damage_lord(run.mind.max_health * 0.7)
 	await _photo("boss_phase3", 3.2)
 	run.travel_to(REGIONS.point(1, 30000.0))

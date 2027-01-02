@@ -3,6 +3,7 @@ extends RefCounted
 # nothing has to be stored and neighbouring chunks always agree.
 
 const REGIONS = preload("res://scripts/expedition/regions.gd")
+const SITES = preload("res://scripts/expedition/ashen/sites.gd")
 const ARENA_DISTANCE := 3800.0
 const ARENA_RADIUS := 32.0
 const CAMP_DISTANCE := 3650.0
@@ -12,6 +13,7 @@ var world_seed := 0
 var hills := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
 var flats: Array = [] # {centre, radius, height}
+var rivers := FastNoiseLite.new()
 
 func setup(value: int) -> void:
 	world_seed = value
@@ -19,8 +21,10 @@ func setup(value: int) -> void:
 	hills.frequency = 0.004
 	detail.seed = value + 1
 	detail.frequency = 0.035
+	rivers.seed = value + 2
+	rivers.frequency = 0.0055
 	flats = []
-	for spot in [[arena_centre(), ARENA_RADIUS + 6.0], [camp_centre(), 16.0]]:
+	for spot in [[arena_centre(), ARENA_RADIUS + 6.0], [camp_centre(), 16.0]] + SITES.flat_spots(arena_centre()):
 		var centre: Vector2 = spot[0]
 		flats.append({"centre": centre, "radius": spot[1], "height": _wild_height(centre.x, centre.y)})
 
@@ -30,8 +34,24 @@ func arena_centre() -> Vector2:
 func camp_centre() -> Vector2:
 	return REGIONS.point(0, CAMP_DISTANCE)
 
+# How much of a lava river is here: 0 on firm ground, 1 in the middle.
+func lava(x: float, z: float) -> float:
+	var distance := sqrt(x * x + z * z)
+	if distance < REGIONS.HOME_RADIUS + 300.0 or REGIONS.index_at(x, z) != 0:
+		return 0.0
+	var amount := 1.0 - smoothstep(0.022, 0.07, absf(rivers.get_noise_2d(x, z)))
+	if amount <= 0.0:
+		return 0.0
+	# Rivers fade out before the borders and around every built place.
+	var turn := absf(wrapf(atan2(z, x) + PI / 2.0, -PI, PI))
+	amount *= smoothstep(REGIONS.sector() * 0.5, REGIONS.sector() * 0.4, turn)
+	for flat in flats:
+		amount *= smoothstep(float(flat["radius"]) + 4.0, float(flat["radius"]) + 22.0, Vector2(x, z).distance_to(flat["centre"]))
+	var on_road := Geometry2D.get_closest_point_to_segment(Vector2(x, z), camp_centre(), arena_centre())
+	return amount * smoothstep(20.0, 45.0, Vector2(x, z).distance_to(on_road))
+
 func height(x: float, z: float) -> float:
-	var result := _wild_height(x, z)
+	var result := _wild_height(x, z) - lava(x, z) * 1.4
 	for flat in flats:
 		var distance: float = Vector2(x, z).distance_to(flat["centre"])
 		if distance < float(flat["radius"]) + FLAT_BLEND:
