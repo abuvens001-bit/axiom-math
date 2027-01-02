@@ -144,6 +144,19 @@ static func _collect(node: Node3D, at: Transform3D, keep: Array, groups: Diction
 			orphan.transform = (child as Node3D).transform * orphan.transform
 		child.free()
 
+# A soft-edged cloud of smoke that always faces the camera.
+static func soft_puff(size: float, colour: Color) -> QuadMesh:
+	var holder := Node3D.new()
+	var glow := halo(holder, Vector3.ZERO, size, colour)
+	var quad := glow.mesh as QuadMesh
+	var material := glow.material_override as StandardMaterial3D
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.particles_anim_h_frames = 1
+	quad.material = material
+	holder.free()
+	return quad
+
 static func halo(parent: Node3D, at: Vector3, size: float, colour: Color) -> MeshInstance3D:
 	if _halo == null:
 		var gradient := Gradient.new()

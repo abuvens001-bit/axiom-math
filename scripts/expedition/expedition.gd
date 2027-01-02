@@ -769,7 +769,7 @@ func _make_sky() -> void:
 	fill.light_color = Color(0.6, 0.65, 1.0)
 	add_child(fill)
 	embers = _drift(90, Color(1.0, 0.55, 0.1, 0.9), 0.07, Vector3(0.3, 1.0, 0.1), 0.4, 1.8)
-	smoke = _drift(18, Color(0.08, 0.06, 0.06, 0.22), 1.6, Vector3(1.0, 0.25, 0.2), 0.8, 1.8)
+	smoke = _drift(18, Color(0.08, 0.06, 0.06, 0.18), 1.6, Vector3(1.0, 0.25, 0.2), 0.8, 1.8)
 	ash = CPUParticles3D.new()
 	ash.amount = 500 if quality != "low" else 160
 	ash.lifetime = 2.5
@@ -795,6 +795,9 @@ func _drift(amount: int, colour: Color, size: float, direction: Vector3, slow: f
 	cloud.local_coords = false
 	cloud.mesh = MODELS.ball(size / 2.0) if size > 0.5 else MODELS.box(Vector3.ONE * size)
 	cloud.material_override = MODELS.material(colour)
+	if size > 0.5:
+		cloud.mesh = PROPS.soft_puff(size * 2.0, colour)
+		cloud.material_override = null
 	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	cloud.emission_box_extents = Vector3(28, 2.5, 28)
 	cloud.direction = direction
