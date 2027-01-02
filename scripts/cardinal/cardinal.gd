@@ -7,6 +7,7 @@ const Gate = preload("res://scripts/cardinal/cardinal_gate.gd")
 const Policy = preload("res://scripts/cardinal/cardinal_policy.gd")
 const Library = preload("res://scripts/cardinal/cardinal_library.gd")
 const Memory = preload("res://scripts/cardinal/cardinal_memory.gd")
+const NeuralBrain = preload("res://scripts/cardinal/cardinal_neural_brain.gd")
 const Observer = preload("res://scripts/cardinal/cardinal_observer.gd")
 const World = preload("res://scripts/cardinal/cardinal_world.gd")
 const QUIET_TICKS := 6 # a breather between stories
@@ -17,6 +18,7 @@ const REACH := 7.0
 var world: Node3D
 var body = World.new()
 var memory = Memory.new()
+var neural_brain = NeuralBrain.new()
 var rng := RandomNumberGenerator.new()
 var enabled := true
 var arc := {} # the story being told
@@ -33,6 +35,7 @@ func setup(target: Node3D) -> void:
     world = target
     body.world = target
     rng.seed = int(target.LAYOUT.SEED) * 31 + 7
+    neural_brain.load_weights()
 
 func view() -> Dictionary:
     var seen: Dictionary = Observer.capture(world)
@@ -100,7 +103,7 @@ func candidates() -> Dictionary:
             continue
         if id == "neighbours" and neighbours >= 3:
             continue
-        var weight: float = memory.weight(id)
+        var weight: float = memory.weight(id) * float(learned_scores.get(id, 1.0))
         if id == "relief" and Policy.tier(seen) == "frail" and float(seen["food_days"]) < 3.0:
             weight += 3.0 # help comes first
         result[id] = weight
@@ -382,7 +385,7 @@ func report() -> Array:
             lines.append("Слабость: " + (Library.WEAKNESSES[arc["boss"]["weakness"]] if arc["known"] else "неизвестна, ищите святилище"))
         if body.has_boss():
             lines.append("Здоровье врага: %d из %d" % [int(body.boss.health), int(body.boss.stats["hp"])])
-    lines.append("Сложность боёв: %d%%, историй прожито: %d" % [int(round(memory.difficulty * 100)), memory.records.size()])
+    lines.append("Сложность боёв: %d%%, историй прожито: %d" % [int(round(memory.difficulty * 100)), memory.records.size()])\n    lines.append("Нейросеть CARDINAL: %s, обучающих эпизодов: %d" % ["активна" if neural_brain.ready else "ожидает обученные веса", neural_brain.trained_episodes])
     lines.append_array(chronicle.slice(-6))
     return lines
 
