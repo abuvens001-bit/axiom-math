@@ -12,6 +12,7 @@ const BOSS = preload("res://scripts/expedition/boss.gd")
 const BOSSES = preload("res://scripts/expedition/bosses.gd")
 const SCREEN_FIT = preload("res://scripts/entry/screen_fit.gd")
 const STICK = preload("res://scripts/expedition/stick.gd")
+const JUICE = preload("res://scripts/expedition/juice.gd")
 const BOSS_MODELS = preload("res://scripts/expedition/boss_models.gd")
 const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
 const NPC_VISUAL = preload("res://scripts/npc_visual.gd")
@@ -33,6 +34,16 @@ const GUARDS := ["warrior", "warrior", "warrior", "archer", "archer"]
 const MAX_CREATURES := 7
 const MAX_ESCORT := 8
 const HERO_HEALTH := 220.0
+# The hero's own blows: two quick cuts and a wide finisher.
+const COMBO := [
+	{"damage": 12.0, "wait": 0.28, "reach": 3.0, "push": 4.0},
+	{"damage": 14.0, "wait": 0.28, "reach": 3.0, "push": 4.0},
+	{"damage": 26.0, "wait": 0.6, "reach": 4.2, "push": 11.0},
+]
+const COMBO_WINDOW := 1.0
+const DODGE_SECONDS := 0.25
+const WINDUP := 0.45 # creatures draw back before they strike
+const BAR_HEIGHT := {"hound": 1.8, "brute": 3.3, "wisp": 2.7, "warrior": 2.4, "archer": 2.4}
 const STORM := {"calm": 50.0, "warning": 8.0, "storm": 22.0}
 const SHIFT_AT := 384.0
 
@@ -70,6 +81,23 @@ var lord: Variant = null # the boss actor while the fight lasts
 var mind
 var fight := 0 # region index of the arena in use
 var travel_panel: VBoxContainer
+var attack_button: Button
+var attack_cooldown := 0.0
+var attack_wait := 1.0
+var attack_buffer := 0.0 # a tap a moment early still counts
+var combo := 0
+var combo_left := 0.0
+var dodge_way := Vector2.DOWN
+var face_lock := 0.0
+var hitstop := 0.0
+var frame_delta := 0.0
+var dust_clock := 0.0
+var lead := Vector2.ZERO # the camera looks a little ahead
+var fov_kick := 0.0
+var dying: Array = [] # fallen creatures still toppling
+var hero_ghost: ProgressBar
+var boss_ghost: ProgressBar
+var banner_label: Label
 var dodge_button: Button
 var speed_index := 1
 var move_input := Vector2.ZERO
@@ -174,6 +202,10 @@ func travel_to(at: Vector2) -> void:
 	end_fight()
 	_clear_creatures()
 	_clear_effects()
+	for actor in [hero] + escorts:
+		actor["vel"] = Vector2.ZERO
+		actor["push"] = Vector2.ZERO
+	lead = Vector2.ZERO
 	_shift(Vector2i(at) - land.origin)
 	set_global(hero, at)
 	for i in range(escorts.size()):
@@ -189,6 +221,8 @@ func _shift(by: Vector2i) -> void:
 	land.shift(by)
 	for effect in effects:
 		effect["node"].position -= Vector3(by.x, 0, by.y)
+	for corpse in dying:
+		corpse["body"].position -= Vector3(by.x, 0, by.y)
 	camera.position -= Vector3(by.x, 0, by.y)
 
 func step(delta: float) -> void:
@@ -198,7 +232,10 @@ func step(delta: float) -> void:
 	message_clock -= delta
 	if message_clock <= 0.0:
 		message.text = ""
+	frame_delta = delta
+	_combat_clocks(delta)
 	_move_hero(delta)
+	_apply_push(hero, delta)
 	land.update(global_of(hero), 1)
 	var region: int = REGIONS.index_at(global_of(hero).x, global_of(hero).y)
 	if progress.discover(region):
@@ -213,6 +250,8 @@ func step(delta: float) -> void:
 	_creatures(delta, region)
 	_warnings(delta)
 	_hazards(delta)
+	_separate()
+	_dying(delta)
 	if float(hero["health"]) <= 0.0:
 		_fall()
 	if (hero["pos"] as Vector2).length() > SHIFT_AT:
@@ -233,18 +272,37 @@ func _move_hero(delta: float) -> void:
 		pace = minf(pace, 6.0) # no horses in the arena
 	if weather == "storm" and not sheltered():
 		pace *= 0.7
+	var velocity: Vector2 = hero.get("vel", Vector2.ZERO)
 	if dodge_time > 0.0:
-		pace = 14.0
-	hero["moving"] = input.length() > 0.1
-	if hero["moving"]:
-		var at: Vector2 = land.resolve(global_of(hero) + input * pace * delta, 0.4)
+		velocity = dodge_way * lerpf(9.0, 17.0, dodge_time / DODGE_SECONDS)
+	else:
+		var wanted := input * pace if input.length() > 0.1 else Vector2.ZERO
+		# A horse takes longer to get going and to stop than a person.
+		var grip := 20.0 if pace > 6.0 else 48.0
+		velocity = velocity.move_toward(wanted, grip * (1.0 if wanted != Vector2.ZERO else 1.3) * delta)
+	hero["vel"] = velocity
+	hero["moving"] = velocity.length() > 0.6
+	if velocity.length() > 0.01:
+		var from := global_of(hero)
+		var at: Vector2 = land.resolve(from + velocity * delta, 0.4)
 		set_global(hero, at.clamp(Vector2.ONE * (-REGIONS.HALF + 500.0), Vector2.ONE * (REGIONS.HALF - 500.0)))
-		hero["body"].rotation.y = atan2(-input.x, -input.y)
+		if face_lock <= 0.0 and input.length() > 0.1:
+			hero["face"] = atan2(-input.x, -input.y)
+	dust_clock -= delta
+	if dust_clock <= 0.0 and velocity.length() > 3.5:
+		dust_clock = 0.22
+		_dust(hero["body"].position, 4)
 
 func dodge() -> void:
 	if dodge_cooldown <= 0.0:
-		dodge_time = 0.25
+		var input := move_input.limit_length(1.0).rotated(-camera_yaw)
+		var face: float = hero.get("face", hero["body"].rotation.y)
+		# Standing still, the hero still rolls: the way he is looking.
+		dodge_way = input.normalized() if input.length() > 0.1 else Vector2(-sin(face), -cos(face))
+		dodge_time = DODGE_SECONDS
 		dodge_cooldown = 1.0
+		fov_kick = 5.0
+		_dust(hero["body"].position, 12)
 		sound.play("dodge", -8.0)
 
 func sheltered() -> bool:
@@ -406,7 +464,7 @@ func _arena(delta: float) -> void:
 		if creatures.size() < 3: # a few servants at a time
 			_tint(spawn(kind, global_of(lord) + Vector2.from_angle(rng.randf() * TAU) * 5.0)["body"], boss_colour())
 	var to: Vector2 = global_of(hero) - global_of(lord)
-	lord["body"].rotation.y = atan2(-to.x, -to.y)
+	lord["face"] = atan2(-to.x, -to.y)
 	lord["moving"] = to.length() > mind.REACH
 	if lord["moving"]:
 		set_global(lord, global_of(lord) + to.normalized() * (1.6 + mind.phase * 0.4) * delta)
@@ -438,6 +496,11 @@ func begin_fight(index: int = 0) -> void:
 	sound.play("roar", 0.0)
 	_burst(lord["body"].position + Vector3(0, 3, 0), boss_colour(), 80)
 	say("%s пробудился!" % REGIONS.LIST[index]["boss"])
+	banner(str(REGIONS.LIST[index]["boss"]), boss_colour())
+	_shockwave(lord["body"].position + Vector3(0, 0.3, 0), boss_colour(), 22.0)
+	boss_ghost.max_value = mind.max_health
+	boss_ghost.value = mind.health
+	boss_ghost.visible = true
 
 func end_fight() -> void:
 	if lord == null:
@@ -445,6 +508,7 @@ func end_fight() -> void:
 	_remove(lord)
 	lord = null
 	boss_bar.visible = false
+	boss_ghost.visible = false
 	boss_label.visible = false
 	boss_ready_clock = 6.0
 	for warning in warnings:
@@ -456,7 +520,11 @@ func damage_lord(amount: float) -> void:
 		return
 	if mind.hurt(amount):
 		say("Фаза %d: %s" % [mind.phase, mind.names[mind.phase - 1]])
-		lord["body"].scale = Vector3.ONE * (1.0 + 0.08 * (mind.phase - 1))
+		lord["size"] = 1.0 + 0.08 * (mind.phase - 1)
+		lord["body"].scale = Vector3.ONE * float(lord["size"])
+		banner("Фаза %d: %s" % [mind.phase, mind.names[mind.phase - 1]], boss_colour())
+		_shockwave(lord["body"].position + Vector3(0, 0.3, 0), boss_colour(), 16.0)
+		hitstop = 0.18
 		shake = 0.9
 		sound.play("roar", 0.0)
 		_burst(lord["body"].position + Vector3(0, 4, 0), boss_colour(), 90)
@@ -468,6 +536,9 @@ func damage_lord(amount: float) -> void:
 		sound.play("boom", 0.0)
 		sound.play("chime", 0.0)
 		_burst(lord["body"].position + Vector3(0, 3, 0), boss_colour(), 160)
+		banner("ПОБЕДА", Color(1.0, 0.85, 0.3))
+		_shockwave(lord["body"].position + Vector3(0, 0.3, 0), boss_colour(), 26.0)
+		hitstop = 0.35
 		end_fight()
 		_clear_creatures()
 		var prize := "Получено: %s." % region["reward"] + (" Урон армии +15%." if region["id"] == "ashen" else "")
@@ -482,6 +553,8 @@ func add_warning(warning: Dictionary) -> void:
 	meteor.scale = Vector3.ONE * 0.9
 	PROPS.halo(meteor, Vector3.ZERO, 4.0, Color(colour, 0.7))
 	meteor.visible = false
+	var rim := MODELS.part(node, JUICE.ring_mesh(), Vector3(0, 0.1, 0), colour.lightened(0.4), 2.0)
+	rim.scale = Vector3(float(warning["radius"]), 1.0, float(warning["radius"]))
 	add_child(node)
 	warnings.append({"at": warning["at"], "radius": warning["radius"], "left": warning["delay"], "delay": warning["delay"], "damage": warning["damage"], "node": node, "fill": fill, "meteor": meteor})
 
@@ -496,15 +569,18 @@ func _warnings(delta: float) -> void:
 		if float(warning["left"]) > 0.0:
 			continue
 		var landed: Vector3 = warning["node"].position
+		_shockwave(landed + Vector3(0, 0.2, 0), boss_colour(), float(warning["radius"]) * 1.15)
 		_burst(landed + Vector3(0, 0.5, 0), boss_colour(), 22)
 		shake = maxf(shake, 0.25)
 		sound.play("boom", -10.0)
 		for actor in [hero] + escorts:
 			if global_of(actor).distance_to(warning["at"]) < float(warning["radius"]):
 				if actor == hero and dodge_time > 0.0:
+					_number(hero["body"].position + Vector3(0, 1.6, 0), "Уклон!", Color(0.6, 0.95, 1.0))
 					continue
 				# Guards take less, so that a long fight does not strip the escort.
 				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.12)
+				_recoil(actor, warning["at"], 8.0)
 		warning["node"].queue_free()
 		warnings.erase(warning)
 
@@ -537,22 +613,153 @@ func _strike(actor: Dictionary, damage: float, reach: float, delta: float) -> vo
 	actor["cooldown"] = 0.7
 	damage *= progress.damage_scale()
 	actor["attack"] = 0.4
-	var body: Node3D = actor["body"]
 	var toward: Vector2 = global_of(target) - global_of(actor)
-	body.rotation.y = atan2(-toward.x, -toward.y)
-	var struck: Vector3 = target["body"].position + Vector3(0, 3.5 if lord != null and target == lord else 1.1, 0)
-	_burst(struck, Color(1.0, 0.7, 0.3), 6)
+	actor["face"] = atan2(-toward.x, -toward.y)
 	if actor == hero:
 		sound.play("hit", -8.0)
-		_number(struck, str(int(damage)))
+	_deal(actor, target, damage, 2.5, actor == hero)
+
+# One blow landing, from anyone: what it shows and what it costs.
+func _deal(actor: Dictionary, target: Dictionary, damage: float, push: float, numbered: bool, heavy: bool = false) -> void:
+	var struck: Vector3 = target["body"].position + Vector3(0, 3.5 if lord != null and target == lord else 1.1, 0)
+	_burst(struck, Color(1.0, 0.7, 0.3), 14 if heavy else 6)
+	if numbered:
+		_number(struck, str(int(damage)), Color(1.0, 0.55, 0.2) if heavy else Color(1.0, 0.85, 0.35), 1.6 if heavy else 1.0)
 	if lord != null and target == lord:
+		_flinch(lord, 0.06 if heavy else 0.03)
 		damage_lord(damage)
 		return
 	target["health"] = float(target["health"]) - damage
+	_recoil(target, global_of(actor), push)
 	if float(target["health"]) <= 0.0:
 		_burst(target["body"].position + Vector3(0, 1, 0), Color(0.35, 0.3, 0.3), 26)
 		creatures.erase(target)
-		_remove(target)
+		_topple(target, global_of(actor))
+		return
+	if not target.has("bar"):
+		target["bar"] = JUICE.health_bar(target["body"], BAR_HEIGHT.get(target.get("kind", ""), 2.4))
+	JUICE.set_bar(target["bar"], float(target["health"]) / float(target["max"]))
+
+# The attack button.
+func attack() -> void:
+	if attack_cooldown > 0.0:
+		attack_buffer = 0.25
+		return
+	attack_buffer = 0.0
+	combo = combo % COMBO.size() + 1 if combo_left > 0.0 else 1
+	combo_left = COMBO_WINDOW
+	var blow: Dictionary = COMBO[combo - 1]
+	attack_cooldown = blow["wait"]
+	attack_wait = blow["wait"]
+	hero["attack"] = 0.4
+	var here := global_of(hero)
+	var aim: Variant = _nearest(here, creatures, 7.0)
+	if aim == null and lord != null and here.distance_to(global_of(lord)) < 9.0:
+		aim = lord
+	var face: float = hero.get("face", hero["body"].rotation.y)
+	if aim != null:
+		var to: Vector2 = global_of(aim) - here
+		face = atan2(-to.x, -to.y)
+		if to.length() > (4.0 if lord != null and aim == lord else 2.0):
+			hero["push"] = to.normalized() * 7.0 # a short step into the blow
+	hero["face"] = face
+	hero["body"].rotation.y = face
+	face_lock = 0.3
+	var ahead := Vector2(-sin(face), -cos(face))
+	_slash(face, combo)
+	sound.play("swing", -6.0)
+	var landed := false
+	for target in _targets():
+		if not (creatures.has(target) or (lord != null and target == lord)):
+			continue # the fight ended on an earlier blow of this swing
+		var to: Vector2 = global_of(target) - here
+		var reach: float = float(blow["reach"]) + (2.5 if lord != null and target == lord else 0.0)
+		if to.length() > reach:
+			continue
+		if combo < COMBO.size() and to.length() > 1.5 and to.normalized().dot(ahead) < 0.2:
+			continue
+		landed = true
+		_deal(hero, target, float(blow["damage"]) * progress.damage_scale(), blow["push"], true, combo == COMBO.size())
+	if combo == COMBO.size():
+		_shockwave(hero["body"].position + Vector3(0, 0.3, 0), Color(1.0, 0.75, 0.3), float(blow["reach"]))
+	if landed:
+		sound.play("hit", -3.0)
+		hitstop = 0.09 if combo == COMBO.size() else 0.04
+		shake = maxf(shake, 0.4 if combo == COMBO.size() else 0.18)
+
+func _combat_clocks(delta: float) -> void:
+	attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	combo_left = maxf(0.0, combo_left - delta)
+	face_lock = maxf(0.0, face_lock - delta)
+	fov_kick = maxf(0.0, fov_kick - delta * 18.0)
+	attack_buffer -= delta
+	if attack_buffer > 0.0 and attack_cooldown <= 0.0:
+		attack()
+
+func _flinch(actor: Dictionary, squash: float) -> void:
+	actor["squash"] = maxf(float(actor.get("squash", 0.0)), squash)
+	actor["flash"] = 0.09
+	JUICE.tint(actor["body"], Color(1.0, 1.0, 1.0, 0.75))
+
+# Flinch and slide away from where the blow came from.
+func _recoil(actor: Dictionary, from: Vector2, push: float) -> void:
+	_flinch(actor, 0.18)
+	var away := global_of(actor) - from
+	actor["push"] = (away.normalized() if away.length() > 0.05 else Vector2.DOWN) * push
+
+func _apply_push(actor: Dictionary, delta: float) -> void:
+	var push: Vector2 = actor.get("push", Vector2.ZERO)
+	if push.length() < 0.1:
+		return
+	set_global(actor, land.resolve(global_of(actor) + push * delta, 0.3))
+	actor["push"] = push.move_toward(Vector2.ZERO, 40.0 * delta)
+
+# Nobody stands inside anybody else, and nobody stands inside a boss.
+func _separate() -> void:
+	var bodies: Array = [hero]
+	bodies.append_array(escorts)
+	bodies.append_array(creatures)
+	for i in range(bodies.size()):
+		for j in range(i + 1, bodies.size()):
+			var between: Vector2 = (bodies[j]["pos"] as Vector2) - (bodies[i]["pos"] as Vector2)
+			var overlap := 0.85 - between.length()
+			if overlap > 0.0:
+				var way := between.normalized() if between.length() > 0.01 else Vector2.from_angle(j * 2.4)
+				# The hero shoulders through; others give way to him.
+				var share := 0.15 if i == 0 else 0.5
+				bodies[i]["pos"] = (bodies[i]["pos"] as Vector2) - way * overlap * share
+				bodies[j]["pos"] = (bodies[j]["pos"] as Vector2) + way * overlap * (1.0 - share)
+		if lord != null:
+			var out: Vector2 = (bodies[i]["pos"] as Vector2) - (lord["pos"] as Vector2)
+			if out.length() < 2.0 and out.length() > 0.01:
+				bodies[i]["pos"] = (lord["pos"] as Vector2) + out.normalized() * 2.0
+
+# A beaten creature falls over and sinks instead of vanishing.
+func _topple(actor: Dictionary, from: Vector2) -> void:
+	var body: Node3D = actor["body"]
+	JUICE.tint(body, Color(1.0, 1.0, 1.0, 0.6))
+	if actor.has("bar"):
+		(actor["bar"] as MeshInstance3D).get_parent().visible = false
+	var away := (global_of(actor) - from).normalized()
+	dying.append({"body": body, "left": 0.6, "slide": away * 5.0})
+
+func _dying(delta: float) -> void:
+	for corpse in dying.duplicate():
+		corpse["left"] = float(corpse["left"]) - delta
+		var body: Node3D = corpse["body"]
+		var slide: Vector2 = corpse["slide"]
+		body.position += Vector3(slide.x, 0, slide.y) * delta
+		corpse["slide"] = slide.move_toward(Vector2.ZERO, 12.0 * delta)
+		body.rotation.x = minf(1.5, body.rotation.x + delta * 5.0)
+		if float(corpse["left"]) < 0.4:
+			JUICE.tint(body, Color(0, 0, 0, 0))
+		if float(corpse["left"]) < 0.25:
+			body.position.y -= delta * 1.5
+			body.scale = body.scale * maxf(0.0, 1.0 - delta * 3.0)
+		if float(corpse["left"]) <= 0.0:
+			remove_child(body)
+			body.queue_free()
+			dying.erase(corpse)
 
 func _escorts(delta: float) -> void:
 	_strike(hero, 22.0, 2.8, delta)
@@ -575,7 +782,8 @@ func _escorts(delta: float) -> void:
 			set_global(escort, goal)
 		elif escort["moving"]:
 			set_global(escort, land.resolve(at + to.limit_length(maxf(7.0, SPEEDS[speed_index][1]) * delta), 0.3))
-			escort["body"].rotation.y = atan2(-to.x, -to.y)
+			escort["face"] = atan2(-to.x, -to.y)
+		_apply_push(escort, delta)
 		_strike(escort, 13.0, 2.4, delta)
 		if float(escort["health"]) <= 0.0:
 			escorts.remove_at(i)
@@ -605,6 +813,8 @@ func _creatures(delta: float, region: int) -> void:
 			creatures.erase(creature)
 			_remove(creature)
 			continue
+		_apply_push(creature, delta)
+		at = global_of(creature)
 		var prey: Variant = _nearest(at, [hero] + escorts, 30.0)
 		creature["cooldown"] = maxf(0.0, float(creature["cooldown"]) - delta)
 		creature["moving"] = false
@@ -613,23 +823,38 @@ func _creatures(delta: float, region: int) -> void:
 			var back: Vector2 = (creature["home"] as Vector2) - at
 			if back.length() > 9.0:
 				creature["moving"] = true
-				creature["body"].rotation.y = atan2(-back.x, -back.y)
+				creature["face"] = atan2(-back.x, -back.y)
 				set_global(creature, at + back.normalized() * float(stats["speed"]) * delta)
 			continue
 		if prey == null:
 			continue
 		var to: Vector2 = global_of(prey) - at
-		creature["body"].rotation.y = atan2(-to.x, -to.y)
-		if to.length() > float(stats["reach"]):
+		creature["face"] = atan2(-to.x, -to.y)
+		if float(creature.get("windup", 0.0)) > 0.0:
+			creature["windup"] = float(creature["windup"]) - delta
+			if float(creature["windup"]) <= 0.0:
+				_creature_blow(creature, prey, stats)
+		elif to.length() > float(stats["reach"]):
 			creature["moving"] = true
 			set_global(creature, land.resolve(at + to.normalized() * float(stats["speed"]) * delta, 0.4))
 		elif float(creature["cooldown"]) <= 0.0:
-			creature["cooldown"] = 1.4
-			creature["attack"] = 0.4
-			if float(stats["reach"]) > 5.0:
-				_bolt(creature["body"].position + Vector3(0, 1.5, 0), prey["body"].position + Vector3(0, 1.1, 0))
-			if not (prey == hero and dodge_time > 0.0):
-				prey["health"] = float(prey["health"]) - float(stats["damage"]) * difficulty
+			creature["windup"] = WINDUP
+			creature["flash"] = WINDUP
+			JUICE.tint(creature["body"], Color(1.0, 0.45, 0.05, 0.45))
+
+# The strike at the end of a wind-up: stepping away or dodging avoids it.
+func _creature_blow(creature: Dictionary, prey: Dictionary, stats: Dictionary) -> void:
+	creature["cooldown"] = 1.4 - WINDUP
+	creature["attack"] = 0.4
+	if global_of(creature).distance_to(global_of(prey)) > float(stats["reach"]) + 0.8:
+		return
+	if float(stats["reach"]) > 5.0:
+		_bolt(creature["body"].position + Vector3(0, 1.5, 0), prey["body"].position + Vector3(0, 1.1, 0))
+	if prey == hero and dodge_time > 0.0:
+		_number(hero["body"].position + Vector3(0, 1.6, 0), "Уклон!", Color(0.6, 0.95, 1.0))
+		return
+	prey["health"] = float(prey["health"]) - float(stats["damage"]) * difficulty
+	_recoil(prey, global_of(creature), 3.0)
 
 func _hazards(delta: float) -> void:
 	var under := global_of(hero)
@@ -671,6 +896,14 @@ func _effects(delta: float) -> void:
 	for effect in effects.duplicate():
 		effect["left"] -= delta
 		effect["node"].position += (effect["velocity"] as Vector3) * delta
+		if effect.has("grow"):
+			var done := clampf(1.0 - float(effect["left"]) / float(effect["life"]), 0.0, 1.0)
+			var eased := 1.0 - pow(1.0 - done, 3.0)
+			effect["node"].scale = Vector3.ONE * lerpf(effect["grow"].x, effect["grow"].y, eased)
+			if effect.has("fade"):
+				var material: StandardMaterial3D = effect["fade"]
+				material.albedo_color.a = float(effect["alpha"]) * (1.0 - done)
+			effect["node"].rotation.y += float(effect.get("spin", 0.0)) * delta
 		if float(effect["left"]) <= 0.0:
 			effect["node"].queue_free()
 			effects.erase(effect)
@@ -679,8 +912,39 @@ func _clear_effects() -> void:
 	for effect in effects:
 		effect["node"].queue_free()
 	effects = []
+	for corpse in dying:
+		remove_child(corpse["body"])
+		corpse["body"].queue_free()
+	dying = []
 
-func _burst(at: Vector3, colour: Color, count: int) -> void:
+# An effect that grows from one size to another and may fade on the way.
+func _growing(mesh: Mesh, at: Vector3, colour: Color, life: float, grow: Vector2, spin: float = 0.0, turn: float = 0.0) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	var material := JUICE.glow(colour)
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.rotation.y = turn
+	node.scale = Vector3.ONE * grow.x
+	_effect(node, at, life)
+	effects.back().merge({"life": life, "grow": grow, "fade": material, "alpha": colour.a, "spin": spin})
+
+func _shockwave(at: Vector3, colour: Color, radius: float) -> void:
+	_growing(JUICE.ring_mesh(), at, Color(colour.lightened(0.3), 0.9), 0.35, Vector2(0.3, radius))
+
+# The three cuts of the combo swing right, left, then wide.
+func _slash(face: float, step_of_combo: int) -> void:
+	var side := -1.0 if step_of_combo == 2 else 1.0
+	var big := step_of_combo == COMBO.size()
+	var colour := Color(1.0, 0.6, 0.15, 0.85) if big else Color(1.0, 0.95, 0.8, 0.75)
+	_growing(JUICE.slash_mesh(), hero["body"].position + Vector3(0, 1.1 if step_of_combo != 2 else 1.4, 0), colour, 0.18, Vector2(0.8, 1.5 if big else 1.1), side * (9.0 if big else 6.0), face - side * 0.5)
+
+func _dust(at: Vector3, count: int) -> void:
+	if effects.size() > 30 or quality == "low":
+		return
+	_burst(at + Vector3(0, 0.1, 0), Color(0.55, 0.48, 0.42), count, 0.35)
+
+func _burst(at: Vector3, colour: Color, count: int, force: float = 1.0) -> void:
 	if effects.size() > 40:
 		return
 	var sparks := CPUParticles3D.new()
@@ -692,22 +956,26 @@ func _burst(at: Vector3, colour: Color, count: int) -> void:
 	sparks.material_override = MODELS.material(colour, 2.0)
 	sparks.direction = Vector3.UP
 	sparks.spread = 80.0
-	sparks.initial_velocity_min = 3.0
-	sparks.initial_velocity_max = 8.0
+	sparks.initial_velocity_min = 3.0 * force
+	sparks.initial_velocity_max = 8.0 * force
 	sparks.gravity = Vector3(0, -14, 0)
 	_effect(sparks, at, 1.0)
 	sparks.emitting = true
 
-func _number(at: Vector3, text: String) -> void:
+func _number(at: Vector3, text: String, colour: Color = Color(1.0, 0.85, 0.35), size: float = 1.0) -> void:
+	if effects.size() > 60:
+		return
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 56
 	label.outline_size = 14
-	label.modulate = Color(1.0, 0.85, 0.35)
+	label.modulate = colour
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.pixel_size = 0.012
 	_effect(label, at + Vector3(rng.randf_range(-0.5, 0.5), 0.8, 0), 0.7, Vector3(0, 2.2, 0))
+	# It pops in large and settles.
+	effects.back().merge({"life": 0.7, "grow": Vector2(size * 1.9, size)})
 
 func _bolt(from: Vector3, to: Vector3) -> void:
 	var bolt := Node3D.new()
@@ -723,6 +991,7 @@ func _place(delta: float) -> void:
 		var body: Node3D = actor["body"]
 		var pos: Vector2 = actor["pos"]
 		body.position = Vector3(pos.x, gen.height(at.x, at.y), pos.y)
+		_pose(actor, body, delta)
 		actor["attack"] = maxf(0.0, float(actor.get("attack", 0.0)) - maxf(delta, 0.0))
 		if actor["anim"] != null:
 			var clip := "Walk" if actor["moving"] else ("Work" if float(actor["attack"]) > 0.0 else "Idle")
@@ -736,12 +1005,18 @@ func _place(delta: float) -> void:
 	var focus: Vector3 = hero["body"].position
 	var back := 24.0 if lord != null else 13.0
 	var offset := Vector3(0, back * (0.62 if lord != null else 0.46), back).rotated(Vector3.UP, camera_yaw)
+	var pace: Vector2 = hero.get("vel", Vector2.ZERO)
+	lead = lead.lerp(pace * 0.22, minf(1.0, delta * 3.0))
+	focus += Vector3(lead.x, 0, lead.y)
+	camera.fov = lerpf(camera.fov, 60.0 + clampf((pace.length() - 5.0) * 1.1, 0.0, 9.0) + fov_kick, minf(1.0, delta * 10.0))
 	var wanted := focus + offset
 	camera.position = wanted if delta <= 0.0 else camera.position.lerp(wanted, minf(1.0, delta * 6.0))
 	camera.look_at(focus + Vector3(0, 3.6, 0))
 	shake = maxf(0.0, shake - delta * 1.6)
-	camera.h_offset = sin(clock * 47.0) * shake * 0.35
-	camera.v_offset = cos(clock * 53.0) * shake * 0.35
+	# Small knocks stay small; big ones are felt.
+	var trauma := minf(shake * shake, 1.0)
+	camera.h_offset = (sin(clock * 47.0) + sin(clock * 83.0) * 0.5) * trauma * 0.4
+	camera.v_offset = (cos(clock * 53.0) + sin(clock * 97.0) * 0.5) * trauma * 0.4
 	ash.position = focus + Vector3(0, 9, 0)
 	embers.position = focus
 	smoke.position = focus
@@ -750,6 +1025,35 @@ func _place(delta: float) -> void:
 		var global: Vector2 = mark.get_meta("global")
 		var local := global - Vector2(land.origin)
 		mark.position = Vector3(local.x, gen.height(global.x, global.y), local.y)
+
+# Turning, squash, flash and lean, laid over whatever clip is playing.
+func _pose(actor: Dictionary, body: Node3D, delta: float) -> void:
+	if actor.has("face"):
+		body.rotation.y = float(actor["face"]) if delta <= 0.0 else lerp_angle(body.rotation.y, actor["face"], 1.0 - exp(-18.0 * delta))
+	var squash := float(actor.get("squash", 0.0))
+	actor["squash"] = squash * exp(-14.0 * delta)
+	var size := float(actor.get("size", 1.0))
+	body.scale = Vector3(size * (1.0 + squash * 0.6), size * (1.0 - squash), size * (1.0 + squash * 0.6))
+	if float(actor.get("flash", 0.0)) > 0.0:
+		actor["flash"] = float(actor["flash"]) - delta
+		if float(actor["flash"]) <= 0.0:
+			JUICE.tint(body, Color(0, 0, 0, 0))
+	var lean := 0.0
+	if actor == hero:
+		if dodge_time > 0.0:
+			lean = -0.6 * sin(PI * dodge_time / DODGE_SECONDS)
+		else:
+			lean = -minf(0.16, (actor.get("vel", Vector2.ZERO) as Vector2).length() * 0.016)
+	elif float(actor.get("windup", 0.0)) > 0.0:
+		lean = 0.35 * (1.0 - float(actor["windup"]) / WINDUP)
+	elif actor.has("kind"):
+		lean = -0.45 * sin(PI * float(actor.get("attack", 0.0)) / 0.4)
+	body.rotation.x = lean if delta <= 0.0 else lerpf(body.rotation.x, lean, minf(1.0, delta * 20.0))
+	if actor["anim"] == null and actor != lord:
+		if actor.get("kind", "") == "wisp":
+			body.position.y += sin(clock * 3.0 + float(body.get_instance_id() % 7)) * 0.2
+		elif actor["moving"]:
+			body.position.y += absf(sin(clock * 9.0)) * 0.09
 
 # Swinging legs and weapon arms for bodies built in code.
 func _animate(actor: Dictionary, body: Node3D) -> void:
@@ -934,6 +1238,17 @@ func _drift(amount: int, colour: Color, size: float, direction: Vector3, slow: f
 	add_child(cloud)
 	return cloud
 
+func banner(text: String, colour: Color) -> void:
+	banner_label.text = text
+	banner_label.add_theme_color_override("font_color", colour.lightened(0.35))
+	banner_label.pivot_offset = banner_label.size / 2.0
+	banner_label.scale = Vector2.ONE * 2.0
+	banner_label.modulate.a = 1.0
+	var tween := banner_label.create_tween()
+	tween.tween_property(banner_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(1.2)
+	tween.tween_property(banner_label, "modulate:a", 0.0, 0.5)
+
 func say(text: String, seconds: float = 5.0) -> void:
 	message.text = text
 	message_clock = seconds
@@ -945,6 +1260,7 @@ func _button(text: String, at: Vector2, size: Vector2, action: Callable) -> Butt
 	button.custom_minimum_size = size
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(action)
+	JUICE.bouncy(button)
 	hud.add_child(button)
 	return button
 
@@ -996,17 +1312,32 @@ func _make_hud() -> void:
 	message = _text(Vector2(240, 150), 800)
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hero_ghost = _bar(Vector2(20, 76), Vector2(320, 18), Color(1.0, 0.9, 0.7))
 	hero_bar = _bar(Vector2(20, 76), Vector2(320, 18), Color(0.2, 0.7, 0.3))
+	hero_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	boss_label = _text(Vector2(390, 84), 500)
 	boss_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.4))
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_ghost = _bar(Vector2(340, 116), Vector2(600, 24), Color(1.0, 0.85, 0.6))
+	boss_ghost.visible = false
 	boss_bar = _bar(Vector2(340, 116), Vector2(600, 24), Color(0.85, 0.22, 0.08))
+	boss_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	boss_bar.visible = false
 	boss_label.visible = false
 	_button("В деревню", Vector2(1110, 12), Vector2(154, 68), leave)
 	_button("В лагерь", Vector2(950, 12), Vector2(150, 68), func(): travel_to(gen.camp_centre()))
 	speed_button = _button(SPEEDS[speed_index][0], Vector2(930, 616), Vector2(150, 80), _next_speed)
 	dodge_button = _button("Уклон", Vector2(1100, 590), Vector2(160, 106), dodge)
+	attack_button = _button("Удар", Vector2(1100, 466), Vector2(160, 106), attack)
+	# It answers the moment the thumb lands, not when it lifts.
+	attack_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_cooldown_shade(dodge_button)
+	_cooldown_shade(attack_button)
+	banner_label = _text(Vector2(240, 230), 800)
+	banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	banner_label.add_theme_font_size_override("font_size", 44)
+	banner_label.add_theme_constant_override("outline_size", 10)
+	banner_label.modulate.a = 0.0
 	_button("Звук", Vector2(790, 12), Vector2(150, 68), func(): sound.toggle())
 	_button("Боссы", Vector2(1110, 272), Vector2(150, 72), func(): travel_panel.visible = not travel_panel.visible)
 	_make_travel_panel()
@@ -1016,6 +1347,17 @@ func _make_hud() -> void:
 	stick.run = self
 	stick.inset = edges.x
 	hud.add_child(stick)
+
+# A shade that drains off a button while it recharges.
+func _cooldown_shade(button: Button) -> void:
+	var shade := ColorRect.new()
+	shade.name = "Cooldown"
+	shade.color = Color(0, 0, 0, 0.45)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.anchor_right = 1.0
+	shade.anchor_bottom = 1.0
+	shade.anchor_top = 1.0
+	button.add_child(shade)
 
 func _make_travel_panel() -> void:
 	travel_panel = VBoxContainer.new()
@@ -1058,7 +1400,15 @@ func _update_hud(region: int) -> void:
 	minimap.queue_redraw()
 	hero_bar.max_value = hero["max"]
 	hero_bar.value = hero["health"]
+	if lost > 4.0:
+		_number(hero["body"].position + Vector3(0, 1.4, 0), "-%d" % int(lost), Color(1.0, 0.3, 0.25), 1.2)
+	hero_ghost.max_value = hero["max"]
+	hero_ghost.value = maxf(float(hero["health"]), move_toward(float(hero_ghost.value), float(hero["health"]), float(hero["max"]) * 0.45 * frame_delta))
+	(dodge_button.get_node("Cooldown") as ColorRect).anchor_top = 1.0 - clampf(dodge_cooldown, 0.0, 1.0)
+	(attack_button.get_node("Cooldown") as ColorRect).anchor_top = 1.0 - clampf(attack_cooldown / attack_wait, 0.0, 1.0)
+	attack_button.text = "Удар %s" % "•".repeat(combo) if combo_left > 0.0 else "Удар"
 	if lord != null:
+		boss_ghost.value = maxf(mind.health, move_toward(float(boss_ghost.value), mind.health, mind.max_health * 0.2 * frame_delta))
 		boss_bar.value = mind.health
 		boss_label.text = "%s · фаза %d из 3" % [REGIONS.LIST[fight]["boss"], mind.phase]
 
@@ -1090,14 +1440,23 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera_yaw -= event.relative.x * 0.006
 	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_SPACE:
 		dodge()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_J:
+		attack()
 
 func _input(event: InputEvent) -> void:
 	# A second finger does not press ordinary buttons, so dodge is handled here.
 	if event is InputEventScreenTouch and event.pressed and event.index > 0:
-		if dodge_button.get_global_rect().has_point(event.position):
+		if attack_button.get_global_rect().has_point(event.position):
+			attack()
+		elif dodge_button.get_global_rect().has_point(event.position):
 			dodge()
 		elif speed_button.get_global_rect().has_point(event.position):
 			_next_speed()
 
 func _process(delta: float) -> void:
-	step(minf(delta, 0.1))
+	delta = minf(delta, 0.1)
+	# A heavy blow holds the world still for a few frames.
+	if hitstop > 0.0:
+		hitstop -= delta
+		delta *= 0.08
+	step(delta)

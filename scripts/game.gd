@@ -13,6 +13,8 @@ const TERRAIN_SCRIPT = preload("res://scripts/terrain.gd")
 const VEGETATION_SCRIPT = preload("res://scripts/vegetation.gd")
 const QUALITY_SCRIPT = preload("res://scripts/quality.gd")
 const SCREEN_FIT = preload("res://scripts/entry/screen_fit.gd")
+const FEEL = preload("res://scripts/village_feel.gd")
+const JUICE = preload("res://scripts/expedition/juice.gd")
 const ECONOMY = preload("res://scripts/economy.gd")
 const MILITARY = preload("res://scripts/military.gd")
 const RESEARCH = preload("res://scripts/research.gd")
@@ -182,6 +184,7 @@ var rock_multimesh_instance: MultiMeshInstance3D
 var chat_log: Label
 var chat_input: LineEdit
 var chat_panel: PanelContainer # shown while someone is selected
+var feel # sounds, markers and other feedback
 var village_event := "daily_routine"
 var village_event_clock := 0.0
 var village_event_index := 0
@@ -242,6 +245,19 @@ func _ready() -> void:
     for panel in [build_menu] + command_ui.panels.values():
         panel.position.y = 154.0
     chat_panel.position.y = 154.0
+    feel = FEEL.new()
+    add_child(feel)
+    feel.setup(self, ui_layer)
+    var sound_button := Button.new()
+    sound_button.name = "SoundButton"
+    sound_button.text = "Звук"
+    sound_button.position = Vector2(1150, 14)
+    sound_button.custom_minimum_size = Vector2(116, 56)
+    sound_button.focus_mode = Control.FOCUS_NONE
+    sound_button.pressed.connect(feel.sound.toggle)
+    ui_layer.add_child(sound_button)
+    for button in ui_layer.find_children("*", "Button", true, false):
+        JUICE.bouncy(button)
     SCREEN_FIT.fit(ui_layer, SCREEN_FIT.insets(get_viewport().get_visible_rect().size.x))
 
 # Back button: closes an open menu or selection. True if there was one.
@@ -1488,6 +1504,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # A tap selects or orders, one finger drags the map, two fingers zoom.
 func _handle_touch(event: InputEventScreenTouch) -> void:
     if event.pressed:
+        feel.touched()
         if touches.is_empty():
             touch_travel = 0.0
             touch_is_gesture = false
@@ -1497,6 +1514,8 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
     elif touches.erase(event.index):
         if touches.is_empty() and not touch_is_gesture and not event.canceled:
             _select_or_move(event.position)
+        elif touches.is_empty() and not event.canceled:
+            feel.released()
 
 func _handle_drag(event: InputEventScreenDrag) -> void:
     if not touches.has(event.index):
@@ -1511,6 +1530,7 @@ func _handle_drag(event: InputEventScreenDrag) -> void:
         var shift := _ground_under(previous) - _ground_under(event.position)
         camera.position.x = clampf(camera.position.x + shift.x, -105.0, 105.0)
         camera.position.z = clampf(camera.position.z + shift.z, -95.0, 130.0)
+        feel.dragged(shift)
     elif touches.size() == 2:
         for index in touches:
             if index != event.index:
@@ -1573,11 +1593,14 @@ func _select_or_move(screen_pos: Vector2) -> void:
         hint_label.text = "Looking inside • Tap again to change the view" if collider.view_level > 0 else "Roof restored"
     elif not hit.is_empty() and selected_unit != null:
         selected_unit.set_destination(hit.position)
+        feel.marker(hit.position)
 
 func _move_selected(screen_pos: Vector2) -> void:
     if selected_unit == null: return
     var hit := _raycast(screen_pos)
-    if not hit.is_empty(): selected_unit.set_destination(hit.position)
+    if not hit.is_empty():
+        selected_unit.set_destination(hit.position)
+        feel.marker(hit.position)
 
 func _raycast(screen_pos: Vector2) -> Dictionary:
     var origin := camera.project_ray_origin(screen_pos)
@@ -1591,6 +1614,7 @@ func _set_selected(unit: Node3D) -> void:
     selected_unit = unit
     selected_unit.set_selected(true)
     chat_panel.visible = true
+    feel.selected(selected_unit)
     hint_label.text = "Selected %s • Tap ground to move or chat" % selected_unit.npc_role
     chat_log.text = "Выбран NPC: %s. Напиши ему." % selected_unit.npc_id
 
@@ -1673,6 +1697,7 @@ func begin_placement(kind: String) -> bool:
     var short: String = ECONOMY.missing(_stock(), kind)
     if not short.is_empty():
         hint_label.text = "Не хватает: " + short
+        feel.denied(hint_label)
         return false
     placing_kind = kind
     build_button.text = "Отменить стройку"
@@ -1697,20 +1722,24 @@ func upgrade_at(point: Vector3) -> bool:
                 target = building
     if target == null:
         hint_label.text = "Здесь нет вашей постройки"
+        feel.denied(hint_label)
         return false
     var kind: String = ECONOMY.kind_of(target)
     var level: int = ECONOMY.level_of(target)
     if not ECONOMY.upgradable(kind) or level >= ECONOMY.MAX_LEVEL:
         hint_label.text = "Эту постройку улучшить нельзя"
+        feel.denied(hint_label)
         return false
     var cost: Dictionary = ECONOMY.upgrade_cost(kind, level)
     var short: String = ECONOMY.shortfall(_stock(), cost)
     if not short.is_empty():
         hint_label.text = "Не хватает: " + short
+        feel.denied(hint_label)
         return false
     _pay(cost)
     target.set_meta("level", level + 1)
     _mark_level(target)
+    feel.upgraded(target)
     _assign_households()
     placing_kind = ""
     build_button.text = "Построить"
@@ -1784,6 +1813,7 @@ func place_building(kind: String, point: Vector3) -> bool:
         problem = "не хватает ресурсов"
     if not problem.is_empty():
         hint_label.text = "Нельзя построить: " + problem
+        feel.denied(hint_label)
         return false
     var spec: Dictionary = ECONOMY.KINDS[kind]
     var cost: Dictionary = spec["cost"]
@@ -1808,6 +1838,7 @@ func place_building(kind: String, point: Vector3) -> bool:
         # A wall runs across the line from the village to the spot.
         building.rotation.y = atan2(point.x, point.z)
     _add_player_building(building)
+    feel.built(building)
     _assign_households()
     placing_kind = ""
     build_button.text = "Построить"
@@ -1826,6 +1857,12 @@ func _add_player_building(building: Node3D) -> void:
         building.bake_static()
 
 func run_economy_tick() -> void:
+    var before := _stock()
+    _run_economy()
+    if feel != null:
+        feel.income(before, _stock())
+
+func _run_economy() -> void:
     var change: Dictionary = ECONOMY.income(buildings, units.size(), research.bonus(buildings))
     var foreign: Dictionary = realm.income()
     var worldly: Dictionary = cardinal.income()

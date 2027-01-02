@@ -3,6 +3,7 @@ extends Node
 
 const RATE := 22050
 static var _bank := {}
+static var silenced := false # one switch for the village and the expedition
 
 var players: Array = []
 var next := 0
@@ -19,6 +20,11 @@ static func bank() -> Dictionary:
 			"roar": _make(1.6, func(t, n): return (fmod(t * 70.0 + sin(t * 23.0) * 0.4, 1.0) - 0.5 + n * 0.5) * sin(PI * t / 1.6), rng, 0.25),
 			"chime": _make(1.1, func(t, _n): return (sin(TAU * 523.0 * t) + sin(TAU * 784.0 * t) * 0.6 + sin(TAU * 1046.0 * t) * 0.3) * exp(-t * 3.0) * 0.5, rng, 1.0),
 			"dodge": _make(0.25, func(t, n): return n * sin(PI * t / 0.25) * 0.6, rng, 0.2),
+			"swing": _make(0.18, func(t, n): return n * sin(PI * t / 0.18) * exp(-t * 6.0), rng, 0.35),
+			"tap": _make(0.08, func(t, _n): return sin(TAU * 660.0 * t) * exp(-t * 55.0), rng, 1.0),
+			"build": _make(0.5, func(t, n): return (sin(TAU * 110.0 * t) + n * 0.5) * exp(-fmod(t, 0.16) * 30.0), rng, 0.3),
+			"coin": _make(0.3, func(t, _n): return sin(TAU * (988.0 if t < 0.08 else 1319.0) * t) * exp(-t * 9.0), rng, 1.0),
+			"deny": _make(0.22, func(t, _n): return signf(sin(TAU * 140.0 * t)) * exp(-t * 9.0), rng, 0.2),
 			"wind": _make(4.0, func(t, n): return n * (0.65 + 0.35 * sin(TAU * t / 4.0)), rng, 0.04),
 		}
 		var loop: AudioStreamWAV = _bank["wind"]
@@ -58,9 +64,11 @@ func _ready() -> void:
 	wind.volume_db = -18.0
 	add_child(wind)
 	wind.play()
+	muted = silenced
+	wind.stream_paused = muted
 
 func play(name: String, volume_db: float = -6.0) -> void:
-	if muted:
+	if muted or silenced:
 		return
 	var player: AudioStreamPlayer = players[next]
 	next = (next + 1) % players.size()
@@ -70,4 +78,5 @@ func play(name: String, volume_db: float = -6.0) -> void:
 
 func toggle() -> void:
 	muted = not muted
+	silenced = muted
 	wind.stream_paused = muted

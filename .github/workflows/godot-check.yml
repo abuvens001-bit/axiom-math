@@ -116,6 +116,13 @@ jobs:
           godot --headless --path . -s res://tests/test_mobile_app.gd 2>&1 | tee mobile.log
           ! grep -E "SCRIPT ERROR|Parse Error" mobile.log
           grep -q "MOBILE APP TEST: failures=0" mobile.log
+      - name: Test combat, movement and feedback
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . -s res://tests/test_game_feel.gd 2>&1 | tee feel.log
+          ! grep -E "SCRIPT ERROR|Parse Error" feel.log
+          grep -q "GAME FEEL TEST: failures=0" feel.log
       - name: Validate terrain winding and population
         run: godot --headless --path . -s res://tests/test_terrain_rendering.gd
       - name: Validate that the world scripts parse

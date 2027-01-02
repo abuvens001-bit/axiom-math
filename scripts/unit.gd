@@ -274,13 +274,15 @@ func _physics_process(delta: float) -> void:
     last_navigation_action = action
 
     var previous_distance := goal_distance
-    velocity.x = move_direction.x * speed
-    velocity.z = move_direction.z * speed
+    # Gathers speed over a few frames instead of jumping to it.
+    var pace := Vector2(velocity.x, velocity.z).move_toward(Vector2(move_direction.x, move_direction.z) * speed, speed * 12.0 * delta)
+    velocity.x = pace.x
+    velocity.z = pace.y
     move_and_slide()
 
     var actual_motion := Vector3(velocity.x, 0.0, velocity.z)
     if actual_motion.length() > 0.08:
-        rotation.y = atan2(-actual_motion.x, -actual_motion.z)
+        rotation.y = lerp_angle(rotation.y, atan2(-actual_motion.x, -actual_motion.z), minf(1.0, delta * 14.0))
     _update_body_animation(actual_motion.length() > 0.15)
 
     var new_goal_distance := Vector2(destination.x - global_position.x, destination.z - global_position.z).length()
