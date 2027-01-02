@@ -15,9 +15,9 @@ const LIST := [
 	{"id": "sky", "title": "Небесные острова", "boss": "Небесный Дракон", "reward": "Небесное Ядро", "ready": false,
 		"colour": Color(0.5, 0.66, 0.62), "high": Color(0.8, 0.86, 0.9), "height": 26.0, "ridge": 0.8},
 	{"id": "swamp", "title": "Мёртвые болота", "boss": "Владыка Болот", "reward": "Сердце Болота", "ready": false,
-		"colour": Color(0.24, 0.27, 0.16), "high": Color(0.35, 0.33, 0.2), "height": 2.0, "ridge": 0.0},
+		"colour": Color(0.17, 0.2, 0.11), "high": Color(0.28, 0.29, 0.18), "height": 2.0, "ridge": 0.0},
 	{"id": "crystal", "title": "Кристальные глубины", "boss": "Кристальный Титан", "reward": "Ядро Титана", "ready": false,
-		"colour": Color(0.28, 0.24, 0.4), "high": Color(0.45, 0.62, 0.75), "height": 18.0, "ridge": 0.9},
+		"colour": Color(0.1, 0.13, 0.3), "high": Color(0.22, 0.34, 0.6), "height": 18.0, "ridge": 0.9},
 	{"id": "dark", "title": "Земли Вечной Тьмы", "boss": "Владыка Бездны", "reward": "Артефакт Бездны", "ready": false,
 		"colour": Color(0.08, 0.07, 0.11), "high": Color(0.18, 0.12, 0.24), "height": 16.0, "ridge": 0.7},
 ]

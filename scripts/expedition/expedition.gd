@@ -14,6 +14,7 @@ const PROPS = preload("res://scripts/expedition/ashen/props.gd")
 const SITES = preload("res://scripts/expedition/ashen/sites.gd")
 const SOUND = preload("res://scripts/expedition/ashen/sound.gd")
 const SKY = preload("res://scripts/expedition/ashen/sky.gdshader")
+const BIOMES = preload("res://scripts/expedition/biomes.gd")
 const MINIMAP = preload("res://scripts/expedition/minimap.gd")
 const SPEEDS := [["Шаг", 1.4], ["Бег", 5.0], ["Верхом", 12.0]]
 const CREATURES := {
@@ -77,6 +78,7 @@ var rng := RandomNumberGenerator.new()
 var camera: Camera3D
 var environment: Environment
 var ash: CPUParticles3D
+var motes: CPUParticles3D # the air of the other biomes
 var hud: CanvasLayer
 var info: Label
 var message: Label
@@ -252,16 +254,27 @@ func _weather(delta: float, region: int) -> void:
 	elif region > 0:
 		horizon = (REGIONS.LIST[region]["high"] as Color).darkened(0.2)
 		zenith = (REGIONS.LIST[region]["colour"] as Color).darkened(0.35)
+	var biome: Dictionary = {} if region < 0 else BIOMES.SKY.get(REGIONS.LIST[region]["id"], {})
+	if not biome.is_empty():
+		horizon = biome["horizon"]
+		zenith = biome["zenith"]
+		environment.fog_density = lerpf(environment.fog_density, biome["fog"], blend)
+	motes.emitting = not biome.is_empty()
+	if motes.emitting:
+		motes.material_override = MODELS.material(biome["motes"], 1.5)
+	environment.ambient_light_color = environment.ambient_light_color.lerp(biome.get("ambient", Color(0.62, 0.55, 0.68)), blend)
 	var seen: Color = environment.fog_light_color
 	seen = seen.lerp(horizon.darkened(0.15), blend)
 	environment.fog_light_color = seen
 	sky_material.set_shader_parameter("horizon", horizon)
 	sky_material.set_shader_parameter("zenith", zenith)
-	sky_material.set_shader_parameter("volcano", 0.0 if here or region != 0 else 1.0)
-	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else 0.25)
-	sun.light_color = Color(1.0, 0.74, 0.54) if region == 0 else Color(1.0, 0.95, 0.88)
+	sky_material.set_shader_parameter("volcano", 0.0 if here else (1.0 if region == 0 else float(biome.get("castle", 0.0))))
+	sky_material.set_shader_parameter("magic", float(biome.get("castle", 0.0)))
+	sky_material.set_shader_parameter("moon", float(biome.get("castle", 0.0)))
+	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else float(biome.get("smoke", 0.25)))
+	sun.light_color = Color(1.0, 0.74, 0.54) if region == 0 else biome.get("sun", Color(1.0, 0.95, 0.88))
 	# Snow and pale land need a smaller exposure than black ash.
-	environment.tonemap_exposure = lerpf(environment.tonemap_exposure, 0.95 if region == 0 else 0.6, blend)
+	environment.tonemap_exposure = lerpf(environment.tonemap_exposure, 0.95 if region == 0 else float(biome.get("exposure", 0.6)), blend)
 	sound.wind.volume_db = lerpf(sound.wind.volume_db, -7.0 if here else -20.0, blend)
 	if here and not sheltered() and lord == null:
 		hero["health"] = float(hero["health"]) - 3.0 * delta
@@ -798,6 +811,8 @@ func _make_sky() -> void:
 	ash.gravity = Vector3(0, -1.5, 0)
 	ash.emitting = false
 	add_child(ash)
+	motes = _drift(110, Color(0.6, 0.8, 1.0), 0.07, Vector3(0.2, 1, 0), 0.2, 0.7)
+	motes.emitting = false
 
 # Slow particles floating around the hero.
 func _drift(amount: int, colour: Color, size: float, direction: Vector3, slow: float, fast: float) -> CPUParticles3D:

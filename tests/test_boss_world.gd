@@ -253,6 +253,23 @@ func _run() -> void:
 	var owed: int = run.progress.owed.get("gold", 0)
 	_check(owed == PROGRESS.FIRST_REWARD["gold"] + PROGRESS.REPEAT_REWARD["gold"] + int(loot.get("gold", 0)), "first and repeat rewards (%d)" % owed)
 
+	# The swamp, crystal and dark biomes have their own ground, sky and scenery.
+	var returning: Vector2 = run.global_of(run.hero)
+	for index in [4, 5, 6]:
+		var id: String = REGIONS.LIST[index]["id"]
+		run.travel_to(REGIONS.point(index, 12000.0))
+		for i in range(40):
+			run.step(0.05)
+		var spot: Vector2 = run.global_of(run.hero)
+		var chunk: Dictionary = run.land.chunks[run.land.chunk_of(spot)]
+		var land := chunk["node"].get_child(0) as MeshInstance3D
+		_check(run.land.grounds.has(index) and land.material_override == run.land.grounds[index], id + " has its own ground")
+		_check(chunk["node"].get_child_count() > 3 and run.motes.emitting, id + " has scenery and air")
+		_check(run.gen.region_weight(spot.x, spot.y, index) > 0.99, id + " textures cover its heart")
+	var seam := REGIONS.direction(4).rotated(REGIONS.sector() / 2.0) * 12000.0
+	_check(run.gen.region_weight(seam.x, seam.y, 4) < 0.01 and run.gen.region_weight(seam.x, seam.y, 5) < 0.01, "biomes meet without a seam")
+	run.travel_to(returning)
+
 	# Home again, with the loot; everything is saved.
 	var gold: int = world.gold
 	run.leave()

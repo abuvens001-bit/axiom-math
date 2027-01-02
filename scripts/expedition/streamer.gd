@@ -7,6 +7,8 @@ const MODELS = preload("res://scripts/expedition/models.gd")
 const PROPS = preload("res://scripts/expedition/ashen/props.gd")
 const GROUND = preload("res://scripts/expedition/ashen/ground.gdshader")
 const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
+const BIOME_GROUND = preload("res://scripts/expedition/biome_ground.gdshader")
+const BIOMES = preload("res://scripts/expedition/biomes.gd")
 const CHUNK := 96.0
 const NEAR := 1 # rings of detailed chunks
 const FAR := 4 # rings in total
@@ -19,7 +21,8 @@ var chunks := {} # Vector2i -> {node, detailed, obstacles, lava, shelters}
 var pending: Array = []
 var solid: Array = [] # obstacles of built places, which never unload
 var centre := Vector2i(2147483647, 0)
-var ground: ShaderMaterial
+var ground: ShaderMaterial # the Ashen Lands and everything without its own
+var grounds := {} # region index -> ground material of that biome
 
 func _init() -> void:
 	ground = ShaderMaterial.new()
@@ -27,6 +30,19 @@ func _init() -> void:
 	ground.set_shader_parameter("grain", grain())
 	for layer in [["ash_tex", "ash_dirt"], ["ruined_tex", "ruined_ground"], ["land_tex", "boss_land"], ["molten_tex", "molten_rock"], ["lava_tex", "lava"]]:
 		ground.set_shader_parameter(layer[0], TEXTURES.get_texture(layer[1]))
+	for index in range(REGIONS.LIST.size()):
+		var id: String = REGIONS.LIST[index]["id"]
+		if not BIOMES.GROUND.has(id):
+			continue
+		var look: Dictionary = BIOMES.GROUND[id]
+		var material := ShaderMaterial.new()
+		material.shader = BIOME_GROUND
+		material.set_shader_parameter("grain", ground.get_shader_parameter("grain"))
+		for layer in ["ground_tex", "second_tex", "feature_tex"]:
+			material.set_shader_parameter(layer, TEXTURES.get_texture(look[layer]))
+		for value in ["pool_from", "glow", "pool_roughness"]:
+			material.set_shader_parameter(value, look[value])
+		grounds[index] = material
 
 static func grain() -> NoiseTexture2D:
 	var noise := FastNoiseLite.new()
@@ -74,7 +90,8 @@ func update(global: Vector2, budget: int = 1) -> void:
 func shift(by: Vector2i) -> void:
 	origin += by
 	# The ground pattern stays put while the scene moves under it.
-	ground.set_shader_parameter("world_shift", Vector2(origin))
+	for material in [ground] + grounds.values():
+		material.set_shader_parameter("world_shift", Vector2(origin))
 	for entry in chunks.values():
 		entry["node"].position -= Vector3(by.x, 0, by.y)
 
@@ -103,6 +120,8 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	var colours := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
+	var biome := REGIONS.index_at(x0 + CHUNK / 2, z0 + CHUNK / 2)
+	var own := biome if grounds.has(biome) else 0
 	for j in range(cells + 1):
 		for i in range(cells + 1):
 			var at := (j + 1) * row + i + 1
@@ -112,7 +131,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 			var shade: Color = gen.colour(x0 + i * step, z0 + j * step, h)
 			shade.a = 1.0 - float(gen.lava(x0 + i * step, z0 + j * step))
 			colours.append(shade)
-			uvs.append(Vector2(gen.ash_weight(x0 + i * step, z0 + j * step), 0))
+			uvs.append(Vector2(gen.region_weight(x0 + i * step, z0 + j * step, own), 0))
 	for j in range(cells):
 		for i in range(cells):
 			var a := j * (cells + 1) + i
@@ -130,7 +149,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var land := MeshInstance3D.new()
 	land.mesh = mesh
-	land.material_override = ground
+	land.material_override = grounds.get(own, ground)
 	node.add_child(land)
 	var entry := {"node": node, "detailed": detailed, "obstacles": [], "shelters": []}
 	chunks[key] = entry
@@ -164,6 +183,9 @@ func _scenery(key: Vector2i, entry: Dictionary) -> void:
 	var node: Node3D = entry["node"]
 	var region := REGIONS.index_at(x0 + CHUNK / 2, z0 + CHUNK / 2)
 	var ashen := region == 0
+	if grounds.has(region):
+		BIOMES.scenery(self, key, entry, str(REGIONS.LIST[region]["id"]), rng)
+		return
 	var spots := {}
 	for i in range(70):
 		var local := Vector2(rng.randf() * CHUNK, rng.randf() * CHUNK)

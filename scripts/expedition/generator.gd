@@ -100,8 +100,13 @@ func colour(x: float, z: float, at_height: float) -> Color:
 func in_arena(x: float, z: float) -> bool:
 	return Vector2(x, z).distance_to(arena_centre()) < ARENA_RADIUS
 
-# How much of the Ashen Lands is at this point, for the ground textures.
+# How much of a region's own look is at this point: none at its borders, so two
+# neighbouring ground materials always meet in the same plain colour.
+func region_weight(x: float, z: float, index: int) -> float:
+	var middle := REGIONS.direction(index).angle()
+	var turn := absf(wrapf(atan2(z, x) - middle, -PI, PI))
+	var inside := smoothstep(REGIONS.sector() * 0.5, REGIONS.sector() * 0.38, turn)
+	return inside * smoothstep(REGIONS.HOME_RADIUS, REGIONS.HOME_RADIUS + 400.0, Vector2(x, z).length())
+
 func ash_weight(x: float, z: float) -> float:
-	var turn := absf(wrapf(atan2(z, x) + PI / 2.0, -PI, PI))
-	var inside := smoothstep(REGIONS.sector() * 0.58, REGIONS.sector() * 0.42, turn)
-	return inside * smoothstep(REGIONS.HOME_RADIUS - 200.0, REGIONS.HOME_RADIUS + 200.0, Vector2(x, z).length())
+	return region_weight(x, z, 0)

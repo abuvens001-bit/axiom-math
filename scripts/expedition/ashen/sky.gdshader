@@ -5,6 +5,8 @@ uniform vec3 zenith : source_color = vec3(0.07, 0.05, 0.07);
 uniform vec3 horizon : source_color = vec3(0.55, 0.2, 0.09);
 uniform float volcano = 1.0;
 uniform float smoke = 0.7;
+uniform float magic = 0.0; // turns the fire of the sky violet
+uniform float moon = 0.0; // the red moon of the dark lands
 uniform sampler2D grain : filter_linear, repeat_enable;
 
 void sky() {
@@ -60,5 +62,14 @@ void sky() {
 		colour += vec3(1.6, 0.5, 0.08) * beam * volcano;
 		colour += vec3(0.5, 0.12, 0.03) * exp(-(side * side * 14.0 + h * h * 60.0)) * volcano;
 	}
-	COLOR = colour;
+	if (moon > 0.01 && EYEDIR.z < 0.0) {
+		vec2 away = vec2(atan(EYEDIR.x, -EYEDIR.z) - 0.27, EYEDIR.y - 0.13);
+		float disc = 1.0 - smoothstep(0.046, 0.05, length(away));
+		float face = 0.7 + texture(grain, away * 5.0).r * 0.5;
+		colour += vec3(0.5, 0.05, 0.08) * exp(-dot(away, away) * 160.0) * moon;
+		colour = mix(colour, vec3(1.25, 0.32, 0.36) * face, disc * moon);
+	}
+	vec3 violet = vec3(colour.r * 0.5, colour.g * 0.5, colour.r * 0.75 + colour.b);
+	float red_moon = 1.0 - smoothstep(0.05, 0.09, length(vec2(atan(EYEDIR.x, -EYEDIR.z) - 0.27, EYEDIR.y - 0.13)));
+	COLOR = mix(colour, violet, magic * (1.0 - red_moon * moon));
 }
