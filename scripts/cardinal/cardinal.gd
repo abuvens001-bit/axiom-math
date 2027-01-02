@@ -347,6 +347,10 @@ func _end(result: String, fought: bool) -> void:
     var before: int = int(arc.get("army", 0))
     var lost := 0.0 if before <= 0 else clampf(float(before - world.military.soldiers().size()) / before, 0.0, 1.0)
     memory.record(str(arc["id"]), result, lost if fought else 0.0, fought and bool(arc["fought"]))
+    var learning_reward := 1.0 if result == "won" else (-0.8 if result == "lost" else -0.35)
+    if fought and lost > 0.5:
+        learning_reward -= 0.5
+    neural_brain.learn(arc.get("neural_state", []), str(arc["id"]), learning_reward)
     arc = {}
     quiet = 0
     # Keep room: the oldest discovered places fade away.
