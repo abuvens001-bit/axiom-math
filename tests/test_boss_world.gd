@@ -270,6 +270,20 @@ func _run() -> void:
 	_check(run.gen.region_weight(seam.x, seam.y, 4) < 0.01 and run.gen.region_weight(seam.x, seam.y, 5) < 0.01, "biomes meet without a seam")
 	run.travel_to(returning)
 
+	# Phones draw the 3D picture smaller and a lighter world.
+	var quality = load("res://scripts/quality.gd")
+	_check(is_equal_approx(quality.render_scale("medium", true, 1080.0, 1.0), 720.0 / 1080.0), "a 1080-line phone renders 720 lines")
+	_check(quality.render_scale("low", true, 1440.0, 0.5) == quality.LOWEST_SCALE and quality.render_scale("high", false, 1080.0, 1.0) == 1.0, "the resolution stays within limits")
+	run.set_quality("medium")
+	_check(not run.sun.shadow_enabled and run.land.far < run.land.FAR, "medium drops shadows and the farthest ground")
+	run.travel_to(returning + Vector2(200, 0))
+	for i in range(100):
+		run.step(0.05)
+	var reach: int = (run.land.far * 2 + 1) * (run.land.far * 2 + 1)
+	_check(run.land.chunks.size() <= reach, "the shorter view keeps %d chunks" % run.land.chunks.size())
+	run.set_quality("high")
+	run.travel_to(returning)
+
 	# Home again, with the loot; everything is saved.
 	var gold: int = world.gold
 	run.leave()

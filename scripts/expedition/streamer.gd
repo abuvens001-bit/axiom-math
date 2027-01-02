@@ -21,6 +21,8 @@ var chunks := {} # Vector2i -> {node, detailed, obstacles, lava, shelters}
 var pending: Array = []
 var solid: Array = [] # obstacles of built places, which never unload
 var centre := Vector2i(2147483647, 0)
+var far := FAR
+var near_cells := NEAR_CELLS
 var ground: ShaderMaterial # the Ashen Lands and everything without its own
 var grounds := {} # region index -> ground material of that biome
 
@@ -60,8 +62,15 @@ static func grain() -> NoiseTexture2D:
 static func chunk_of(global: Vector2) -> Vector2i:
 	return Vector2i(floori(global.x / CHUNK), floori(global.y / CHUNK))
 
-func set_rich(on: bool) -> void:
-	ground.set_shader_parameter("rich", on)
+# Full detail, or a lighter world for phones: fewer ground layers, coarser
+# near ground and a shorter view (the fog hides the difference).
+func set_quality(full: bool) -> void:
+	ground.set_shader_parameter("rich", full)
+	near_cells = NEAR_CELLS if full else 24
+	var wanted := FAR if full else FAR - 1
+	if wanted != far:
+		far = wanted
+		centre = Vector2i(2147483647, 0) # look again at which chunks are needed
 
 func update(global: Vector2, budget: int = 1) -> void:
 	var now := chunk_of(global)
@@ -69,8 +78,8 @@ func update(global: Vector2, budget: int = 1) -> void:
 		centre = now
 		pending = []
 		var wanted := {}
-		for dz in range(-FAR, FAR + 1):
-			for dx in range(-FAR, FAR + 1):
+		for dz in range(-far, far + 1):
+			for dx in range(-far, far + 1):
 				var key := now + Vector2i(dx, dz)
 				var detailed := maxi(absi(dx), absi(dz)) <= NEAR
 				wanted[key] = detailed
@@ -107,7 +116,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	var node := Node3D.new()
 	node.position = Vector3(x0 - origin.x, 0, z0 - origin.y)
 	add_child(node)
-	var cells := NEAR_CELLS if detailed else FAR_CELLS
+	var cells := near_cells if detailed else FAR_CELLS
 	var step := CHUNK / cells
 	var row := cells + 3 # one sample beyond each side, for normals
 	var heights := PackedFloat32Array()

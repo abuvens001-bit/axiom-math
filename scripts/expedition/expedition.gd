@@ -96,7 +96,7 @@ func _ready() -> void:
 	gen.setup(world_seed)
 	land = STREAMER.new()
 	land.gen = gen
-	land.set_rich(quality == "high")
+	land.set_quality(quality == "high")
 	add_child(land)
 	sites = SITES.new()
 	add_child(sites)
@@ -116,6 +116,7 @@ func _ready() -> void:
 	travel_to(start)
 	last_health = hero["health"]
 	say("Поход начат. Зажгите три алтаря, чтобы пробудить Пепельного Владыку.", 7.0)
+	set_quality(quality)
 
 func _character(role: String) -> Node3D:
 	var body := NPC_VISUAL.create(role, "")
@@ -147,6 +148,17 @@ func actors() -> Array:
 	if lord != null:
 		all.append(lord)
 	return all
+
+# Shadows and the far ground cost a phone the most, so only High has them.
+func set_quality(level: String) -> void:
+	quality = level
+	var full := level == "high"
+	land.set_quality(full)
+	sun.shadow_enabled = full
+	# As in the village: without shadows this renderer needs more light.
+	sun.light_energy = 1.0 if full else 2.0
+	environment.ambient_light_energy = 0.55 if full else 1.0
+	ash.amount = 500 if full else 160
 
 # Moves everyone somewhere at once and builds the ground there.
 func travel_to(at: Vector2) -> void:
@@ -792,7 +804,6 @@ func _make_sky() -> void:
 	sun.rotation_degrees = Vector3(-38, 145, 0) # low light from beside the volcano
 	sun.light_energy = 1.0
 	sun.light_color = Color(1.0, 0.74, 0.54)
-	sun.shadow_enabled = quality != "low"
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 48.0
 	add_child(sun)

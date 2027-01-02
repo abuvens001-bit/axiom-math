@@ -87,5 +87,13 @@ func _run() -> void:
 		run.camera_yaw = 0.0
 		run._clear_creatures()
 		await _photo(biome[0], 1.5)
+	# What a phone shows by default.
+	run.set_quality("medium")
+	run.travel_to(run.gen.camp_centre() + Vector2(0, 40))
+	run._clear_creatures()
+	await _photo("phone_ashen", 2.0)
+	run.travel_to(REGIONS.point(5, 12000.0))
+	run._clear_creatures()
+	await _photo("phone_crystal", 2.0)
 	_clear_saves()
 	quit(0)

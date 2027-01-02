@@ -830,6 +830,8 @@ func apply_quality(preset: Dictionary) -> void:
     for instance in [grass_multimesh_instance, rock_multimesh_instance]:
         instance.multimesh.visible_instance_count = int(instance.multimesh.instance_count * float(preset["density"]))
     _update_house_detail()
+    if expedition != null:
+        expedition.set_quality(quality.level)
 
 func _update_house_detail() -> void:
     for building in buildings:
