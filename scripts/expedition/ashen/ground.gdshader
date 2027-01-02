@@ -1,9 +1,15 @@
 shader_type spatial;
-// Ashen ground: grain, dark rock on slopes, cooling cracks and flowing lava.
-// COLOR.rgb is the base colour, 1.0 - COLOR.a is the amount of lava.
+// Layers from the art sheet: ash, ruined ground, boss land, molten rock, lava.
+// COLOR.rgb is the region colour, 1.0 - COLOR.a the amount of lava, UV.x how
+// much of the Ashen Lands is here.
 render_mode cull_back;
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform sampler2D ash_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ruined_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D land_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D molten_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lava_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 world_shift = vec2(0.0);
 varying vec2 ground_pos;
 varying float slope;
@@ -15,19 +21,30 @@ void vertex() {
 
 void fragment() {
 	float fine = texture(grain, ground_pos * 0.09).r;
-	float wide = texture(grain, ground_pos * 0.013).r;
-	vec3 base = COLOR.rgb * (0.28 + fine * 0.5 + wide * 0.35);
-	base = mix(base, base * 0.5, smoothstep(0.08, 0.3, slope));
+	float wide = texture(grain, ground_pos * 0.011).r;
+	float patches = texture(grain, ground_pos * 0.027 + 0.37).r;
+	vec3 plain = COLOR.rgb * (0.4 + fine * 0.55 + wide * 0.4);
+
+	vec3 ground = texture(ash_tex, ground_pos * 0.16).rgb;
+	ground = mix(ground, texture(ruined_tex, ground_pos * 0.13).rgb, smoothstep(0.42, 0.6, patches));
+	ground = mix(ground, texture(land_tex, ground_pos * 0.11).rgb, smoothstep(0.56, 0.72, wide));
+	ground *= 0.75 + fine * 0.5;
+
 	float lava = 1.0 - COLOR.a;
-	// Thin bright cracks spread out from the rivers.
-	float crack = 1.0 - smoothstep(0.0, 0.035, abs(texture(grain, ground_pos * 0.045).r - 0.5));
-	float near_river = smoothstep(0.02, 0.35, lava);
-	float flow_a = texture(grain, ground_pos * 0.06 + vec2(TIME * 0.018, TIME * 0.006)).r;
-	float flow_b = texture(grain, ground_pos * 0.11 - vec2(TIME * 0.011, TIME * 0.02)).r;
-	float molten = smoothstep(0.45, 0.62, lava + (fine - 0.5) * 0.25);
-	vec3 hot = mix(vec3(0.75, 0.08, 0.0), vec3(1.0, 0.72, 0.15), smoothstep(0.35, 0.7, (flow_a + flow_b) * 0.5));
-	float crust = smoothstep(0.52, 0.66, flow_b) * 0.75;
-	ALBEDO = mix(base, vec3(0.06, 0.02, 0.01), molten);
-	EMISSION = hot * molten * (1.5 - crust) + vec3(1.0, 0.3, 0.02) * crack * near_river * (1.0 - molten) * 0.9;
-	ROUGHNESS = 0.92;
+	vec3 molten = texture(molten_tex, ground_pos * 0.14).rgb;
+	// Cracked, glowing banks around every river.
+	float bank = smoothstep(0.02, 0.3, lava + (fine - 0.5) * 0.2);
+	ground = mix(ground, molten, bank);
+	float glow = bank * smoothstep(0.25, 0.75, molten.r - molten.b);
+
+	vec2 drift = vec2(texture(grain, ground_pos * 0.05 + vec2(TIME * 0.012, 0.0)).r,
+		texture(grain, ground_pos * 0.05 - vec2(0.0, TIME * 0.015)).r) * 0.45;
+	vec3 flow = texture(lava_tex, ground_pos * 0.09 + drift + vec2(TIME * 0.008, TIME * 0.004)).rgb;
+	float river = smoothstep(0.45, 0.6, lava + (fine - 0.5) * 0.22);
+
+	vec3 base = mix(plain, ground, UV.x);
+	base = mix(base, base * 0.55, smoothstep(0.08, 0.3, slope));
+	ALBEDO = mix(base, vec3(0.03), river);
+	EMISSION = flow * river * 1.35 + molten * glow * (1.0 - river) * 0.9;
+	ROUGHNESS = 0.93;
 }

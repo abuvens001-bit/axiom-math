@@ -14,6 +14,8 @@ var hills := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
 var flats: Array = [] # {centre, radius, height}
 var rivers := FastNoiseLite.new()
+# Lava lakes as offsets from the arena; the first one is fed by the waterfall.
+const LAKES := [[Vector2(85, 108), 11.0], [Vector2(-75, 105), 15.0], [Vector2(125, -55), 13.0], [Vector2(-255, -110), 22.0]]
 
 func setup(value: int) -> void:
 	world_seed = value
@@ -40,6 +42,10 @@ func lava(x: float, z: float) -> float:
 	if distance < REGIONS.HOME_RADIUS + 300.0 or REGIONS.index_at(x, z) != 0:
 		return 0.0
 	var amount := 1.0 - smoothstep(0.022, 0.07, absf(rivers.get_noise_2d(x, z)))
+	for lake in LAKES:
+		var reach: float = lake[1]
+		var away := Vector2(x, z).distance_to(arena_centre() + (lake[0] as Vector2))
+		amount = maxf(amount, 1.0 - smoothstep(reach * 0.75, reach * 1.2, away + rivers.get_noise_2d(x * 9.0, z * 9.0) * 4.0))
 	if amount <= 0.0:
 		return 0.0
 	# Rivers fade out before the borders and around every built place.
@@ -93,3 +99,9 @@ func colour(x: float, z: float, at_height: float) -> Color:
 
 func in_arena(x: float, z: float) -> bool:
 	return Vector2(x, z).distance_to(arena_centre()) < ARENA_RADIUS
+
+# How much of the Ashen Lands is at this point, for the ground textures.
+func ash_weight(x: float, z: float) -> float:
+	var turn := absf(wrapf(atan2(z, x) + PI / 2.0, -PI, PI))
+	var inside := smoothstep(REGIONS.sector() * 0.58, REGIONS.sector() * 0.42, turn)
+	return inside * smoothstep(REGIONS.HOME_RADIUS - 200.0, REGIONS.HOME_RADIUS + 200.0, Vector2(x, z).length())

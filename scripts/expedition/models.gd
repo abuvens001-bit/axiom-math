@@ -2,8 +2,13 @@ extends RefCounted
 # Meshes built in code: scenery, creatures and the Ash Lord.
 
 static var _materials := {}
+const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
 
 static func material(colour: Color, glow: float = 0.0) -> StandardMaterial3D:
+	# Dull greys are stone: they take the old stone texture from the art sheet.
+	if glow <= 0.0 and colour.a >= 1.0 and colour.s < 0.3 and colour.v >= 0.14 and colour.v <= 0.45:
+		var light := snappedf(0.55 + colour.v * 2.0, 0.1)
+		return TEXTURES.material("old_stone", Color(light, light * 0.94, light * 0.9), 0.32)
 	var key := "%s %.1f" % [colour.to_html(), glow]
 	if not _materials.has(key):
 		var m := StandardMaterial3D.new()

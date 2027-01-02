@@ -49,8 +49,13 @@ func _run() -> void:
 	run.travel_to(run.sites.get_entry("village")["global"] + Vector2(2, 14))
 	run._clear_creatures()
 	await _photo("village", 0.6)
-	run.travel_to(run.sites.get_entry("ore_south")["global"] + Vector2(0, 6))
-	await _photo("ore", 0.6)
+	for spot in [["city", "city", Vector2(0, 22)], ["gate", "gate", Vector2(2, 20)], ["tower", "tower", Vector2(4, 20)]]:
+		run.travel_to(run.sites.get_entry(spot[1])["global"] + spot[2])
+		run._clear_creatures()
+		await _photo(spot[0], 0.6)
+	run.travel_to(run.gen.arena_centre() + Vector2(85, 128))
+	run._clear_creatures()
+	await _photo("falls", 0.6)
 	run.travel_to(run.gen.arena_centre() + Vector2(120, 200))
 	run.weather = "storm"
 	run.weather_clock = 100.0

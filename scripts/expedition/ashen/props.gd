@@ -2,6 +2,10 @@ extends RefCounted
 # Scenery, architecture and warriors of the Ashen Lands, all built in code.
 
 const MODELS = preload("res://scripts/expedition/models.gd")
+const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
+const FALLS = preload("res://scripts/expedition/ashen/falls.gdshader")
+const WOOD := Color(0.32, 0.2, 0.12)
+const CRIMSON := Color(0.5, 0.06, 0.08)
 const ASH_STONE := Color(0.25, 0.21, 0.2)
 const DARK := Color(0.1, 0.08, 0.08)
 const BONE := Color(0.72, 0.66, 0.55)
@@ -206,10 +210,6 @@ static func fire(parent: Node3D, at: Vector3, size: float) -> CPUParticles3D:
 	halo(parent, at + Vector3(0, 0.5 * size, 0), 3.5 * size, Color(1.0, 0.45, 0.1, 0.7))
 	return flames
 
-static func _brazier(parent: Node3D, at: Vector3) -> void:
-	MODELS.part(parent, MODELS.cylinder(0.18, 0.28, 1.2), at + Vector3(0, 0.6, 0), DARK)
-	MODELS.part(parent, MODELS.cylinder(0.55, 0.25, 0.35, 8), at + Vector3(0, 1.35, 0), DARK)
-
 # Returns the flames that are lit once the altar has been won.
 static func altar(parent: Node3D) -> Node3D:
 	for i in range(3):
@@ -257,30 +257,203 @@ static func obsidian(parent: Node3D) -> Node3D:
 	MODELS.part(parent, rock(1), Vector3(0, 0, 0), DARK).scale = Vector3(1.6, 0.5, 1.6)
 	return crystals
 
-# A burnt-out house of the people who lived here.
+static func _skinned(parent: Node3D, mesh: Mesh, at: Vector3, skin: Material, turn: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = at
+	node.rotation = turn
+	node.material_override = skin
+	parent.add_child(node)
+	return node
+
+# A wall with arched window openings and a broken top, facing +z.
+static func _wall(parent: Node3D, at: Vector3, turn: float, bays: int, storeys: int, rng: RandomNumberGenerator) -> void:
+	var wall := Node3D.new()
+	wall.position = at
+	wall.rotation.y = turn
+	parent.add_child(wall)
+	var width := bays * 2.4 + 0.6
+	var left := -width / 2.0
+	for storey in range(storeys):
+		var y := storey * 3.2
+		var broken := storey == storeys - 1
+		MODELS.part(wall, MODELS.box(Vector3(width, 1.0, 0.6)), Vector3(0, y + 0.5, 0), ASH_STONE)
+		for i in range(bays + 1):
+			var tall := 2.2 * (rng.randf_range(0.35, 1.0) if broken else 1.0)
+			MODELS.part(wall, MODELS.box(Vector3(0.9, tall, 0.6)), Vector3(left + 0.45 + i * 2.4 - (0.15 if i == bays else 0.0), y + 1.0 + tall / 2.0, 0), ASH_STONE)
+		for i in range(bays):
+			var x := left + 1.8 + i * 2.4
+			# Two slanted stones close each window into a pointed arch.
+			for side in [-1.0, 1.0]:
+				if not broken or rng.randf() < 0.5:
+					MODELS.part(wall, MODELS.box(Vector3(1.0, 0.35, 0.62)), Vector3(x + side * 0.38, y + 2.75, 0), ASH_STONE, 0.0, Vector3(0, 0, -side * 0.6))
+			if not broken:
+				MODELS.part(wall, MODELS.box(Vector3(1.7, 0.3, 0.6)), Vector3(x, y + 3.1, 0), ASH_STONE)
+		MODELS.part(wall, MODELS.box(Vector3(width + 0.3, 0.16, 0.8)), Vector3(0, y + 1.0, 0), ASH_STONE.darkened(0.2))
+
+static func rubble(parent: Node3D, at: Vector3, spread: float, count: int, rng: RandomNumberGenerator) -> void:
+	var skin := TEXTURES.material("rocks", Color(1.1, 1.0, 1.0), 0.5)
+	for i in range(count):
+		var offset := Vector3(rng.randf_range(-spread, spread), 0, rng.randf_range(-spread, spread))
+		var stone := _skinned(parent, rock(i % 3), at + offset, skin, Vector3(0, rng.randf() * TAU, 0))
+		stone.scale = Vector3.ONE * rng.randf_range(0.2, 0.6)
+
+# The collapsed house from the art sheet: gables, arches, fallen beams.
 static func house(parent: Node3D, at: Vector3, turn: float) -> void:
 	var home := Node3D.new()
 	home.position = at
 	home.rotation.y = turn
 	parent.add_child(home)
-	MODELS.part(home, MODELS.box(Vector3(6, 0.3, 5)), Vector3(0, 0.1, 0), DARK)
-	MODELS.part(home, MODELS.box(Vector3(6, 3.2, 0.5)), Vector3(0, 1.6, -2.4), ASH_STONE)
-	MODELS.part(home, MODELS.box(Vector3(0.5, 2.4, 5)), Vector3(-2.9, 1.2, 0), ASH_STONE)
-	MODELS.part(home, MODELS.box(Vector3(0.5, 1.2, 2.6)), Vector3(2.9, 0.6, -1.0), ASH_STONE)
-	MODELS.part(home, MODELS.box(Vector3(1.1, 1.0, 0.1)), Vector3(-1.2, 1.8, -2.12), Color(1.0, 0.4, 0.06), 1.4)
-	for i in range(3):
-		MODELS.part(home, MODELS.box(Vector3(0.22, 0.22, 5.6)), Vector3(-2.0 + i * 1.9, 3.1 - i * 0.55, -0.2), Color(0.07, 0.04, 0.03), 0.0, Vector3(0.16, 0.06 * i, 0))
-	MODELS.part(home, MODELS.box(Vector3(0.9, 3.9, 0.9)), Vector3(2.4, 1.95, -2.2), ASH_STONE.darkened(0.2))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(at.x * 31.0 + at.z * 7.0)) + 1
+	MODELS.part(home, MODELS.box(Vector3(8.2, 0.4, 6.4)), Vector3(0, 0.1, 0), DARK)
+	_wall(home, Vector3(0, 0, -2.9), 0.0, 3, 2, rng)
+	_wall(home, Vector3(-3.9, 0, 0), PI / 2.0, 2, 2, rng)
+	_wall(home, Vector3(3.9, 0, -0.4), -PI / 2.0, 2, 1, rng)
+	# A gable with a steep broken roof.
+	var gable := PrismMesh.new()
+	gable.size = Vector3(5.4, 2.6, 0.5)
+	MODELS.part(home, gable, Vector3(-3.9, 7.5, 0), ASH_STONE, 0.0, Vector3(0, PI / 2.0, 0))
+	var roof := TEXTURES.material("destroyed", Color(1.1, 0.8, 0.75), 0.4)
+	_skinned(home, MODELS.box(Vector3(4.2, 0.18, 3.6)), Vector3(-2.0, 7.4, -1.35), roof, Vector3(-0.72, 0, 0))
+	for i in range(4):
+		MODELS.part(home, MODELS.box(Vector3(0.22, 0.22, 6.2)), Vector3(-2.6 + i * 1.8, 3.4 - i * 0.7, -0.2), DARK, 0.0, Vector3(0.14 + 0.05 * i, 0.07 * i, 0))
+	MODELS.part(home, MODELS.box(Vector3(1.0, 1.1, 0.1)), Vector3(-1.2, 2.0, -3.25), Color(1.0, 0.4, 0.06), 1.3)
+	rubble(home, Vector3(1.5, 0.2, 2.6), 2.4, 16, rng)
 
+# The ruined bell tower: three storeys of arches under a broken crown.
 static func watchtower(parent: Node3D) -> void:
-	MODELS.part(parent, MODELS.cylinder(2.4, 3.0, 11.0, 8), Vector3(0, 5.5, 0), ASH_STONE)
-	MODELS.part(parent, MODELS.cylinder(3.0, 2.5, 1.2, 8), Vector3(0, 11.4, 0), ASH_STONE.darkened(0.15))
-	for i in range(7):
-		var at := Vector3(cos(i * TAU / 8.0) * 2.7, 12.4, sin(i * TAU / 8.0) * 2.7)
-		MODELS.part(parent, MODELS.box(Vector3(0.7, 0.9 if i % 3 else 1.7, 0.7)), at, ASH_STONE)
-	for y in [3.5, 7.5]:
-		MODELS.part(parent, MODELS.box(Vector3(0.5, 1.1, 0.15)), Vector3(0, y, 2.85 - y * 0.05), Color(1.0, 0.45, 0.07), 1.6)
-	fire(parent, Vector3(0, 12.6, 0), 1.2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12
+	for side in range(4):
+		var turn := side * PI / 2.0
+		_wall(parent, Vector3(sin(turn) * 2.5, 0, cos(turn) * 2.5), turn, 2, 4 if side != 1 else 3, rng)
+	for corner in [Vector3(-2.7, 0, -2.7), Vector3(2.7, 0, -2.7), Vector3(-2.7, 0, 2.7), Vector3(2.7, 0, 2.7)]:
+		var tall := 13.5 if corner.z < 0 else 11.0
+		MODELS.part(parent, MODELS.box(Vector3(1.0, tall, 1.0)), corner + Vector3(0, tall / 2.0, 0), ASH_STONE.darkened(0.15))
+		MODELS.part(parent, MODELS.cylinder(0.0, 0.7, 1.6, 4), corner + Vector3(0, tall + 0.8, 0), DARK)
+	rubble(parent, Vector3(0, 0.2, 0), 5.0, 22, rng)
+	fire(parent, Vector3(0, 10.4, 0), 1.2)
+
+# The ancient gate on the road to the arena.
+static func gate(parent: Node3D) -> void:
+	for side in [-1.0, 1.0]:
+		MODELS.part(parent, MODELS.box(Vector3(3.0, 1.0, 3.0)), Vector3(side * 5.6, 0.5, 0), DARK)
+		MODELS.part(parent, MODELS.box(Vector3(2.4, 7.5, 2.2)), Vector3(side * 5.6, 4.7, 0), ASH_STONE)
+		MODELS.part(parent, MODELS.box(Vector3(3.0, 0.6, 2.8)), Vector3(side * 5.6, 8.6, 0), ASH_STONE.darkened(0.2))
+		column(parent, Vector3(side * 7.8, 0, 2.0), 6.5)
+		column(parent, Vector3(side * 7.8, 0, -2.0), 4.0)
+	for i in range(11):
+		var angle := PI * (i + 0.5) / 11.0
+		MODELS.part(parent, MODELS.box(Vector3(1.75, 1.5, 2.0)), Vector3(cos(angle) * 5.6, 8.6 + sin(angle) * 4.2, 0), ASH_STONE, 0.0, Vector3(0, 0, atan2(cos(angle) * 5.6, -sin(angle) * 4.2) + PI))
+	MODELS.part(parent, MODELS.box(Vector3(1.2, 1.6, 2.4)), Vector3(0, 13.0, 0), DARK)
+	MODELS.part(parent, MODELS.ball(0.45), Vector3(0, 13.0, 1.3), MODELS.EMBER, 2.5)
+	for side in [-1.0, 1.0]:
+		banner(parent, Vector3(side * 5.6, 7.6, 1.2))
+		brazier(parent, Vector3(side * 3.9, 0, 2.6))
+
+static func column(parent: Node3D, at: Vector3, tall: float) -> void:
+	MODELS.part(parent, MODELS.box(Vector3(1.7, 0.5, 1.7)), at + Vector3(0, 0.25, 0), DARK)
+	MODELS.part(parent, MODELS.cylinder(0.5, 0.62, tall, 12), at + Vector3(0, 0.5 + tall / 2.0, 0), ASH_STONE)
+	for i in range(8):
+		var turn := i * TAU / 8.0
+		MODELS.part(parent, MODELS.box(Vector3(0.12, tall - 0.4, 0.12)), at + Vector3(cos(turn) * 0.57, 0.5 + tall / 2.0, sin(turn) * 0.57), ASH_STONE.darkened(0.25))
+	MODELS.part(parent, MODELS.box(Vector3(1.5, 0.45, 1.5)), at + Vector3(0, 0.72 + tall, 0), ASH_STONE)
+
+static func banner(parent: Node3D, at: Vector3) -> void:
+	MODELS.part(parent, MODELS.box(Vector3(1.7, 0.14, 0.14)), at, DARK)
+	MODELS.part(parent, MODELS.box(Vector3(1.4, 2.8, 0.05)), at + Vector3(0, -1.45, 0), CRIMSON, 0.12)
+	MODELS.part(parent, MODELS.box(Vector3(0.5, 0.5, 0.07)), at + Vector3(0, -1.2, 0), Color(1.0, 0.65, 0.15), 0.7, Vector3(0, 0, PI / 4.0))
+
+static func brazier(parent: Node3D, at: Vector3) -> void:
+	MODELS.part(parent, MODELS.cylinder(0.45, 0.6, 0.25, 10), at + Vector3(0, 0.12, 0), DARK)
+	MODELS.part(parent, MODELS.cylinder(0.18, 0.3, 1.0, 8), at + Vector3(0, 0.7, 0), ASH_STONE)
+	MODELS.part(parent, MODELS.cylinder(0.75, 0.25, 0.5, 10), at + Vector3(0, 1.4, 0), DARK)
+	fire(parent, at + Vector3(0, 1.7, 0), 0.7)
+
+static func barrel(parent: Node3D, at: Vector3) -> void:
+	MODELS.part(parent, MODELS.cylinder(0.42, 0.42, 1.1, 10), at + Vector3(0, 0.55, 0), WOOD)
+	MODELS.part(parent, MODELS.cylinder(0.5, 0.5, 0.4, 10), at + Vector3(0, 0.55, 0), WOOD.darkened(0.15))
+	for y in [0.2, 0.9]:
+		MODELS.part(parent, MODELS.cylinder(0.46, 0.46, 0.08, 10), at + Vector3(0, y, 0), DARK)
+
+static func crate(parent: Node3D, at: Vector3, turn: float) -> void:
+	MODELS.part(parent, MODELS.box(Vector3(0.9, 0.9, 0.9)), at + Vector3(0, 0.45, 0), WOOD, 0.0, Vector3(0, turn, 0))
+	for y in [0.06, 0.84]:
+		MODELS.part(parent, MODELS.box(Vector3(0.98, 0.12, 0.98)), at + Vector3(0, y, 0), DARK, 0.0, Vector3(0, turn, 0))
+
+static func cart(parent: Node3D, at: Vector3, turn: float) -> void:
+	var body := Node3D.new()
+	body.position = at
+	body.rotation = Vector3(0, turn, 0.06)
+	parent.add_child(body)
+	MODELS.part(body, MODELS.box(Vector3(2.6, 0.18, 1.4)), Vector3(0, 0.85, 0), WOOD)
+	for side in [-0.7, 0.7]:
+		MODELS.part(body, MODELS.box(Vector3(2.6, 0.55, 0.1)), Vector3(0, 1.2, side), WOOD.darkened(0.15))
+		for x in [-0.85, 0.85]:
+			var wheel := TorusMesh.new()
+			wheel.inner_radius = 0.48
+			wheel.outer_radius = 0.65
+			wheel.rings = 14
+			wheel.ring_segments = 6
+			MODELS.part(body, wheel, Vector3(x, 0.65, side * 1.2), DARK, 0.0, Vector3(PI / 2.0, 0, 0))
+			for spoke in range(3):
+				MODELS.part(body, MODELS.box(Vector3(1.0, 0.08, 0.08)), Vector3(x, 0.65, side * 1.2), WOOD, 0.0, Vector3(0, 0, spoke * PI / 3.0))
+	MODELS.part(body, MODELS.box(Vector3(1.6, 0.12, 0.12)), Vector3(2.0, 0.7, 0), WOOD, 0.0, Vector3(0, 0, -0.25))
+
+# Sharp volcanic rocks; odd ones have magma running down their flanks.
+static func peak(variant: int) -> Mesh:
+	var key := "peak%d" % variant
+	if not _cache.has(key):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 200 + variant
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for spike in [[Vector3.ZERO, 1.8, 6.5], [Vector3(1.3, 0, 0.4), 1.0, 3.8], [Vector3(-1.1, 0, -0.6), 1.2, 4.6], [Vector3(-0.2, 0, 1.4), 0.8, 2.6]]:
+			var base: Vector3 = spike[0]
+			var tip := base + Vector3(rng.randf_range(-0.6, 0.6), spike[2], rng.randf_range(-0.6, 0.6))
+			var ring: Array[Vector3] = []
+			for i in range(6):
+				var reach: float = float(spike[1]) * rng.randf_range(0.7, 1.25)
+				ring.append(base + Vector3(cos(i * TAU / 6.0) * reach, rng.randf_range(0.0, 0.5), sin(i * TAU / 6.0) * reach))
+			for i in range(6):
+				for point in [ring[i], ring[(i + 1) % 6], tip]:
+					tool.add_vertex(point)
+		tool.generate_normals()
+		_cache[key] = tool.commit()
+	return _cache[key]
+
+# A cliff with lava pouring over it into the lake below (+z).
+static func lava_fall(parent: Node3D) -> void:
+	var skin := TEXTURES.material("rocks", Color(0.9, 0.8, 0.8), 0.14)
+	for spot in [[-6.5, -2.0, 4.5, 12.0], [6.5, -2.0, 4.5, 11.0], [0.0, -5.0, 6.0, 10.5], [-10.0, 0.0, 3.0, 7.0], [10.0, 0.5, 3.0, 6.0]]:
+		var stone := _skinned(parent, rock(int(absf(spot[0])) % 3), Vector3(spot[0], 1.0, spot[1]), skin)
+		stone.scale = Vector3(spot[2], spot[3], spot[2] * 0.8)
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(5.0, 13.0)
+	var flow := ShaderMaterial.new()
+	flow.shader = FALLS
+	flow.set_shader_parameter("lava_tex", TEXTURES.get_texture("lava"))
+	_skinned(parent, sheet, Vector3(0, 6.0, 1.4), flow, Vector3(-0.07, 0, 0))
+	for y in [0.4, 12.2]:
+		halo(parent, Vector3(0, y, 2.2), 11.0, Color(1.0, 0.35, 0.03, 0.55))
+	fire(parent, Vector3(0, 0.2, 3.0), 2.2)
+
+# A quarter of the old city around a small square.
+static func city(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	house(parent, Vector3(-10, 0, -6), 0.5)
+	house(parent, Vector3(9, 0, -9), -0.4)
+	house(parent, Vector3(12, 0, 7), -1.9)
+	for i in range(6):
+		column(parent, Vector3(-9.0 + i * 2.8, 0, 11.0), rng.randf_range(1.5, 5.0))
+	cart(parent, Vector3(-3, 0, 3), 0.7)
+	for at in [Vector3(-5, 0, 2), Vector3(-5.6, 0, 3.1), Vector3(3, 0, -1)]:
+		barrel(parent, at)
+	crate(parent, Vector3(3.9, 0, 0.2), 0.4)
+	crate(parent, Vector3(3.2, 0, 1.1), 1.1)
+	rubble(parent, Vector3(0, 0.2, 0), 12.0, 40, rng)
 
 static func war_camp(parent: Node3D) -> void:
 	for i in range(3):
@@ -289,9 +462,11 @@ static func war_camp(parent: Node3D) -> void:
 		MODELS.part(parent, MODELS.box(Vector3(0.12, 4.2, 0.12)), at + Vector3(2.3, 2.1, 0), DARK)
 		MODELS.part(parent, MODELS.box(Vector3(1.3, 1.5, 0.05)), at + Vector3(3.0, 3.4, 0), Color(0.55, 0.1, 0.05))
 	for i in range(2):
-		var at := Vector3(-5.5 + i * 11.0, 0, 6.0)
-		_brazier(parent, at)
-		fire(parent, at + Vector3(0, 1.6, 0), 0.7)
+		brazier(parent, Vector3(-5.5 + i * 11.0, 0, 6.0))
+		banner(parent, Vector3(-7.5 + i * 15.0, 4.2, 2.0))
+		MODELS.part(parent, MODELS.box(Vector3(0.15, 4.4, 0.15)), Vector3(-7.5 + i * 15.0, 2.2, 1.9), DARK)
+	barrel(parent, Vector3(7.5, 0, -3.0))
+	crate(parent, Vector3(6.4, 0, -3.6), 0.5)
 	for i in range(14):
 		var at := Vector3(cos(i * TAU / 14.0) * 13.0, 0, sin(i * TAU / 14.0) * 13.0)
 		if i % 7 != 0:

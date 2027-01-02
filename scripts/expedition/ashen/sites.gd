@@ -22,6 +22,8 @@ const PLACES := [
 	{"id": "lore_bones", "kind": "lore", "at": Vector2(-150, -110), "title": "Камень среди костей"},
 	{"id": "village", "kind": "village", "at": Vector2(-140, 215), "title": "Сожжённая деревня"},
 	{"id": "tower", "kind": "tower", "at": Vector2(185, 180), "title": "Дозорная башня"},
+	{"id": "gate", "kind": "gate", "at": Vector2(0, 62), "title": "Древние ворота"},
+	{"id": "city", "kind": "city", "at": Vector2(78, 205), "title": "Руины старого города"},
 	{"id": "graveyard", "kind": "bones", "at": Vector2(-175, -125), "title": "Кладбище зверей"},
 	{"id": "chest_village", "kind": "chest", "at": Vector2(-150, 232), "title": "Тайник кузнецов"},
 	{"id": "chest_tower", "kind": "chest", "at": Vector2(198, 192), "title": "Сундук дозорных"},
@@ -38,7 +40,8 @@ var held := 0.0
 var mined: Array = [] # veins emptied on this expedition
 
 static func flat_spots(arena_at: Vector2) -> Array:
-	return PLACES.map(func(p): return [arena_at + (p["at"] as Vector2), 17.0 if p["kind"] in ["altar", "village"] else 7.0])
+	var room := {"altar": 17.0, "village": 17.0, "city": 19.0, "gate": 10.0}
+	return PLACES.map(func(p): return [arena_at + (p["at"] as Vector2), float(room.get(p["kind"], 7.0))])
 
 func setup(arena_at: Vector2, progress) -> void:
 	arena = arena_at
@@ -61,6 +64,10 @@ func setup(arena_at: Vector2, progress) -> void:
 				for i in range(4):
 					var at := Vector3(cos(i * TAU / 4.0 + 0.5) * 11.0, 0, sin(i * TAU / 4.0 + 0.5) * 11.0)
 					PROPS.house(node, at, -i * TAU / 4.0 - 2.1)
+			"gate":
+				PROPS.gate(node)
+			"city":
+				PROPS.city(node)
 			"tower":
 				PROPS.watchtower(node)
 			"bones":
@@ -157,3 +164,24 @@ func place(origin: Vector2i, height: Callable) -> void:
 		var local := at - Vector2(origin)
 		entry["node"].position = Vector3(local.x, height.call(at.x, at.y), local.y)
 		entry["node"].visible = local.length() < 420.0
+
+# Circles the hero cannot walk through: walls of the built places.
+func obstacles() -> Array:
+	var found: Array = []
+	var add := func(entry: Dictionary, offset: Vector2, radius: float): found.append({"at": (entry["global"] as Vector2) + offset, "radius": radius})
+	for entry in list:
+		match str(entry["kind"]):
+			"village":
+				for i in range(4):
+					add.call(entry, Vector2.from_angle(i * TAU / 4.0 + 0.5) * 11.0, 3.6)
+			"city":
+				for offset in [Vector2(-10, -6), Vector2(9, -9), Vector2(12, 7)]:
+					add.call(entry, offset, 3.8)
+			"tower":
+				add.call(entry, Vector2.ZERO, 3.4)
+			"gate":
+				for side in [-1.0, 1.0]:
+					add.call(entry, Vector2(side * 5.6, 0), 1.7)
+					add.call(entry, Vector2(side * 7.8, 2), 0.8)
+					add.call(entry, Vector2(side * 7.8, -2), 0.8)
+	return found

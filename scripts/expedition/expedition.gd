@@ -98,6 +98,7 @@ func _ready() -> void:
 	sites = SITES.new()
 	add_child(sites)
 	sites.setup(gen.arena_centre(), progress)
+	land.solid = sites.obstacles()
 	sound = SOUND.new()
 	add_child(sound)
 	_make_sky()
@@ -239,8 +240,8 @@ func _weather(delta: float, region: int) -> void:
 	var fog := 0.02 if here else (0.0045 if region == 0 else 0.002)
 	var blend := minf(1.0, delta * 1.5)
 	environment.fog_density = lerpf(environment.fog_density, fog, blend)
-	var horizon := Color(0.55, 0.2, 0.09)
-	var zenith := Color(0.07, 0.05, 0.07)
+	var horizon := Color(0.62, 0.17, 0.13)
+	var zenith := Color(0.12, 0.05, 0.07)
 	if here:
 		horizon = Color(0.3, 0.15, 0.09)
 		zenith = Color(0.14, 0.09, 0.07)
@@ -721,8 +722,19 @@ func _make_landmarks() -> void:
 	camp.add_child(glow)
 	MODELS.part(camp, MODELS.box(Vector3(0.15, 5, 0.15)), Vector3(4, 2.5, 7), Color(0.3, 0.2, 0.12))
 	MODELS.part(camp, MODELS.box(Vector3(1.8, 1.1, 0.06)), Vector3(4.95, 4.3, 7), Color(0.2, 0.5, 1.0))
+	PROPS.cart(camp, Vector3(-10, 0, 6), 0.6)
+	for at in [Vector3(9, 0, 6), Vector3(9.8, 0, 7), Vector3(-8, 0, 8.5)]:
+		PROPS.barrel(camp, at)
+	PROPS.crate(camp, Vector3(8.4, 0, 7.8), 0.3)
 	PROPS.merge(camp)
 	_landmark(camp, gen.camp_centre())
+	var falls := Node3D.new()
+	PROPS.lava_fall(falls)
+	PROPS.merge(falls)
+	var fall_at: Vector2 = gen.arena_centre() + Vector2(85, 93)
+	_landmark(falls, fall_at)
+	for side in [-6.5, 0.0, 6.5]:
+		land.solid.append({"at": fall_at + Vector2(side, -2.5), "radius": 4.0})
 
 func _landmark(node: Node3D, global: Vector2) -> void:
 	node.set_meta("global", global)

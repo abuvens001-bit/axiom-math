@@ -6,6 +6,7 @@ const REGIONS = preload("res://scripts/expedition/regions.gd")
 const MODELS = preload("res://scripts/expedition/models.gd")
 const PROPS = preload("res://scripts/expedition/ashen/props.gd")
 const GROUND = preload("res://scripts/expedition/ashen/ground.gdshader")
+const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
 const CHUNK := 96.0
 const NEAR := 1 # rings of detailed chunks
 const FAR := 4 # rings in total
@@ -16,6 +17,7 @@ var gen
 var origin := Vector2i.ZERO # global metres of the local zero point
 var chunks := {} # Vector2i -> {node, detailed, obstacles, lava, shelters}
 var pending: Array = []
+var solid: Array = [] # obstacles of built places, which never unload
 var centre := Vector2i(2147483647, 0)
 var ground: ShaderMaterial
 
@@ -23,6 +25,8 @@ func _init() -> void:
 	ground = ShaderMaterial.new()
 	ground.shader = GROUND
 	ground.set_shader_parameter("grain", grain())
+	for layer in [["ash_tex", "ash_dirt"], ["ruined_tex", "ruined_ground"], ["land_tex", "boss_land"], ["molten_tex", "molten_rock"], ["lava_tex", "lava"]]:
+		ground.set_shader_parameter(layer[0], TEXTURES.get_texture(layer[1]))
 
 static func grain() -> NoiseTexture2D:
 	var noise := FastNoiseLite.new()
@@ -94,6 +98,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colours := PackedColorArray()
+	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for j in range(cells + 1):
 		for i in range(cells + 1):
@@ -104,17 +109,19 @@ func _build(key: Vector2i, detailed: bool) -> void:
 			var shade: Color = gen.colour(x0 + i * step, z0 + j * step, h)
 			shade.a = 1.0 - float(gen.lava(x0 + i * step, z0 + j * step))
 			colours.append(shade)
+			uvs.append(Vector2(gen.ash_weight(x0 + i * step, z0 + j * step), 0))
 	for j in range(cells):
 		for i in range(cells):
 			var a := j * (cells + 1) + i
 			var b := a + cells + 1
 			indices.append_array([a, a + 1, b, a + 1, b + 1, b])
-	_skirt(vertices, normals, colours, indices, cells)
+	_skirt(vertices, normals, colours, uvs, indices, cells)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -129,7 +136,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 		PROPS.merge(node, [land])
 
 # A short curtain under every edge hides cracks between detail levels.
-func _skirt(vertices: PackedVector3Array, normals: PackedVector3Array, colours: PackedColorArray, indices: PackedInt32Array, cells: int) -> void:
+func _skirt(vertices: PackedVector3Array, normals: PackedVector3Array, colours: PackedColorArray, uvs: PackedVector2Array, indices: PackedInt32Array, cells: int) -> void:
 	var edges := [
 		range(cells + 1).map(func(i): return i),
 		range(cells + 1).map(func(i): return cells * (cells + 1) + cells - i),
@@ -142,6 +149,7 @@ func _skirt(vertices: PackedVector3Array, normals: PackedVector3Array, colours: 
 			vertices.append(vertices[index] - Vector3(0, 6, 0))
 			normals.append(normals[index])
 			colours.append(colours[index])
+			uvs.append(uvs[index])
 		for i in range(cells):
 			indices.append_array([edge[i], base + i, edge[i + 1], edge[i + 1], base + i, base + i + 1])
 
@@ -158,8 +166,8 @@ func _scenery(key: Vector2i, entry: Dictionary) -> void:
 		var local := Vector2(rng.randf() * CHUNK, rng.randf() * CHUNK)
 		var global := Vector2(x0, z0) + local
 		var size := rng.randf_range(0.6, 1.7)
-		var kind := "rock" if i < 26 else ("tree" if i < 44 else ("basalt" if i < 49 else "pebble"))
-		if not ashen and (kind == "basalt" or i >= 44):
+		var kind := "rock" if i < 24 else ("tree" if i < 36 else ("basalt" if i < 40 else ("peak" if i < 42 else "pebble")))
+		if not ashen and (kind == "basalt" or i >= 36):
 			continue
 		if not _free(global, 4.0):
 			continue
@@ -171,17 +179,23 @@ func _scenery(key: Vector2i, entry: Dictionary) -> void:
 		var at := Vector3(local.x, gen.height(global.x, global.y), local.y)
 		spots[key_name].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), at))
 		if kind != "pebble":
-			entry["obstacles"].append({"at": global, "radius": {"rock": 0.8, "tree": 0.35, "basalt": 1.4}[kind] * size})
-	var leaf := PROPS.DARK if ashen else (REGIONS.LIST[region]["high"] as Color if region >= 0 else Color(0.2, 0.42, 0.18))
+			entry["obstacles"].append({"at": global, "radius": {"rock": 0.8, "tree": 0.45, "basalt": 1.4, "peak": 2.2}[kind] * size})
+	var leaf := REGIONS.LIST[region]["high"] as Color if region >= 0 else Color(0.2, 0.42, 0.18)
+	var bark := TEXTURES.material("dead_wood", Color(0.8, 0.72, 0.7), 0.6)
+	var boulder := TEXTURES.material("rocks", Color(1.15, 1.05, 1.05), 0.35)
 	for key_name in spots:
 		var variant := int(key_name.right(1))
 		if key_name.begins_with("tree"):
-			var mesh: Mesh = PROPS.tree(variant) if ashen else MODELS.cylinder(0.0, 0.8, 3.0, 6)
-			_scatter(node, mesh, spots[key_name], leaf, Vector3.ZERO if ashen else Vector3(0, 1.5, 0))
+			if ashen:
+				_scatter(node, PROPS.tree(variant), spots[key_name], PROPS.DARK, Vector3.ZERO, bark)
+			else:
+				_scatter(node, MODELS.cylinder(0.0, 0.8, 3.0, 6), spots[key_name], leaf, Vector3(0, 1.5, 0))
 		elif key_name.begins_with("basalt"):
-			_scatter(node, PROPS.basalt(), spots[key_name], PROPS.ASH_STONE.darkened(0.25), Vector3(0, -0.2, 0))
+			_scatter(node, PROPS.basalt(), spots[key_name], PROPS.ASH_STONE, Vector3(0, -0.2, 0), boulder)
+		elif key_name.begins_with("peak"):
+			_scatter(node, PROPS.peak(variant), spots[key_name], PROPS.ASH_STONE, Vector3(0, -0.4, 0), boulder)
 		else:
-			_scatter(node, PROPS.rock(variant), spots[key_name], PROPS.ASH_STONE if ashen else MODELS.STONE, Vector3.ZERO)
+			_scatter(node, PROPS.rock(variant), spots[key_name], PROPS.ASH_STONE if ashen else MODELS.STONE, Vector3.ZERO, boulder if ashen else null)
 	if not ashen:
 		return
 	var remains := Vector2(rng.randf_range(10, CHUNK - 10), rng.randf_range(10, CHUNK - 10))
@@ -219,7 +233,7 @@ func ruin(node: Node3D, entry: Dictionary, global: Vector2, local: Vector2, rng:
 	MODELS.part(node, MODELS.cylinder(0.55, 0.6, 5.0), Vector3(local.x + 8.0, floor_y + 0.5, local.y + 1.0), Color(0.34, 0.29, 0.26), 0.0, Vector3(PI / 2.0, 0.4, 0))
 	entry["shelters"].append({"at": global, "radius": 7.0})
 
-func _scatter(parent: Node3D, mesh: Mesh, transforms: Array, colour: Color, lift: Vector3) -> void:
+func _scatter(parent: Node3D, mesh: Mesh, transforms: Array, colour: Color, lift: Vector3, skin: Material = null) -> void:
 	if transforms.is_empty():
 		return
 	var many := MultiMesh.new()
@@ -231,7 +245,7 @@ func _scatter(parent: Node3D, mesh: Mesh, transforms: Array, colour: Color, lift
 		many.set_instance_transform(i, t.translated_local(lift))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
-	node.material_override = MODELS.material(colour)
+	node.material_override = skin if skin != null else MODELS.material(colour)
 	parent.add_child(node)
 
 # Entries of one list ("obstacles", "lava", "shelters") close to a position.
@@ -243,6 +257,8 @@ func around(global: Vector2, list: String) -> Array:
 			var entry: Variant = chunks.get(key + Vector2i(dx, dz))
 			if entry != null:
 				found.append_array(entry[list])
+	if list == "obstacles":
+		found.append_array(solid)
 	return found
 
 func inside(global: Vector2, list: String) -> bool:
