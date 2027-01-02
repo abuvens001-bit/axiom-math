@@ -172,7 +172,9 @@ func _begin() -> bool:
             _stage("wait", int(arc["variant"].get("duration", 3)))
             _announce("К деревне идёт караван с припасами.")
         "refugees":
-            if not _do({"op": "wanderer"}):
+            # Each arrival represents a small group: create two independent
+            # wanderers, respecting Gate limits and allowing rollback if either fails.
+            if not _do({"op": "wanderer"}) or not _do({"op": "wanderer"}):
                 return false
             _stage("wait", int(arc["variant"].get("duration", 2)))
             _announce("В деревне просят приюта беженцы. У каждого свой характер и своя воля.")
