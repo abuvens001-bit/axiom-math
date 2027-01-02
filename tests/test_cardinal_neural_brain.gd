@@ -17,7 +17,7 @@ func _run() -> void:
     assert(scores.size() == 7, "all seven event actions must be scored")
     for action in brain.ACTION_IDS:
         assert(float(scores[action]) > 0.0, "scores must stay positive")
-    var before := brain.trained_episodes
+    var before: int = int(brain.trained_episodes)
     brain.learn(state, "relief", 1.0)
     assert(brain.trained_episodes == before + 1, "real outcome must update training counter")
     assert(FileAccess.file_exists("user://cardinal_brain.json"), "online weights must persist")
