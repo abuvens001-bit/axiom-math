@@ -135,6 +135,8 @@ jobs:
         run: godot --headless --path . -s res://tests/test_strategy.gd
       - name: Validate CARDINAL long-term memory, recall and persistence
         run: godot --headless --path . -s res://tests/test_cardinal_long_term_memory.gd
+      - name: Validate CARDINAL scenario variety, fairness inputs and learned outcomes
+        run: godot --headless --path . -s res://tests/test_cardinal_event_director.gd
       - name: Validate main game script parses without errors
         run: godot --headless --path . --check-only --script res://scripts/game.gd
       - name: Validate village event context
