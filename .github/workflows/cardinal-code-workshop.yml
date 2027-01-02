@@ -1,0 +1,18 @@
+name: CARDINAL code workshop validation
+on:
+  pull_request:
+    paths:
+      - 'scripts/cardinal/cardinal_code_workshop.gd'
+      - 'tests/test_cardinal_code_workshop.gd'
+      - '.github/workflows/cardinal-code-workshop.yml'
+jobs:
+  code-workshop:
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Validate CARDINAL code workshop
+        run: godot --headless --path . -s res://tests/test_cardinal_code_workshop.gd
