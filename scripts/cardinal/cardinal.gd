@@ -390,7 +390,8 @@ func report() -> Array:
             lines.append("Слабость: " + (Library.WEAKNESSES[arc["boss"]["weakness"]] if arc["known"] else "неизвестна, ищите святилище"))
         if body.has_boss():
             lines.append("Здоровье врага: %d из %d" % [int(body.boss.health), int(body.boss.stats["hp"])])
-    lines.append("Сложность боёв: %d%%, историй прожито: %d" % [int(round(memory.difficulty * 100)), memory.records.size()])\n    lines.append("Нейросеть CARDINAL: %s, обучающих эпизодов: %d" % ["активна" if neural_brain.ready else "ожидает обученные веса", neural_brain.trained_episodes])
+    lines.append("Сложность боёв: %d%%, историй прожито: %d" % [int(round(memory.difficulty * 100)), memory.records.size()])
+    lines.append("Нейросеть CARDINAL: %s, обучающих эпизодов: %d" % ["активна" if neural_brain.ready else "ожидает обученные веса", neural_brain.trained_episodes])
     lines.append_array(chronicle.slice(-6))
     return lines
 
