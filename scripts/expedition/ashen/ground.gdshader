@@ -11,6 +11,7 @@ uniform sampler2D land_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D molten_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lava_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 world_shift = vec2(0.0);
+uniform bool rich = true; // extra ground layers; off on phones
 varying vec2 ground_pos;
 varying float slope;
 
@@ -26,9 +27,11 @@ void fragment() {
 	vec3 plain = COLOR.rgb * (0.4 + fine * 0.55 + wide * 0.4);
 
 	vec3 ground = texture(ash_tex, ground_pos * 0.16).rgb;
-	ground = mix(ground, texture(ruined_tex, ground_pos * 0.13).rgb, smoothstep(0.42, 0.6, patches));
-	ground = mix(ground, texture(land_tex, ground_pos * 0.11).rgb, smoothstep(0.56, 0.72, wide));
-	ground *= 0.75 + fine * 0.5;
+	if (rich) {
+		ground = mix(ground, texture(ruined_tex, ground_pos * 0.13).rgb, smoothstep(0.42, 0.6, patches));
+		ground = mix(ground, texture(land_tex, ground_pos * 0.11).rgb, smoothstep(0.68, 0.82, wide));
+	}
+	ground *= 0.36 + fine * 0.34;
 
 	float lava = 1.0 - COLOR.a;
 	vec3 molten = texture(molten_tex, ground_pos * 0.14).rgb;

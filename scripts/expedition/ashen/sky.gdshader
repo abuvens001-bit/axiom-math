@@ -23,18 +23,21 @@ void sky() {
 		float h = EYEDIR.y;
 		float crag = abs(texture(grain, vec2(side * 0.9, 0.31)).r - 0.5) * 0.16
 			+ abs(texture(grain, vec2(side * 3.1, 0.77)).r - 0.5) * 0.05;
-		float range_top = 0.025 + crag;
-		float mount = 0.125 - max(abs(side) - 0.13, 0.0) * 0.42 + crag * 0.22;
+		float range_top = 0.012 + crag * 0.5;
+		float mount = 0.075 - max(abs(side) - 0.12, 0.0) * 0.45 + crag * 0.12;
 		float keep = 0.0;
-		// Walls and towers with pointed roofs.
-		for (int i = -5; i <= 5; i++) {
+		// Seven broad towers with pointed roofs on a curtain wall.
+		for (int i = -3; i <= 3; i++) {
 			float n = float(i);
-			float centre = n * 0.023 + sin(n * 5.3) * 0.004;
-			float tall = 0.158 + (1.0 - abs(n) / 6.0) * 0.055 + sin(n * 11.7) * 0.016;
+			float centre = n * 0.036;
+			float wall = 0.115 + (1.0 - abs(n) / 4.0) * 0.045 + sin(n * 11.7) * 0.008;
 			float away = abs(side - centre);
-			if (away < 0.0085) keep = max(keep, tall + max(0.0, 0.0085 - away) * 3.6);
+			if (away < 0.012) keep = max(keep, wall);
+			keep = max(keep, away < 0.015 ? wall + (1.0 - away / 0.015) * 0.035 : 0.0);
 		}
-		if (abs(side) < 0.125) keep = max(keep, 0.145);
+		if (abs(side) < 0.12) keep = max(keep, 0.096);
+		// The sky burns behind the citadel, so its outline reads clearly.
+		colour += vec3(0.75, 0.2, 0.05) * exp(-(side * side * 40.0 + (h - 0.13) * (h - 0.13) * 160.0)) * volcano;
 		float top = max(max(range_top, mount), keep);
 		if (h < top && abs(side) < 1.6) {
 			float stone = texture(grain, vec2(side * 6.0, h * 5.0)).r;
@@ -49,11 +52,11 @@ void sky() {
 			colour = mix(colour, rock, volcano);
 		}
 		float wave = (texture(grain, vec2(0.2, h * 3.0 - TIME * 0.12)).r - 0.5) * 0.006;
-		float fall = 1.0 - smoothstep(0.004 + (0.13 - h) * 0.03, 0.009 + (0.13 - h) * 0.05, abs(side + wave));
-		fall *= step(h, 0.142) * step(0.012, h);
+		float fall = 1.0 - smoothstep(0.004 + (0.1 - h) * 0.05, 0.01 + (0.1 - h) * 0.08, abs(side + wave));
+		fall *= step(h, 0.1) * step(0.008, h);
 		colour += vec3(1.7, 0.55, 0.05) * fall * volcano;
-		colour += vec3(1.5, 0.45, 0.04) * exp(-(side * side * 1800.0 + (h - 0.14) * (h - 0.14) * 3000.0)) * volcano;
-		float beam = exp(-side * side * 22000.0) * smoothstep(0.2, 0.23, h) * (1.0 - smoothstep(0.3, 0.75, h));
+		colour += vec3(1.5, 0.45, 0.04) * exp(-(side * side * 1800.0 + (h - 0.102) * (h - 0.102) * 3000.0)) * volcano;
+		float beam = exp(-side * side * 22000.0) * smoothstep(0.18, 0.2, h) * (1.0 - smoothstep(0.3, 0.75, h));
 		colour += vec3(1.6, 0.5, 0.08) * beam * volcano;
 		colour += vec3(0.5, 0.12, 0.03) * exp(-(side * side * 14.0 + h * h * 60.0)) * volcano;
 	}

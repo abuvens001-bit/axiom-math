@@ -94,6 +94,7 @@ func _ready() -> void:
 	gen.setup(world_seed)
 	land = STREAMER.new()
 	land.gen = gen
+	land.set_rich(quality == "high")
 	add_child(land)
 	sites = SITES.new()
 	add_child(sites)
@@ -260,7 +261,7 @@ func _weather(delta: float, region: int) -> void:
 	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else 0.25)
 	sun.light_color = Color(1.0, 0.74, 0.54) if region == 0 else Color(1.0, 0.95, 0.88)
 	# Snow and pale land need a smaller exposure than black ash.
-	environment.tonemap_exposure = lerpf(environment.tonemap_exposure, 0.95 if region == 0 else 0.7, blend)
+	environment.tonemap_exposure = lerpf(environment.tonemap_exposure, 0.95 if region == 0 else 0.6, blend)
 	sound.wind.volume_db = lerpf(sound.wind.volume_db, -7.0 if here else -20.0, blend)
 	if here and not sheltered() and lord == null:
 		hero["health"] = float(hero["health"]) - 3.0 * delta

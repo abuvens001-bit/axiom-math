@@ -44,6 +44,9 @@ static func grain() -> NoiseTexture2D:
 static func chunk_of(global: Vector2) -> Vector2i:
 	return Vector2i(floori(global.x / CHUNK), floori(global.y / CHUNK))
 
+func set_rich(on: bool) -> void:
+	ground.set_shader_parameter("rich", on)
+
 func update(global: Vector2, budget: int = 1) -> void:
 	var now := chunk_of(global)
 	if now != centre:
