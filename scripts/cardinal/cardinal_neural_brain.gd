@@ -18,6 +18,7 @@ func load_weights(path: String = "user://cardinal_brain.json") -> bool:
     if not FileAccess.file_exists(chosen):
         chosen = "res://assets/cardinal/cardinal_brain.json"
     if not FileAccess.file_exists(chosen):
+        _initialize_weights()
         return false
     var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(chosen))
     if not parsed is Dictionary or parsed.get("architecture", []) != [INPUTS, HIDDEN, ACTIONS]:
@@ -34,6 +35,26 @@ func load_weights(path: String = "user://cardinal_brain.json") -> bool:
     trained_episodes = maxi(0, int(parsed.get("trained_episodes", 0)))
     ready = true
     return true
+
+func _initialize_weights() -> void:
+    w1 = []
+    b1 = []
+    w2 = []
+    b2 = []
+    baseline = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    for h in range(HIDDEN):
+        var row := []
+        for i in range(INPUTS):
+            row.append(float(((h * 17 + i * 13 + 3) % 29) - 14) * 0.003)
+        w1.append(row)
+        b1.append(0.0)
+    for a in range(ACTIONS):
+        var row := []
+        for h in range(HIDDEN):
+            row.append(float(((a * 19 + h * 7 + 5) % 31) - 15) * 0.003)
+        w2.append(row)
+        b2.append(0.0)
+    ready = true
 
 func features(seen: Dictionary) -> Array:
     return [
