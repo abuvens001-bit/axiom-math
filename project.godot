@@ -3,7 +3,8 @@ config_version=5
 [application]
 config/name="NEXORA EMPIRES"
 config/icon="res://icon.svg"
-run/main_scene="res://main.tscn"
+run/main_scene="res://entry.tscn"
+config/quit_on_go_back=false
 config/features=PackedStringArray("4.3", "GL Compatibility")
 
 [autoload]
@@ -13,6 +14,8 @@ SpectatorLiveView="*res://spectator/spectator_live_view.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
 
 [rendering]
 textures/vram_compression/import_etc2_astc=true

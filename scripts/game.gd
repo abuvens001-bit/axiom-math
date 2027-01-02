@@ -12,6 +12,7 @@ const LAYOUT = preload("res://scripts/world_layout.gd")
 const TERRAIN_SCRIPT = preload("res://scripts/terrain.gd")
 const VEGETATION_SCRIPT = preload("res://scripts/vegetation.gd")
 const QUALITY_SCRIPT = preload("res://scripts/quality.gd")
+const SCREEN_FIT = preload("res://scripts/entry/screen_fit.gd")
 const ECONOMY = preload("res://scripts/economy.gd")
 const MILITARY = preload("res://scripts/military.gd")
 const RESEARCH = preload("res://scripts/research.gd")
@@ -180,6 +181,7 @@ var grass_multimesh_instance: MultiMeshInstance3D
 var rock_multimesh_instance: MultiMeshInstance3D
 var chat_log: Label
 var chat_input: LineEdit
+var chat_panel: PanelContainer # shown while someone is selected
 var village_event := "daily_routine"
 var village_event_clock := 0.0
 var village_event_index := 0
@@ -232,6 +234,53 @@ func _ready() -> void:
     quality = QUALITY_SCRIPT.new()
     add_child(quality)
     quality.setup(self, ui_layer)
+    # Thumb-sized buttons, then every control finds its side of the screen.
+    for control in ui_layer.get_children():
+        if control is Button and control.position.y == 82.0:
+            control.custom_minimum_size.y = 64.0
+            control.add_theme_font_size_override("font_size", 19)
+    for panel in [build_menu] + command_ui.panels.values():
+        panel.position.y = 154.0
+    chat_panel.position.y = 154.0
+    SCREEN_FIT.fit(ui_layer, SCREEN_FIT.insets(get_viewport().get_visible_rect().size.x))
+
+# Back button: closes an open menu or selection. True if there was one.
+func close_menus() -> bool:
+    if expedition != null:
+        var open_travel: bool = expedition.travel_panel.visible
+        expedition.travel_panel.visible = false
+        return open_travel
+    var closed := false
+    if build_menu.visible:
+        build_menu.visible = false
+        closed = true
+    for panel in command_ui.panels.values():
+        closed = closed or panel.visible
+        panel.visible = false
+    if not placing_kind.is_empty() or not military.pending_order.is_empty():
+        placing_kind = ""
+        military.pending_order = ""
+        hint_label.text = "Отменено"
+        closed = true
+    if not closed and chat_panel.visible:
+        deselect()
+        closed = true
+    return closed
+
+func deselect() -> void:
+    if selected_unit != null and is_instance_valid(selected_unit):
+        selected_unit.set_selected(false)
+    selected_unit = null
+    chat_input.release_focus()
+    chat_panel.visible = false
+
+func save_everything() -> void:
+    for npc in units:
+        if is_instance_valid(npc) and npc.has_method("_save_runtime_state"):
+            npc.call("_save_runtime_state", true)
+    _save_world_state(true)
+    if expedition != null:
+        expedition.leave()
 
 func _process(delta: float) -> void:
     _update_motion_blur(delta)
@@ -621,18 +670,20 @@ func _make_ui() -> void:
     hint_label.add_theme_font_size_override("font_size", 15)
     hint_panel.add_child(hint_label)
 
-    var viewport_size := get_viewport().get_visible_rect().size
-    var chat_width := minf(490.0, maxf(260.0, viewport_size.x - 16.0))
-    var chat_height := minf(210.0, maxf(150.0, viewport_size.y * 0.55))
-    var chat_panel := PanelContainer.new()
-    chat_panel.position = Vector2(maxf(8.0, viewport_size.x - chat_width - 8.0), 14.0)
+    var chat_width := 490.0
+    var chat_height := 210.0
+    chat_panel = PanelContainer.new()
+    chat_panel.visible = false
+    chat_panel.position = Vector2(1280.0 - chat_width - 16.0, 154.0)
     chat_panel.custom_minimum_size = Vector2(chat_width, chat_height)
     layer.add_child(chat_panel)
     var chat_box := VBoxContainer.new()
     chat_panel.add_child(chat_box)
-    var chat_title := Label.new()
-    chat_title.text = "NPC CHAT • Select a character first"
-    chat_box.add_child(chat_title)
+    var close_chat := Button.new()
+    close_chat.text = "Разговор  ✕"
+    close_chat.custom_minimum_size = Vector2(0, 44)
+    close_chat.pressed.connect(deselect)
+    chat_box.add_child(close_chat)
     chat_log = Label.new()
     chat_log.text = "Выбери NPC и начни разговор."
     chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1539,6 +1590,7 @@ func _set_selected(unit: Node3D) -> void:
         selected_unit.set_selected(false)
     selected_unit = unit
     selected_unit.set_selected(true)
+    chat_panel.visible = true
     hint_label.text = "Selected %s • Tap ground to move or chat" % selected_unit.npc_role
     chat_log.text = "Выбран NPC: %s. Напиши ему." % selected_unit.npc_id
 

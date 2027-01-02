@@ -10,6 +10,8 @@ const STREAMER = preload("res://scripts/expedition/streamer.gd")
 const MODELS = preload("res://scripts/expedition/models.gd")
 const BOSS = preload("res://scripts/expedition/boss.gd")
 const BOSSES = preload("res://scripts/expedition/bosses.gd")
+const SCREEN_FIT = preload("res://scripts/entry/screen_fit.gd")
+const STICK = preload("res://scripts/expedition/stick.gd")
 const BOSS_MODELS = preload("res://scripts/expedition/boss_models.gd")
 const TEXTURES = preload("res://scripts/expedition/ashen/textures.gd")
 const NPC_VISUAL = preload("res://scripts/npc_visual.gd")
@@ -68,6 +70,7 @@ var lord: Variant = null # the boss actor while the fight lasts
 var mind
 var fight := 0 # region index of the arena in use
 var travel_panel: VBoxContainer
+var dodge_button: Button
 var speed_index := 1
 var move_input := Vector2.ZERO
 var camera_yaw := 0.0
@@ -1000,17 +1003,23 @@ func _make_hud() -> void:
 	boss_bar = _bar(Vector2(340, 116), Vector2(600, 24), Color(0.85, 0.22, 0.08))
 	boss_bar.visible = false
 	boss_label.visible = false
-	_button("В деревню", Vector2(1110, 16), Vector2(150, 56), leave)
-	_button("В лагерь", Vector2(950, 16), Vector2(150, 56), func(): travel_to(gen.camp_centre()))
-	speed_button = _button(SPEEDS[speed_index][0], Vector2(950, 622), Vector2(150, 74), _next_speed)
-	_button("Уклон", Vector2(1110, 622), Vector2(150, 74), dodge)
-	_button("Звук", Vector2(790, 16), Vector2(150, 56), func(): sound.toggle())
-	_button("Боссы", Vector2(1110, 270), Vector2(150, 60), func(): travel_panel.visible = not travel_panel.visible)
+	_button("В деревню", Vector2(1110, 12), Vector2(154, 68), leave)
+	_button("В лагерь", Vector2(950, 12), Vector2(150, 68), func(): travel_to(gen.camp_centre()))
+	speed_button = _button(SPEEDS[speed_index][0], Vector2(930, 616), Vector2(150, 80), _next_speed)
+	dodge_button = _button("Уклон", Vector2(1100, 590), Vector2(160, 106), dodge)
+	_button("Звук", Vector2(790, 12), Vector2(150, 68), func(): sound.toggle())
+	_button("Боссы", Vector2(1110, 272), Vector2(150, 72), func(): travel_panel.visible = not travel_panel.visible)
 	_make_travel_panel()
+	var edges := SCREEN_FIT.insets(get_viewport().get_visible_rect().size.x)
+	SCREEN_FIT.fit(hud, edges)
+	var stick := STICK.new()
+	stick.run = self
+	stick.inset = edges.x
+	hud.add_child(stick)
 
 func _make_travel_panel() -> void:
 	travel_panel = VBoxContainer.new()
-	travel_panel.position = Vector2(400, 170)
+	travel_panel.position = Vector2(400, 140)
 	travel_panel.visible = false
 	hud.add_child(travel_panel)
 	for index in range(REGIONS.LIST.size()):
@@ -1076,7 +1085,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			look_finger = -1
 	elif event is InputEventScreenDrag:
 		if event.index == stick_finger:
-			move_input = ((event.position - stick_start) / 90.0).limit_length(1.0)
+			move_input = ((event.position - stick_start) / STICK.REACH).limit_length(1.0)
 		elif event.index == look_finger:
 			camera_yaw -= event.relative.x * 0.006
 	elif event is InputEventKey and event.pressed and event.physical_keycode == KEY_SPACE:
@@ -1084,8 +1093,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	# A second finger does not press ordinary buttons, so dodge is handled here.
-	if event is InputEventScreenTouch and event.pressed and event.index > 0 and Rect2(1110, 622, 150, 74).has_point(event.position):
-		dodge()
+	if event is InputEventScreenTouch and event.pressed and event.index > 0:
+		if dodge_button.get_global_rect().has_point(event.position):
+			dodge()
+		elif speed_button.get_global_rect().has_point(event.position):
+			_next_speed()
 
 func _process(delta: float) -> void:
 	step(minf(delta, 0.1))

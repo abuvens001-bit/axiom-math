@@ -1,0 +1,31 @@
+name: Mobile app
+
+on:
+  push:
+    branches: [feature/mobile-app]
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+      - name: Test the app entry
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 400 godot --headless --path . -s res://tests/test_mobile_app.gd 2>&1 | tee mobile.log
+          ! grep -E "SCRIPT ERROR|Parse Error" mobile.log
+          grep -q "MOBILE APP TEST: failures=0" mobile.log
+          timeout 200 godot --headless --path . -s res://tests/test_touch_controls.gd
+      - name: Install a virtual display
+        run: apt-get update && apt-get install -y xvfb xauth libgl1-mesa-dri
+      - name: Take photos
+        run: xvfb-run -a -s "-screen 0 1600x720x24" env LIBGL_ALWAYS_SOFTWARE=1 godot --path . -s res://tests/capture_mobile.gd
