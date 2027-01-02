@@ -90,7 +90,7 @@ fn main() {
         let lr=0.015;
         let mut dh=[0.0;HIDDEN];
         for a in 0..ACTIONS {
-            let grad=if a==action {1.0} else {0.0}-p[a];
+            let grad=(if a==action {1.0} else {0.0})-p[a];
             for h in 0..HIDDEN { dh[h]+=grad*net.w2[a][h]; net.w2[a][h]+=lr*advantage*grad*hidden[h]; }
             net.b2[a]+=lr*advantage*grad;
         }
