@@ -108,6 +108,8 @@ func _run() -> void:
 	run.set_process(false)
 	_check(run != null and run.village == world, "the expedition is the same world as the village")
 	_check(run.land.chunks.size() == 81, "only the chunks around the hero exist (%d)" % run.land.chunks.size())
+	# The hero starts in the village square now; these checks are about the wild.
+	run.travel_to(run.gen.camp_centre())
 	run.step(0.05)
 	_check(world.expedition_progress.discovered.has("ashen"), "walking in discovers the region")
 
