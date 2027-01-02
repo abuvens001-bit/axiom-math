@@ -22,10 +22,13 @@ func load_weights(path: String = "user://cardinal_brain.json") -> bool:
         return false
     var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(chosen))
     if not parsed is Dictionary or parsed.get("architecture", []) != [INPUTS, HIDDEN, ACTIONS]:
+        _initialize_weights()
         return false
-    if not parsed.get("w1") is Array or not parsed.get("w2") is Array:
+    if not (parsed.get("w1") is Array) or not (parsed.get("w2") is Array):
+        _initialize_weights()
         return false
     if parsed.w1.size() != HIDDEN or parsed.w2.size() != ACTIONS:
+        _initialize_weights()
         return false
     w1 = parsed.w1
     b1 = parsed.get("b1", [])
@@ -65,7 +68,7 @@ func features(seen: Dictionary) -> Array:
         clampf(float(seen.get("sites", 0)) / 20.0, 0.0, 1.0),
         1.0 if bool(seen.get("boss_allowed", false)) else 0.0,
         clampf(float(seen.get("recent_losses", 0.0)), 0.0, 1.0),
-        1.0 if bool(seen.get("boss_alive", false)) else 0.0
+        1.0 if bool(seen.get("boss_alive", false)) or bool(seen.get("under_attack", false)) else 0.0
     ]
 
 func scores(seen: Dictionary) -> Dictionary:
