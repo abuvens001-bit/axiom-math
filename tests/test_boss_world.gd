@@ -295,10 +295,10 @@ func _run() -> void:
 							safe = spot
 				goal = safe
 			run.move_input = (goal - at).limit_length(1.0).rotated(run.camera_yaw)
-			var before := float(run.hero["health"])
+			var health_before := float(run.hero["health"])
 			result["phases"][run.mind.phase] = true
 			run.step(0.05)
-			if float(run.hero["health"]) > before + 100.0:
+			if float(run.hero["health"]) > health_before + 100.0:
 				result["falls"] += 1
 			result["seconds"] += 0.05
 		run.move_input = Vector2.ZERO
