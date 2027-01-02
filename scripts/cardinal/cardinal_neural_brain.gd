@@ -138,7 +138,7 @@ func learn(state: Array, action_id: String, reward: float) -> void:
     hidden_grad.fill(0.0)
     var rate := 0.002
     for a in range(ACTIONS):
-        var grad := (1.0 if a == action else 0.0) - probs[a]
+        var grad: float = (1.0 if a == action else 0.0) - float(probs[a])
         for h in range(HIDDEN):
             hidden_grad[h] += grad * float(w2[a][h])
             w2[a][h] = float(w2[a][h]) + rate * advantage * grad * hidden[h]
