@@ -5,10 +5,10 @@ shader_type spatial;
 render_mode cull_back;
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
-uniform sampler2D ash_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D ruined_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D land_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D molten_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ash_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D ruined_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D land_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D molten_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lava_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 world_shift = vec2(0.0);
 varying vec2 ground_pos;

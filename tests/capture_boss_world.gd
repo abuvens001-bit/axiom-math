@@ -16,10 +16,18 @@ func _clear_saves() -> void:
 			directory.remove(file)
 
 func _photo(name: String, seconds: float) -> void:
+	# The world moves without drawing; only the last frames are rendered.
+	RenderingServer.render_loop_enabled = false
 	for i in range(int(seconds * 20)):
 		run.hero["health"] = run.hero["max"]
 		run.step(0.05)
 		await process_frame
+	RenderingServer.render_loop_enabled = true
+	var started := Time.get_ticks_msec()
+	for i in range(2):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	print("FRAMETIME %s %d ms" % [name, (Time.get_ticks_msec() - started) / 3])
 	var image := root.get_texture().get_image()
 	print("DRAWS %s %d" % [name, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://photos"))
