@@ -90,6 +90,7 @@ func candidates() -> Dictionary:
     var seen := view()
     var level: int = Library.TIERS.find(Policy.tier(seen))
     var result := {}
+    var learned_scores: Dictionary = neural_brain.scores(seen)
     for id in Library.ARCS:
         if Library.TIERS.find(Library.ARCS[id]["tier"]) > level:
             continue
