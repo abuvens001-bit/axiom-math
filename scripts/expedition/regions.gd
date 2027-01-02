@@ -3,7 +3,7 @@ extends RefCounted
 # around them, each with a boss. Only the Ashen Lands have weather and creatures.
 
 const HALF := 50000.0 # metres from the centre to each edge
-const HOME_RADIUS := 2500.0
+const HOME_RADIUS := 450.0 # green country around the village, then the biomes
 const HOME := -1
 const LIST := [
 	{"id": "ashen", "title": "Пепельные земли", "boss": "Пепельный Владыка", "reward": "Сердце Вулкана", "ready": true,

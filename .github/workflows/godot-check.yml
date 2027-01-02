@@ -123,6 +123,13 @@ jobs:
           godot --headless --path . -s res://tests/test_mobile_power.gd 2>&1 | tee power.log
           ! grep -E "SCRIPT ERROR|Parse Error" power.log
           grep -q "MOBILE POWER TEST: failures=0" power.log
+      - name: Test the seamless world
+        shell: bash
+        run: |
+          set -o pipefail
+          timeout 600 godot --headless --path . -s res://tests/test_one_world.gd 2>&1 | tee world.log
+          ! grep -E "SCRIPT ERROR|Parse Error" world.log
+          grep -q "ONE WORLD TEST: failures=0" world.log
       - name: Test combat, movement and feedback
         shell: bash
         run: |
