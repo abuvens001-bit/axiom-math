@@ -70,6 +70,11 @@ func setup(arena_at: Vector2, progress) -> void:
 				entry["lid"] = PROPS.chest(node)
 			"ore":
 				entry["crystals"] = PROPS.obsidian(node)
+		# Join what never moves; lit flames, camps, lids and crystals stay whole.
+		for part in ["flames", "camp", "crystals", "lid"]:
+			if entry.has(part):
+				PROPS.merge(entry[part])
+		PROPS.merge(node, [entry.get("flames"), entry.get("camp"), entry.get("crystals"), entry.get("lid")])
 		list.append(entry)
 	refresh(progress)
 

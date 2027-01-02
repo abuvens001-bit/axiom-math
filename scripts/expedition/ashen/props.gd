@@ -82,6 +82,68 @@ static func basalt() -> Mesh:
 		_cache["basalt"] = tool.commit()
 	return _cache["basalt"]
 
+# Joins the still parts under `root` into one mesh per material, so a phone
+# draws a whole building in a few calls. Subtrees in `keep` stay separate.
+static func merge(root: Node3D, keep: Array = []) -> void:
+	var groups := {} # material -> [vertices, normals, indices]
+	_collect(root, Transform3D.IDENTITY, keep, groups)
+	for material in groups:
+		var data: Array = groups[material]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = data[0]
+		arrays[Mesh.ARRAY_NORMAL] = data[1]
+		arrays[Mesh.ARRAY_INDEX] = data[2]
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var node := MeshInstance3D.new()
+		node.mesh = mesh
+		node.material_override = material
+		root.add_child(node)
+
+static func _collect(node: Node3D, at: Transform3D, keep: Array, groups: Dictionary) -> void:
+	for child in node.get_children():
+		if child in keep or not child is Node3D or child is CPUParticles3D or child is MultiMeshInstance3D or child is Light3D:
+			continue
+		var place: Transform3D = at * (child as Node3D).transform
+		_collect(child, place, keep, groups)
+		if not child is MeshInstance3D or child.mesh is QuadMesh or child.material_override == null:
+			continue
+		var material: Material = child.material_override
+		# Ground meshes have their own shader; see-through parts keep their order.
+		if not material is StandardMaterial3D or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		if not groups.has(material):
+			groups[material] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array()]
+		var data: Array = groups[material]
+		var source: Array = (child.mesh as Mesh).surface_get_arrays(0)
+		var vertices: PackedVector3Array = data[0]
+		var normals: PackedVector3Array = data[1]
+		var indices: PackedInt32Array = data[2]
+		var base := vertices.size()
+		var turn := place.basis.inverse().transposed()
+		for vertex in source[Mesh.ARRAY_VERTEX]:
+			vertices.append(place * vertex)
+		for normal in source[Mesh.ARRAY_NORMAL]:
+			normals.append((turn * normal).normalized())
+		var own: Variant = source[Mesh.ARRAY_INDEX]
+		if own == null or own.is_empty():
+			for i in range(source[Mesh.ARRAY_VERTEX].size()):
+				indices.append(base + i)
+		else:
+			for i in own:
+				indices.append(base + i)
+		data[0] = vertices
+		data[1] = normals
+		data[2] = indices
+		node.remove_child(child)
+		# A glowing halo may hang on the part; it moves up with it.
+		for orphan in child.get_children():
+			child.remove_child(orphan)
+			node.add_child(orphan)
+			orphan.transform = (child as Node3D).transform * orphan.transform
+		child.free()
+
 static func halo(parent: Node3D, at: Vector3, size: float, colour: Color) -> MeshInstance3D:
 	if _halo == null:
 		var gradient := Gradient.new()

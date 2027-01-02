@@ -16,7 +16,7 @@ void vertex() {
 void fragment() {
 	float fine = texture(grain, ground_pos * 0.09).r;
 	float wide = texture(grain, ground_pos * 0.013).r;
-	vec3 base = COLOR.rgb * (0.62 + fine * 0.55 + wide * 0.3);
+	vec3 base = COLOR.rgb * (0.28 + fine * 0.5 + wide * 0.35);
 	base = mix(base, base * 0.5, smoothstep(0.08, 0.3, slope));
 	float lava = 1.0 - COLOR.a;
 	// Thin bright cracks spread out from the rivers.

@@ -196,8 +196,9 @@ func _run() -> void:
 			run.step(0.05)
 		_check(not run.progress.altars.has(id), "%s cannot be lit under guard" % id)
 		for guard in run.guards[id]:
-			run.creatures.erase(guard)
-			run._remove(guard)
+			if run.creatures.has(guard): # the escort may have felled some
+				run.creatures.erase(guard)
+				run._remove(guard)
 		run.guards[id] = []
 		run.set_global(run.hero, altar["global"])
 		for i in range(50):

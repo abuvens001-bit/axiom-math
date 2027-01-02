@@ -258,6 +258,8 @@ func _weather(delta: float, region: int) -> void:
 	sky_material.set_shader_parameter("volcano", 0.0 if here or region != 0 else 1.0)
 	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else 0.25)
 	sun.light_color = Color(1.0, 0.74, 0.54) if region == 0 else Color(1.0, 0.95, 0.88)
+	# Snow and pale land need a smaller exposure than black ash.
+	environment.tonemap_exposure = lerpf(environment.tonemap_exposure, 0.95 if region == 0 else 0.7, blend)
 	sound.wind.volume_db = lerpf(sound.wind.volume_db, -7.0 if here else -20.0, blend)
 	if here and not sheltered() and lord == null:
 		hero["health"] = float(hero["health"]) - 3.0 * delta
@@ -650,10 +652,10 @@ func _place(delta: float) -> void:
 		warning["node"].position = Vector3(local.x, gen.height(at.x, at.y) + 0.15, local.y)
 	var focus: Vector3 = hero["body"].position
 	var back := 24.0 if lord != null else 13.0
-	var offset := Vector3(0, back * 0.75, back).rotated(Vector3.UP, camera_yaw)
+	var offset := Vector3(0, back * (0.62 if lord != null else 0.46), back).rotated(Vector3.UP, camera_yaw)
 	var wanted := focus + offset
 	camera.position = wanted if delta <= 0.0 else camera.position.lerp(wanted, minf(1.0, delta * 6.0))
-	camera.look_at(focus + Vector3(0, 3.0 if lord != null else 2.4, 0))
+	camera.look_at(focus + Vector3(0, 3.6, 0))
 	shake = maxf(0.0, shake - delta * 1.6)
 	camera.h_offset = sin(clock * 47.0) * shake * 0.35
 	camera.v_offset = cos(clock * 53.0) * shake * 0.35
@@ -705,6 +707,7 @@ func _make_landmarks() -> void:
 	heart_light.light_color = Color(1.0, 0.45, 0.15)
 	heart_light.light_energy = 1.6
 	arena.add_child(heart_light)
+	PROPS.merge(arena)
 	_landmark(arena, gen.arena_centre())
 	var camp := Node3D.new()
 	for tent in [Vector3(-7, 0, 3), Vector3(7, 0, 2), Vector3(-5, 0, 10)]:
@@ -718,6 +721,7 @@ func _make_landmarks() -> void:
 	camp.add_child(glow)
 	MODELS.part(camp, MODELS.box(Vector3(0.15, 5, 0.15)), Vector3(4, 2.5, 7), Color(0.3, 0.2, 0.12))
 	MODELS.part(camp, MODELS.box(Vector3(1.8, 1.1, 0.06)), Vector3(4.95, 4.3, 7), Color(0.2, 0.5, 1.0))
+	PROPS.merge(camp)
 	_landmark(camp, gen.camp_centre())
 
 func _landmark(node: Node3D, global: Vector2) -> void:
@@ -741,9 +745,9 @@ func _make_sky() -> void:
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.55, 0.68)
-	environment.ambient_light_energy = 0.75
+	environment.ambient_light_energy = 0.55
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.15
+	environment.tonemap_exposure = 0.95
 	environment.fog_enabled = true
 	environment.fog_density = 0.0045
 	environment.fog_light_color = Color(0.45, 0.17, 0.08)
@@ -753,7 +757,7 @@ func _make_sky() -> void:
 	camera.current = true
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, 145, 0) # low light from beside the volcano
-	sun.light_energy = 1.25
+	sun.light_energy = 1.0
 	sun.light_color = Color(1.0, 0.74, 0.54)
 	sun.shadow_enabled = quality != "low"
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -849,7 +853,7 @@ func _make_hud() -> void:
 	hurt_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(hurt_veil)
 	info = _text(Vector2(20, 14), 700)
-	quest_label = _text(Vector2(20, 102), 320)
+	quest_label = _text(Vector2(20, 102), 440)
 	quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	quest_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
 	quest_label.add_theme_font_size_override("font_size", 18)

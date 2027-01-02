@@ -126,6 +126,7 @@ func _build(key: Vector2i, detailed: bool) -> void:
 	chunks[key] = entry
 	if detailed:
 		_scenery(key, entry)
+		PROPS.merge(node, [land])
 
 # A short curtain under every edge hides cracks between detail levels.
 func _skirt(vertices: PackedVector3Array, normals: PackedVector3Array, colours: PackedColorArray, indices: PackedInt32Array, cells: int) -> void:

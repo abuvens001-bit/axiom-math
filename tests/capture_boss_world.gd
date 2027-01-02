@@ -21,6 +21,7 @@ func _photo(name: String, seconds: float) -> void:
 		run.step(0.05)
 		await process_frame
 	var image := root.get_texture().get_image()
+	print("DRAWS %s %d" % [name, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://photos"))
 	image.save_png("res://photos/%s.png" % name)
 	image.resize(640, 360)
@@ -62,6 +63,10 @@ func _run() -> void:
 	await _photo("boss", 3.4)
 	run.damage_lord(run.mind.max_health * 0.7)
 	await _photo("boss_phase3", 3.2)
+	run.end_fight()
+	run.travel_to(run.gen.camp_centre() + Vector2(0, 40))
+	run.camera_yaw = 0.0
+	await _photo("horizon", 1.0)
 	run.travel_to(REGIONS.point(1, 30000.0))
 	await _photo("frost_30km", 1.0)
 	_clear_saves()
