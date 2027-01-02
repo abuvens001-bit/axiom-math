@@ -13,12 +13,21 @@ static func choose(arc_id: String, memory: RefCounted, rng: RandomNumberGenerato
     var options: Array = VARIANTS.get(arc_id, [])
     if options.is_empty():
         return {}
-    var recent: Array = memory.recall("", "event_variant", 20)
-    recent.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        return int(a.get("created_at", 0)) > int(b.get("created_at", 0)))
+    # Only compare history for this event family; another family's choices must
+    # never suppress a valid variant here. Fact IDs are monotonic, so they provide
+    # deterministic ordering even when several choices share the same second.
+    var recent: Array = memory.recall("", "event_variant", 50)
+    var family_history: Array = []
+    var prefix := arc_id + ":"
+    for fact in recent:
+        var subject := str(fact.get("subject", ""))
+        if subject.begins_with(prefix):
+            family_history.append(fact)
+    family_history.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        return int(str(a.get("id", "memory_0")).trim_prefix("memory_")) > int(str(b.get("id", "memory_0")).trim_prefix("memory_")))
     var recent_ids: Array = []
-    for i in range(mini(2, recent.size())):
-        recent_ids.append(str(recent[i].get("subject", "")))
+    for i in range(mini(2, family_history.size())):
+        recent_ids.append(str(family_history[i].get("subject", "")).trim_prefix(prefix))
     var available: Array = []
     for option in options:
         if not recent_ids.has(str(option["id"])):
@@ -26,7 +35,7 @@ static func choose(arc_id: String, memory: RefCounted, rng: RandomNumberGenerato
     if available.is_empty():
         available = options.duplicate()
     var selected: Dictionary = available[rng.randi_range(0, available.size()-1)].duplicate(true)
-    memory.remember_fact("Выбран вариант события: %s." % selected["title"], "event_variant", 2, "cardinal", str(selected["id"]))
+    memory.remember_fact("Выбран вариант события: %s." % selected["title"], "event_variant", 2, "cardinal", prefix + str(selected["id"]))
     return selected
 static func remember_outcome(variant: Dictionary, result: String, memory: RefCounted) -> void:
     var id := str(variant.get("id", ""))
