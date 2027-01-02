@@ -37,8 +37,8 @@ func setup(target: Node3D) -> void:
 
 func view() -> Dictionary:
     var seen: Dictionary = Observer.capture(world)
-    seen["tier"] = Policy.tier(seen)
     seen["recent_losses"] = losses
+    seen["tier"] = Policy.tier(seen)
     seen["ticks_since_boss"] = ticks_since_boss
     seen["boss_alive"] = body.has_boss()
     seen["sites"] = body.sites.size()
@@ -199,7 +199,7 @@ func _begin() -> bool:
             if not _found("camp", label):
                 return false
             var node: Node3D = body.sites[arc["site"]]
-            var count: int = clampi(int(round(float(Policy.raid_size(view(), memory.difficulty)) * float(arc["variant"].get("raid_scale", 1.0)))), 1, int(view().get("defenders", 1)))
+            var count: int = clampi(int(round(float(Policy.raid_size(view(), memory.difficulty)) * float(arc["variant"].get("raid_scale", 1.0)))), 1, mini(Gate.MAX_RAIDERS, int(view().get("defenders", 1))))
             if not _do({"op": "camp_guards", "count": count, "at": Vector2(node.position.x, node.position.z)}):
                 return false
             arc["fought"] = true
