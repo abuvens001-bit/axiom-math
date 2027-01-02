@@ -262,13 +262,20 @@ func _weather(delta: float, region: int) -> void:
 	motes.emitting = not biome.is_empty()
 	if motes.emitting:
 		motes.material_override = MODELS.material(biome["motes"], 1.5)
+		motes.direction = biome.get("drift", Vector3(0.2, 1, 0))
+		var amount := int(biome.get("amount", 110)) / (1 if quality != "low" else 3)
+		if motes.amount != amount:
+			motes.amount = amount
 	environment.ambient_light_color = environment.ambient_light_color.lerp(biome.get("ambient", Color(0.62, 0.55, 0.68)), blend)
 	var seen: Color = environment.fog_light_color
 	seen = seen.lerp(horizon.darkened(0.15), blend)
 	environment.fog_light_color = seen
-	sky_material.set_shader_parameter("horizon", horizon)
-	sky_material.set_shader_parameter("zenith", zenith)
-	sky_material.set_shader_parameter("volcano", 0.0 if here else (1.0 if region == 0 else float(biome.get("castle", 0.0))))
+	# An icy sky is drawn as a fiery one with red and blue swapped at the end.
+	var frozen := float(biome.get("frozen", 0.0))
+	sky_material.set_shader_parameter("horizon", Color(horizon.b, horizon.g, horizon.r) if frozen > 0.0 else horizon)
+	sky_material.set_shader_parameter("zenith", Color(zenith.b, zenith.g, zenith.r) if frozen > 0.0 else zenith)
+	sky_material.set_shader_parameter("frozen", frozen)
+	sky_material.set_shader_parameter("volcano", 0.0 if here else (1.0 if region == 0 else maxf(float(biome.get("castle", 0.0)), frozen)))
 	sky_material.set_shader_parameter("magic", float(biome.get("castle", 0.0)))
 	sky_material.set_shader_parameter("moon", float(biome.get("castle", 0.0)))
 	sky_material.set_shader_parameter("smoke", 0.75 if region == 0 else float(biome.get("smoke", 0.25)))

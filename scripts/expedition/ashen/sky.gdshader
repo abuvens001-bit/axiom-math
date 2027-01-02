@@ -7,6 +7,7 @@ uniform float volcano = 1.0;
 uniform float smoke = 0.7;
 uniform float magic = 0.0; // turns the fire of the sky violet
 uniform float moon = 0.0; // the red moon of the dark lands
+uniform float frozen = 0.0; // turns the fire of the sky to ice
 uniform sampler2D grain : filter_linear, repeat_enable;
 
 void sky() {
@@ -71,5 +72,5 @@ void sky() {
 	}
 	vec3 violet = vec3(colour.r * 0.5, colour.g * 0.5, colour.r * 0.75 + colour.b);
 	float red_moon = 1.0 - smoothstep(0.05, 0.09, length(vec2(atan(EYEDIR.x, -EYEDIR.z) - 0.27, EYEDIR.y - 0.13)));
-	COLOR = mix(colour, violet, magic * (1.0 - red_moon * moon));
+	COLOR = mix(mix(colour, violet, magic * (1.0 - red_moon * moon)), colour.bgr, frozen);
 }

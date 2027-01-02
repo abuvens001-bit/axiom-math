@@ -253,9 +253,9 @@ func _run() -> void:
 	var owed: int = run.progress.owed.get("gold", 0)
 	_check(owed == PROGRESS.FIRST_REWARD["gold"] + PROGRESS.REPEAT_REWARD["gold"] + int(loot.get("gold", 0)), "first and repeat rewards (%d)" % owed)
 
-	# The swamp, crystal and dark biomes have their own ground, sky and scenery.
+	# The other six biomes have their own ground, sky and scenery.
 	var returning: Vector2 = run.global_of(run.hero)
-	for index in [4, 5, 6]:
+	for index in [1, 2, 3, 4, 5, 6]:
 		var id: String = REGIONS.LIST[index]["id"]
 		run.travel_to(REGIONS.point(index, 12000.0))
 		for i in range(40):

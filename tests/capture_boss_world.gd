@@ -82,7 +82,7 @@ func _run() -> void:
 	await _photo("horizon", 1.0)
 	run.travel_to(REGIONS.point(1, 30000.0))
 	await _photo("frost_30km", 1.0)
-	for biome in [["swamp", 4], ["crystal", 5], ["dark", 6]]:
+	for biome in [["frost", 1], ["forest", 2], ["sky", 3], ["swamp", 4], ["crystal", 5], ["dark", 6]]:
 		run.travel_to(REGIONS.point(biome[1], 12000.0))
 		run.camera_yaw = 0.0
 		run._clear_creatures()
