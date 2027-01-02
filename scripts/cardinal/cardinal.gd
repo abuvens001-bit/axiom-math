@@ -7,6 +7,7 @@ const Gate = preload("res://scripts/cardinal/cardinal_gate.gd")
 const Policy = preload("res://scripts/cardinal/cardinal_policy.gd")
 const Library = preload("res://scripts/cardinal/cardinal_library.gd")
 const Memory = preload("res://scripts/cardinal/cardinal_memory.gd")
+const CodeWorkshop = preload("res://scripts/cardinal/cardinal_code_workshop.gd")
 const Observer = preload("res://scripts/cardinal/cardinal_observer.gd")
 const World = preload("res://scripts/cardinal/cardinal_world.gd")
 const QUIET_TICKS := 6 # a breather between stories
@@ -17,6 +18,7 @@ const REACH := 7.0
 var world: Node3D
 var body = World.new()
 var memory = Memory.new()
+var code_workshop = CodeWorkshop.new()
 var rng := RandomNumberGenerator.new()
 var enabled := true
 var arc := {} # the story being told
@@ -357,6 +359,18 @@ func remember_fact(content: String, category: String = "general", importance: in
 
 func recall_memories(query: String = "", category: String = "", limit: int = 10) -> Array:
     return memory.recall(query, category, limit)
+
+# A trusted reasoning layer can turn a feature request into a structured spec.
+# CARDINAL validates it and stages a parse-checked draft; it never executes code.
+func draft_code_module(spec: Dictionary) -> Dictionary:
+    var result: Dictionary = code_workshop.draft_module(spec)
+    if bool(result.get("ok", false)):
+        memory.remember_fact("Создан черновик игрового модуля: %s" % str(result.get("id", "")),
+            "code_draft", 3, "cardinal", str(result.get("id", "")))
+    return result
+
+func validate_code_module(source: String) -> Dictionary:
+    return code_workshop.validate_module_source(source)
 
 # What an outside reasoning model may do: suggest which story to tell next.
 # It cannot pass the fairness rules, invent operations or send code.
