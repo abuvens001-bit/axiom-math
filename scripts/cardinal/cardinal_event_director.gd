@@ -14,6 +14,8 @@ static func choose(arc_id: String, memory: RefCounted, rng: RandomNumberGenerato
     if options.is_empty():
         return {}
     var recent: Array = memory.recall("", "event_variant", 20)
+    recent.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        return int(a.get("created_at", 0)) > int(b.get("created_at", 0)))
     var recent_ids: Array = []
     for i in range(mini(2, recent.size())):
         recent_ids.append(str(recent[i].get("subject", "")))
