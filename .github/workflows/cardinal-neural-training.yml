@@ -1,0 +1,51 @@
+name: CARDINAL neural policy training
+on:
+  pull_request:
+    paths:
+      - 'tools/cardinal_brain/**'
+      - 'scripts/cardinal/**'
+      - '.github/workflows/cardinal-neural-training.yml'
+  workflow_dispatch:
+    inputs:
+      episodes:
+        description: 'Training episodes (target: 1000000000)'
+        required: true
+        default: '1000000000'
+      start:
+        description: 'Resume episode number from a prior checkpoint'
+        required: true
+        default: '0'
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Train CARDINAL neural policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          EPISODES="${{ github.event.inputs.episodes || '100000' }}"
+          START="${{ github.event.inputs.start || '0' }}"
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then EPISODES=100000; START=0; fi
+          cargo run --release --manifest-path tools/cardinal_brain/Cargo.toml -- --episodes "$EPISODES" --start "$START" --target 1000000000 --output assets/cardinal/cardinal_brain.json
+          test -s assets/cardinal/cardinal_brain.json
+          python3 - <<'PY'
+          import json
+          p='assets/cardinal/cardinal_brain.json'
+          d=json.load(open(p))
+          assert d['architecture']==[8,12,7]
+          assert d['trained_episodes'] > 0
+          assert len(d['w1'])==12 and len(d['w2'])==7
+          print('Verified trained episodes:', d['trained_episodes'])
+          PY
+      - name: Upload trained weights and training checkpoint
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardinal-neural-brain-checkpoint
+          path: assets/cardinal/cardinal_brain.json
+          if-no-files-found: warn
+          retention-days: 90
