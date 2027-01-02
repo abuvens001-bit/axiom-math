@@ -580,7 +580,8 @@ func _warnings(delta: float) -> void:
 					continue
 				# Guards take less, so that a long fight does not strip the escort.
 				actor["health"] = float(actor["health"]) - float(warning["damage"]) * (1.0 if actor == hero else 0.12)
-				_recoil(actor, warning["at"], 8.0)
+				# A light shove for the hero: a big one would throw him into the next circle.
+				_recoil(actor, warning["at"], 3.0 if actor == hero else 8.0)
 		warning["node"].queue_free()
 		warnings.erase(warning)
 
@@ -630,6 +631,8 @@ func _deal(actor: Dictionary, target: Dictionary, damage: float, push: float, nu
 		damage_lord(damage)
 		return
 	target["health"] = float(target["health"]) - damage
+	if heavy:
+		target["windup"] = 0.0 # the finisher breaks an enemy's blow
 	_recoil(target, global_of(actor), push)
 	if float(target["health"]) <= 0.0:
 		_burst(target["body"].position + Vector3(0, 1, 0), Color(0.35, 0.3, 0.3), 26)
@@ -643,7 +646,7 @@ func _deal(actor: Dictionary, target: Dictionary, damage: float, push: float, nu
 # The attack button.
 func attack() -> void:
 	if attack_cooldown > 0.0:
-		attack_buffer = 0.25
+		attack_buffer = 0.3
 		return
 	attack_buffer = 0.0
 	combo = combo % COMBO.size() + 1 if combo_left > 0.0 else 1
@@ -731,8 +734,9 @@ func _separate() -> void:
 				bodies[j]["pos"] = (bodies[j]["pos"] as Vector2) + way * overlap * (1.0 - share)
 		if lord != null:
 			var out: Vector2 = (bodies[i]["pos"] as Vector2) - (lord["pos"] as Vector2)
-			if out.length() < 2.0 and out.length() > 0.01:
-				bodies[i]["pos"] = (lord["pos"] as Vector2) + out.normalized() * 2.0
+			if out.length() < 2.0:
+				var way := out.normalized() if out.length() > 0.01 else Vector2.DOWN
+				bodies[i]["pos"] = (lord["pos"] as Vector2) + way * 2.0
 
 # A beaten creature falls over and sinks instead of vanishing.
 func _topple(actor: Dictionary, from: Vector2) -> void:
@@ -1037,7 +1041,8 @@ func _pose(actor: Dictionary, body: Node3D, delta: float) -> void:
 	if float(actor.get("flash", 0.0)) > 0.0:
 		actor["flash"] = float(actor["flash"]) - delta
 		if float(actor["flash"]) <= 0.0:
-			JUICE.tint(body, Color(0, 0, 0, 0))
+			# A creature still winding up keeps its warning colour.
+			JUICE.tint(body, Color(1.0, 0.45, 0.05, 0.45) if float(actor.get("windup", 0.0)) > 0.0 else Color(0, 0, 0, 0))
 	var lean := 0.0
 	if actor == hero:
 		if dodge_time > 0.0:

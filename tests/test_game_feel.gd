@@ -83,6 +83,7 @@ func _run() -> void:
 	_quiet(run)
 	here = run.global_of(run.hero)
 	brute = run.spawn("brute", here + Vector2(0, -2.0))
+	brute["cooldown"] = 999.0
 	var mesh: MeshInstance3D = brute["body"].find_children("*", "MeshInstance3D", true, false)[0]
 	var from: Vector2 = run.global_of(brute)
 	run.attack()
@@ -90,7 +91,6 @@ func _run() -> void:
 	_check(run.hitstop > 0.0, "a landed blow holds the world for an instant")
 	run.step(0.05)
 	_check(run.global_of(brute).distance_to(run.global_of(run.hero)) > from.distance_to(here), "and is knocked back")
-	brute["cooldown"] = 999.0
 	_steps(run, 6)
 	_check(mesh.material_overlay == null, "the flash fades")
 	brute["health"] = 1.0

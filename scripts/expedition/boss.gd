@@ -4,7 +4,7 @@ extends RefCounted
 
 const PHASE_AT := [0.66, 0.33]
 const BOSSES = preload("res://scripts/expedition/bosses.gd")
-const BASE_HEALTH := 2200.0 # the player now attacks too
+const BASE_HEALTH := 2000.0 # the player now attacks too
 const REACH := 5.0
 
 var max_health := BASE_HEALTH
