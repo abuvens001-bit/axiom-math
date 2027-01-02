@@ -55,6 +55,7 @@ func income() -> Dictionary:
 
 func say(text: String) -> void:
     chronicle.append(text)
+    memory.remember_fact(text, "cardinal_event", 2, "cardinal")
     while chronicle.size() > MAX_LOG:
         chronicle.pop_front()
     if is_instance_valid(world) and world.hint_label != null:
@@ -65,6 +66,8 @@ func tick() -> void:
         return
     ticks += 1
     ticks_since_boss += 1
+    if ticks % 12 == 0:
+        memory.observe_world(view(), ticks)
     if int(body.season["ticks"]) > 0:
         body.season["ticks"] -= 1
     var army: int = world.military.soldiers().size()
@@ -345,6 +348,15 @@ func _end(result: String, fought: bool) -> void:
     # Keep room: the oldest discovered places fade away.
     while body.sites.size() > Gate.MAX_SITES - 2:
         body.remove_site(body.sites.keys()[0])
+
+# Public memory interface for trusted game systems (dialogue, quests, combat).
+# Example: remember_fact("The player promised to protect the eastern village.", "promise", 5, "player", "eastern village")
+func remember_fact(content: String, category: String = "general", importance: int = 2,
+        source: String = "player", subject: String = "") -> String:
+    return memory.remember_fact(content, category, importance, source, subject)
+
+func recall_memories(query: String = "", category: String = "", limit: int = 10) -> Array:
+    return memory.recall(query, category, limit)
 
 # What an outside reasoning model may do: suggest which story to tell next.
 # It cannot pass the fairness rules, invent operations or send code.
