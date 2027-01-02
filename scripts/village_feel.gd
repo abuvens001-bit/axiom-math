@@ -151,7 +151,7 @@ func income(before: Dictionary, after: Dictionary) -> void:
 	_count("income")
 	var label := Label.new()
 	label.text = "   ".join(words)
-	label.position = Vector2(28, 66)
+	label.position = Vector2(28, 196)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", 20)
 	label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.45))
@@ -159,7 +159,7 @@ func income(before: Dictionary, after: Dictionary) -> void:
 	label.add_theme_constant_override("outline_size", 6)
 	float_layer.add_child(label)
 	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", 34.0, 1.4).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "position:y", 160.0, 1.4).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(label, "modulate:a", 0.0, 1.4).set_ease(Tween.EASE_IN)
 	tween.tween_callback(label.queue_free)
 	sound.play("coin", -16.0)

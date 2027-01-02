@@ -625,9 +625,10 @@ func _deal(actor: Dictionary, target: Dictionary, damage: float, push: float, nu
 	var struck: Vector3 = target["body"].position + Vector3(0, 3.5 if lord != null and target == lord else 1.1, 0)
 	_burst(struck, Color(1.0, 0.7, 0.3), 14 if heavy else 6)
 	if numbered:
-		_number(struck, str(int(damage)), Color(1.0, 0.55, 0.2) if heavy else Color(1.0, 0.85, 0.35), 1.6 if heavy else 1.0)
+		_number(struck, str(int(damage)), Color(1.0, 0.55, 0.2) if heavy else Color(1.0, 0.85, 0.35), 1.25 if heavy else 0.9)
 	if lord != null and target == lord:
-		_flinch(lord, 0.06 if heavy else 0.03)
+		if numbered: # only the player's blows, or six attackers would make it strobe
+			_flinch(lord, 0.06 if heavy else 0.03, 0.3)
 		damage_lord(damage)
 		return
 	target["health"] = float(target["health"]) - damage
@@ -699,10 +700,10 @@ func _combat_clocks(delta: float) -> void:
 	if attack_buffer > 0.0 and attack_cooldown <= 0.0:
 		attack()
 
-func _flinch(actor: Dictionary, squash: float) -> void:
+func _flinch(actor: Dictionary, squash: float, strength: float = 0.55) -> void:
 	actor["squash"] = maxf(float(actor.get("squash", 0.0)), squash)
 	actor["flash"] = 0.09
-	JUICE.tint(actor["body"], Color(1.0, 1.0, 1.0, 0.75))
+	JUICE.tint(actor["body"], Color(1.0, 1.0, 1.0, strength))
 
 # Flinch and slide away from where the blow came from.
 func _recoil(actor: Dictionary, from: Vector2, push: float) -> void:
@@ -979,7 +980,7 @@ func _number(at: Vector3, text: String, colour: Color = Color(1.0, 0.85, 0.35), 
 	label.pixel_size = 0.012
 	_effect(label, at + Vector3(rng.randf_range(-0.5, 0.5), 0.8, 0), 0.7, Vector3(0, 2.2, 0))
 	# It pops in large and settles.
-	effects.back().merge({"life": 0.7, "grow": Vector2(size * 1.9, size)})
+	effects.back().merge({"life": 0.7, "grow": Vector2(size * 1.45, size)})
 
 func _bolt(from: Vector3, to: Vector3) -> void:
 	var bolt := Node3D.new()
