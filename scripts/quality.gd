@@ -23,6 +23,8 @@ var clock := 0.0
 var slow_time := 0.0
 var fast_time := 0.0
 var trim := 1.0 # automatic extra reduction of the 3D resolution
+var fps_cap := 60
+var fps_button: Button
 
 static func render_scale(preset: String, phone: bool, lines: float, reduction: float) -> float:
     var base: float = PRESETS[preset]["scale"]
@@ -37,15 +39,24 @@ func setup(owner_world: Node3D, layer: CanvasLayer) -> void:
     var mobile := OS.has_feature("mobile")
     level = "medium" if mobile else "high"
     var config := ConfigFile.new()
+    # A phone starts at 30 frames: half the work of 60, and much less heat.
+    fps_cap = 30 if mobile else 60
     if config.load(SETTINGS) == OK:
         mode = str(config.get_value("graphics", "mode", "auto"))
+        fps_cap = 30 if int(config.get_value("graphics", "fps", fps_cap)) == 30 else 60
     if PRESETS.has(mode):
         level = mode
     # Streaming renders the world a second time, so keep the game itself light.
     if OS.get_environment("SPECTATOR") == "1":
         mode = "low"
         level = "low"
-    Engine.max_fps = 60
+    fps_button = Button.new()
+    fps_button.name = "FpsButton"
+    fps_button.position = Vector2(1016, 14)
+    fps_button.custom_minimum_size = Vector2(124, 56)
+    fps_button.focus_mode = Control.FOCUS_NONE
+    fps_button.pressed.connect(func(): set_fps_cap(60 if fps_cap == 30 else 30))
+    layer.add_child(fps_button)
     label = Button.new()
     label.name = "GraphicsButton"
     label.position = Vector2(248, 82)
@@ -60,9 +71,19 @@ func cycle() -> void:
     mode = modes[(modes.find(mode) + 1) % modes.size()]
     if PRESETS.has(mode):
         level = mode
+    _store()
+    apply()
+
+func _store() -> void:
     var config := ConfigFile.new()
     config.set_value("graphics", "mode", mode)
+    config.set_value("graphics", "fps", fps_cap)
     config.save(SETTINGS)
+
+func set_fps_cap(cap: int) -> void:
+    fps_cap = 30 if cap == 30 else 60
+    trim = 1.0
+    _store()
     apply()
 
 func apply() -> void:
@@ -70,12 +91,18 @@ func apply() -> void:
     var viewport := world.get_viewport()
     viewport.scaling_3d_scale = render_scale(level, OS.has_feature("mobile"), viewport.size.y, trim)
     viewport.msaa_3d = preset["msaa"]
+    Engine.max_fps = fps_cap
+    # Physics need not run more often than the screen is drawn.
+    if OS.has_feature("mobile"):
+        Engine.physics_ticks_per_second = fps_cap
     world.apply_quality(preset)
     _refresh()
 
 func _refresh() -> void:
     if label != null:
         label.text = "FPS %d • Graphics: %s" % [Engine.get_frames_per_second(), ("Auto/" if mode == "auto" else "") + level.capitalize()]
+    if fps_button != null:
+        fps_button.text = "Тихий 30" if fps_cap == 30 else "Плавный 60"
 
 func _process(delta: float) -> void:
     clock += delta
@@ -83,16 +110,16 @@ func _process(delta: float) -> void:
         return
     var fps := Engine.get_frames_per_second()
     if mode == "auto" and Time.get_ticks_msec() > 6000 and DisplayServer.get_name() != "headless":
-        # Aim for 60 and never settle below 30.
-        slow_time = slow_time + clock if fps < 50.0 else 0.0
-        fast_time = fast_time + clock if fps > 57.0 else 0.0
+        # Hold the chosen frame rate.
+        slow_time = slow_time + clock if fps < fps_cap * 0.83 else 0.0
+        fast_time = fast_time + clock if fps > fps_cap * 0.95 else 0.0
         var index := ORDER.find(level)
         if slow_time > 2.0:
             slow_time = 0.0
             if trim > 0.75:
                 trim -= 0.12
                 apply()
-            elif index > 0 and fps < 40.0:
+            elif index > 0 and fps < fps_cap * 0.66:
                 level = ORDER[index - 1]
                 trim = 1.0
                 apply()

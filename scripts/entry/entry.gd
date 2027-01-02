@@ -16,6 +16,8 @@ var starting := false
 var centre: CenterContainer
 
 func _ready() -> void:
+	# A still screen needs drawing only when something changes.
+	OS.low_processor_usage_mode = true
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# The streaming server has no one to tap through a menu.
 	if OS.get_environment("SPECTATOR") == "1":
@@ -180,6 +182,7 @@ func _start() -> void:
 		_clear("NEXORA EMPIRES", "Загрузка мира…")
 		await get_tree().process_frame
 		await get_tree().process_frame
+	OS.low_processor_usage_mode = false
 	var shell := SHELL.new()
 	shell.profile = profile
 	get_tree().root.add_child(shell)

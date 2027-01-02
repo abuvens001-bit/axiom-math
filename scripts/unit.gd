@@ -42,7 +42,7 @@ var dialogue_label: Label3D
 var dialogue_remaining := 0.0
 var conversation_pause_remaining := 0.0
 const DIALOGUE_DURATION := 4.2
-const RUNTIME_SAVE_INTERVAL := 2.5
+const RUNTIME_SAVE_INTERVAL := 30.0
 # House doorways are about 0.9 m clear, so the body must be narrower than that.
 const BODY_RADIUS := 0.3
 
@@ -179,6 +179,8 @@ func configure_npc(role: String, leader: Node3D = null, training_result: Diction
     _attach_humanoid_body()
     brain = BRAIN_SCRIPT.new(npc_role, npc_id)
     brain.set_identity(npc_id)
+    # Spread the villagers' saves apart instead of writing them all at once.
+    runtime_save_clock = float(posmod(hash(npc_id), 300)) / 10.0
     _restore_runtime_state(brain.get_runtime_state())
     if role == "elite_commander":
         speed = 3.6
@@ -243,7 +245,7 @@ func _physics_process(delta: float) -> void:
             brain.observe_gameplay(last_navigation_state, last_navigation_action, 2.0, "goal_reached", false)
             if not pending_learning_state.is_empty() and not pending_learning_action.is_empty():
                 brain.observe_gameplay(pending_learning_state, pending_learning_action, 2.0, "goal_reached", false)
-            brain.save_memory()
+            brain.request_save()
         pending_learning_state = ""
         pending_learning_action = ""
         return
@@ -436,7 +438,7 @@ func _think() -> void:
                     var urgent_state := str(urgent_decision.get("state", ""))
                     if not urgent_state.is_empty():
                         brain.observe_gameplay(urgent_state, urgent_action, 1.0, "squad_order_issued", false)
-                        brain.save_memory()
+                        brain.request_save()
                     _issue_guard_order()
                     return
         elif commander != null and is_instance_valid(commander) and global_position.distance_to(commander.global_position) > 5.0:
@@ -496,7 +498,7 @@ func _think() -> void:
             "regroup_squad", "rally_squad":
                 if not pending_learning_state.is_empty():
                     brain.observe_gameplay(pending_learning_state, commander_action, 1.0, "squad_order_issued", false)
-                    brain.save_memory()
+                    brain.request_save()
                 pending_learning_state = ""
                 pending_learning_action = ""
                 _issue_guard_order()
@@ -523,7 +525,7 @@ func _think() -> void:
             pending_learning_action = knight_action
         elif not pending_learning_state.is_empty():
             brain.observe_gameplay(pending_learning_state, knight_action, 0.5, "guard_post", false)
-            brain.save_memory()
+            brain.request_save()
             pending_learning_state = ""
             pending_learning_action = ""
 
@@ -653,7 +655,10 @@ func _save_runtime_state(force: bool = false) -> void:
     if not force and DisplayServer.get_name() == "headless":
         return
     brain.set_runtime_state(export_runtime_state())
-    brain.save_memory()
+    if force:
+        brain.save_memory()
+    else:
+        brain.request_save()
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:

@@ -10,8 +10,14 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+var drawn := []
+
+# Redrawn only when the thumb has moved.
 func _process(_delta: float) -> void:
-	queue_redraw()
+	var now := [run.stick_finger, run.stick_start, run.move_input, size]
+	if now != drawn:
+		drawn = now
+		queue_redraw()
 
 func _draw() -> void:
 	var held: bool = run.stick_finger >= 0

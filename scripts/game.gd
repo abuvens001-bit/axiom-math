@@ -208,7 +208,7 @@ var touches := {}
 var touch_travel := 0.0
 var touch_is_gesture := false
 var world_save_clock := 0.0
-const WORLD_SAVE_INTERVAL := 5.0
+const WORLD_SAVE_INTERVAL := 30.0 # also saved on building, pausing and closing
 const VILLAGE_EVENTS := ["daily_routine", "neighbor_needs_help", "weather_bad", "family_separated", "supplies_low"]
 
 func _ready() -> void:
