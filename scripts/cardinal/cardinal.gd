@@ -6,6 +6,7 @@ extends RefCounted
 const Gate = preload("res://scripts/cardinal/cardinal_gate.gd")
 const Policy = preload("res://scripts/cardinal/cardinal_policy.gd")
 const Library = preload("res://scripts/cardinal/cardinal_library.gd")
+const EventDirector = preload("res://scripts/cardinal/cardinal_event_director.gd")
 const Memory = preload("res://scripts/cardinal/cardinal_memory.gd")
 const Observer = preload("res://scripts/cardinal/cardinal_observer.gd")
 const World = preload("res://scripts/cardinal/cardinal_world.gd")
@@ -37,6 +38,7 @@ func setup(target: Node3D) -> void:
 func view() -> Dictionary:
     var seen: Dictionary = Observer.capture(world)
     seen["recent_losses"] = losses
+    seen["tier"] = Policy.tier(seen)
     seen["ticks_since_boss"] = ticks_since_boss
     seen["boss_alive"] = body.has_boss()
     seen["sites"] = body.sites.size()
@@ -127,6 +129,7 @@ func plan(forced: String = "") -> bool:
     why = "Деревня: %s, солдат %d, еды на %d. Выбрано: %s." % [{"frail": "уязвима", "guarded": "под охраной", "ready": "готова"}[Policy.tier(seen)],
         seen["soldiers"], int(seen["food_days"]), Library.ARCS[chosen]["title"]]
     arc = {"id": chosen, "stage": "", "left": 0, "site": "", "made": [], "army": seen["soldiers"], "fought": false}
+    arc["variant"] = EventDirector.choose(chosen, memory, rng)
     if not _begin():
         _undo()
         arc = {}
@@ -154,46 +157,56 @@ func _stage(name: String, ticks_left: int) -> void:
     arc["stage"] = name
     arc["left"] = ticks_left
 
+func _announce(fallback: String) -> void:
+    var variant: Dictionary = arc.get("variant", {})
+    say("%s: %s" % [variant.get("title", "Событие"), variant.get("description", fallback)])
+
+func _reward(defaults: Dictionary) -> Dictionary:
+    var variant: Dictionary = arc.get("variant", {})
+    var reward: Variant = variant.get("reward", defaults)
+    return reward.duplicate(true) if reward is Dictionary else defaults.duplicate(true)
+
 func _begin() -> bool:
     match str(arc["id"]):
         "relief":
-            _stage("wait", 3)
-            say("К деревне идёт караван с припасами.")
+            _stage("wait", int(arc["variant"].get("duration", 3)))
+            _announce("К деревне идёт караван с припасами.")
         "refugees":
-            if not _do({"op": "wanderer"}):
+            # Each arrival represents a small group: create two independent
+            # wanderers, respecting Gate limits and allowing rollback if either fails.
+            if not _do({"op": "wanderer"}) or not _do({"op": "wanderer"}):
                 return false
-            act({"op": "wanderer"})
-            _stage("wait", 1)
-            say("В деревне просят приюта беженцы. У каждого свой характер и своя воля.")
+            _stage("wait", int(arc["variant"].get("duration", 2)))
+            _announce("В деревне просят приюта беженцы. У каждого свой характер и своя воля.")
         "ruins":
-            var label := "Руины %s" % Library.place_name(rng)
-            if not _found("dungeon" if rng.randf() < 0.3 else "ruin", label):
+            var label := "%s %s" % [arc["variant"].get("title", "Руины"), Library.place_name(rng)]
+            if not _found(str(arc["variant"].get("site_kind", "ruin")), label):
                 return false
-            _stage("explore", 40)
-            say("Найдены %s. Отправьте туда кого-нибудь." % label)
+            _stage("explore", int(arc["variant"].get("duration", 40)))
+            _announce("Найдены %s. Отправьте туда кого-нибудь." % label)
         "neighbours":
-            var label := Library.place_name(rng)
-            var kind: String = Library.pick(["hamlet", "hamlet", "fortress", "city"], rng)
+            var label := "%s %s" % [arc["variant"].get("title", "Поселение"), Library.place_name(rng)]
+            var kind := str(arc["variant"].get("site_kind", "hamlet"))
             if not _found(kind, label, 13.0):
                 return false
-            _stage("visit", 45)
-            say("Вдали основано поселение %s. Навестите его, чтобы начать торговлю." % label)
+            _stage("visit", int(arc["variant"].get("duration", 45)))
+            _announce("Вдали основано поселение %s. Навестите его, чтобы начать торговлю." % label)
         "drought":
-            if not _do({"op": "season", "food": -3, "ticks": 14}):
+            if not _do({"op": "season", "food": int(arc["variant"].get("food_delta", -3)), "ticks": int(arc["variant"].get("duration", 14))}):
                 return false
-            _stage("endure", 14)
-            say("Засуха: урожай скуден. Запасайте еду, стройте фермы.")
+            _stage("endure", int(arc["variant"].get("duration", 14)))
+            _announce("Засуха: урожай скуден. Запасайте еду, стройте фермы.")
         "bandits":
-            var label := "Стан %s" % Library.place_name(rng)
+            var label := "%s %s" % [arc["variant"].get("title", "Стан"), Library.place_name(rng)]
             if not _found("camp", label):
                 return false
             var node: Node3D = body.sites[arc["site"]]
-            var count: int = Policy.raid_size(view(), memory.difficulty)
+            var count: int = clampi(int(round(float(Policy.raid_size(view(), memory.difficulty)) * float(arc["variant"].get("raid_scale", 1.0)))), 1, mini(Gate.MAX_RAIDERS, int(view().get("defenders", 1))))
             if not _do({"op": "camp_guards", "count": count, "at": Vector2(node.position.x, node.position.z)}):
                 return false
             arc["fought"] = true
-            _stage("clear", 60)
-            say("%s: разбойников %d. Разбейте их, иначе они придут сами." % [label, count])
+            _stage("clear", int(arc["variant"].get("duration", 60)))
+            _announce("%s: разбойников %d. Разбейте их, иначе они придут сами." % [label, count])
         "darkness":
             var label := "Обелиск %s" % Library.place_name(rng)
             var place: Variant = body.find_place(rng, 14.0)
@@ -210,8 +223,8 @@ func _begin() -> bool:
                 return false
             arc["shrine"] = arc["made"][-1]
             arc["known"] = false
-            _stage("signs", 6)
-            say("Знамения: над землёй вырос %s. %s" % [label, arc["boss"]["lore"]])
+            _stage("signs", int(arc["variant"].get("warning_ticks", 6)))
+            _announce("Знамения: над землёй вырос %s. %s" % [label, arc["boss"]["lore"]])
     return true
 
 # Is anyone of the player's standing at this place?
@@ -230,8 +243,8 @@ func _advance() -> void:
     match str(arc["id"]):
         "relief":
             if timeout:
-                _do({"op": "grant", "amounts": {"food": 70, "wood": 40}})
-                say("Караван прибыл: +70 еды, +40 дерева.")
+                _do({"op": "grant", "amounts": _reward({"food": 70, "wood": 40})})
+                say("Караван прибыл: припасы доставлены.")
                 _end("won", false)
         "refugees":
             if timeout:
@@ -239,8 +252,8 @@ func _advance() -> void:
                 _end("won", false)
         "ruins":
             if visited(arc["site"]):
-                _do({"op": "grant", "amounts": {"gold": 90, "stone": 40}})
-                say("Тайник в руинах: +90 золота, +40 камня.")
+                _do({"op": "grant", "amounts": _reward({"gold": 90, "stone": 40})})
+                say("Тайник в руинах найден: награда получена.")
                 _end("won", false)
             elif timeout:
                 _undo()
@@ -261,7 +274,7 @@ func _advance() -> void:
             var centre: Vector3 = body.sites[arc["site"]].position
             var guards: Array = world.military.soldiers(1).filter(func(f): return f.order == "guard" and Vector2(f.position.x - centre.x, f.position.z - centre.z).length() < 20.0)
             if guards.is_empty():
-                _do({"op": "grant", "amounts": {"gold": 80, "food": 30}})
+                _do({"op": "grant", "amounts": _reward({"gold": 80, "food": 30})})
                 body.remove_site(arc["site"])
                 say("Стан разгромлен: +80 золота.")
                 _end("won", true)
@@ -282,7 +295,7 @@ func _advance_darkness(timeout: bool) -> void:
             body.boss.known_weakness = true
         say("Святилище открыло слабость: %s." % Library.WEAKNESSES[arc["boss"]["weakness"]])
     if arc["stage"] == "signs" and timeout:
-        _stage("prepare", 12)
+        _stage("prepare", int(arc.get("variant", {}).get("prepare_ticks", 12)))
         say("Тьма сгущается. Соберите войско и найдите слабость в святилище.")
     elif arc["stage"] == "prepare" and timeout:
         var seen := view()
@@ -343,6 +356,7 @@ func _end(result: String, fought: bool) -> void:
     var before: int = int(arc.get("army", 0))
     var lost := 0.0 if before <= 0 else clampf(float(before - world.military.soldiers().size()) / before, 0.0, 1.0)
     memory.record(str(arc["id"]), result, lost if fought else 0.0, fought and bool(arc["fought"]))
+    EventDirector.remember_outcome(arc.get("variant", {}), result, memory)
     arc = {}
     quiet = 0
     # Keep room: the oldest discovered places fade away.
@@ -376,7 +390,7 @@ func suggest(raw: String) -> Dictionary:
 func report() -> Array:
     var lines := [why]
     if not arc.is_empty():
-        lines.append("Сейчас: %s (%s)" % [Library.ARCS[arc["id"]]["title"], arc["stage"]])
+        lines.append("Сейчас: %s (%s)" % [arc.get("variant", {}).get("title", Library.ARCS[arc["id"]]["title"]), arc["stage"]])
         if arc.has("boss"):
             lines.append(arc["boss"]["lore"])
             lines.append("Слабость: " + (Library.WEAKNESSES[arc["boss"]["weakness"]] if arc["known"] else "неизвестна, ищите святилище"))

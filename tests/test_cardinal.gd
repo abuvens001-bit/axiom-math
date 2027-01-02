@@ -121,8 +121,10 @@ func _run() -> void:
     world.food = 20
     var wood: int = world.wood
     _check(cardinal.plan("relief") and not cardinal.plan("ruins"), "one story at a time")
+    var relief_reward: Dictionary = cardinal.arc.get("variant", {}).get("reward", {"food": 70, "wood": 40})
     _advance_to("")
-    _check(cardinal.arc.is_empty() and world.wood == wood + 40, "the caravan arrives")
+    _check(cardinal.arc.is_empty() and world.wood == wood + int(relief_reward.get("wood", 0))
+        and world.food >= 20 + int(relief_reward.get("food", 0)), "the caravan arrives with its selected variant reward")
     var count: int = world.units.size()
     _check(cardinal.plan("refugees") and world.units.size() == count + 2, "refugees join the village")
     var refugee = world.units[-1]
@@ -135,11 +137,13 @@ func _run() -> void:
     _check(site.find_children("*", "MeshInstance3D", false, false).size() >= 4 and cardinal.body.paths.size() == 1, "with walls and a path to them")
     _check(Vector2(site.position.x, site.position.z).length() > Gate.MIN_VILLAGE_DISTANCE, "far from the village")
     var gold: int = world.gold
+    var ruins_reward: Dictionary = cardinal.arc.get("variant", {}).get("reward", {"gold": 90, "stone": 40})
     cardinal.tick()
     _check(world.gold == gold, "no reward before anyone goes there")
     _walk_to(world.units[1], site.position)
     cardinal.tick()
-    _check(cardinal.arc.is_empty() and world.gold == gold + 90, "reaching the ruins pays")
+    _check(cardinal.arc.is_empty() and world.gold == gold + int(ruins_reward.get("gold", 0))
+        and world.stone >= int(ruins_reward.get("stone", 0)), "reaching the ruins pays the selected variant reward")
     _check(cardinal.plan("neighbours"), "a settlement is founded")
     var town: Node3D = cardinal.body.sites[cardinal.arc["site"]]
     _check(town.find_children("*", "MeshInstance3D", false, false).size() >= 18, "with houses of its own")
